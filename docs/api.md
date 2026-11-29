@@ -123,6 +123,13 @@ Quirks:
 | `POST /exam-attempts` response `streak` | the daily streak after this attempt, plus `extended` (this attempt counted a new day), `milestone` (3, 7, 14, 30, 50, 75, 100, 150, 200, 250, 365, …) and `reward_unlocked`. `null` when the attempt doesn't count (no answered question) |
 | `GET /me/streak` | `{current, longest, today_done, at_risk, broken, lost, last_day, today, day_ends_at, tz, subject, days[] (last 42 local days), milestones, next_milestone, prev_milestone, reward{goal, unlocked, unlocked_at, days_left, ai_prompts_per_hour, tutor_threads}}`. The first read rebuilds the streak from past attempts |
 | `PUT /me/streak {subject?, tz?}` | pop-quiz subject (a `subjectGroups` key in the app) |
+| `GET /pyq/papers` | PYQ mode (2026-11-30): real past papers `{id, exam, exam_name, year, session, title, publisher, key_source (official\|unofficial\|mixed\|none), n_questions, duration_minutes}`; signed-in |
+| `GET /pyq/papers/{id}` | `{paper, config}`: `config` is a normal exam config with the paper's own sections, marking and `maxAttempts` (NET), no shuffling; questions without a usable key are left out |
+
+**Forge (verified) questions** carry extra fields, all optional and ignored by older builds: `hints` (graduated,
+mildest first), `concepts`, `verified`, `program_id`, and per option `misconception_id` + `feedback` (shown in review
+when the student picked that wrong option). `Option.toJson` keeps them so saved attempts round-trip.
+Sectioned community exams keep their settings (timer, shuffle) in `exam_json_str` (`{"settings": …}`).
 
 Streak rules (server `src/repository/streaks.py`): a day counts when an exam with at least one answered question
 is saved; days are calendar days in `X-Timezone`; missing a whole day resets to 0. 250 days unlocks 60 AI prompts/hour,
