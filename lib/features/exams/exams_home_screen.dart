@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/net/api_error.dart';
 import 'engine/engine.dart';
@@ -20,6 +21,12 @@ final attemptsProvider = FutureProvider.autoDispose<List<AttemptSummary>>(
 final communityExamsProvider = FutureProvider.autoDispose<List<CommunityExam>>(
   (ref) => ref.watch(examApiProvider).communityExams(),
 );
+final pyqPapersProvider = FutureProvider.autoDispose<List<PyqPaper>>((ref) => ref.watch(examApiProvider).pyqPapers());
+
+/// Where the Exams tab draws questions from: AI-generated practice (default) or real past papers.
+enum ExamsMode { ai, pyq }
+
+const _modeKey = 'exams_mode_v1';
 
 String fmtScore(double v) =>
     v == v.roundToDouble() ? v.toStringAsFixed(0) : double.parse(v.toStringAsFixed(2)).toString();
@@ -33,6 +40,21 @@ class ExamsHomeScreen extends ConsumerStatefulWidget {
 
 class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
   String? _busy; // key of the item being loaded
+  ExamsMode _mode = ExamsMode.ai;
+  String _pyqExam = '';
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (mounted && p.getString(_modeKey) == 'pyq') setState(() => _mode = ExamsMode.pyq);
+    });
+  }
+
+  void _setMode(ExamsMode m) {
+    setState(() => _mode = m);
+    SharedPreferences.getInstance().then((p) => p.setString(_modeKey, m.name));
+  }
 
   Future<void> _start(String key, Future<ExamConfig> Function() load, {String? examId}) async {
     if (_busy != null) return;
@@ -56,6 +78,77 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
     } catch (_) {
       // each list shows its own error
     }
+  }
+
+  static const _keyLabel = {
+    'official': 'official key',
+    'unofficial': 'unofficial key',
+    'mixed': 'partly official key',
+    'none': 'no key',
+  };
+
+  List<Widget> _pastPapers(ExamApi api, ColorScheme cs) {
+    final papers = ref.watch(pyqPapersProvider);
+    return [
+      _Section(icon: Icons.description_outlined, title: 'Past papers', hint: 'full paper · original marking'),
+      papers.when(
+        loading: () => const Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: _Spinner()),
+        ),
+        error: (e, _) => Text('Could not load past papers. Pull to refresh.', style: TextStyle(color: cs.error)),
+        data: (list) {
+          if (list.isEmpty) {
+            return Text('Past papers are being added. Check back soon.', style: TextStyle(color: cs.onSurfaceVariant));
+          }
+          final exams = <String, String>{for (final p in list) p.exam: p.examName};
+          final shown = [
+            for (final p in list)
+              if (_pyqExam.isEmpty || p.exam == _pyqExam) p,
+          ];
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final e in [const MapEntry('', 'All'), ...exams.entries])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(e.value),
+                          selected: _pyqExam == e.key,
+                          onSelected: (_) => setState(() => _pyqExam = e.key),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              for (final p in shown)
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(
+                      '${p.nQuestions} questions · ${p.durationMinutes ~/ 60}h · ${_keyLabel[p.keySource] ?? p.keySource}',
+                    ),
+                    trailing: _busy == 'pyq:${p.id}' ? const _Spinner() : const Icon(Icons.chevron_right_rounded),
+                    enabled: _busy == null,
+                    onTap: () => _start('pyq:${p.id}', () => api.pyqPaper(p.id)),
+                  ),
+                ),
+              Text(
+                'Questions as set in the exam. Unofficial keys come from coaching compilations and may contain '
+                'errors; official keys replace them as they are added.',
+                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+              ),
+            ],
+          );
+        },
+      ),
+    ];
   }
 
   @override
@@ -92,31 +185,45 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
             const SizedBox(height: 16),
             const StreakHomeCard(),
             if (saved != null) ...[const SizedBox(height: 16), _ResumeCard(session: saved)],
-            _Section(icon: Icons.bolt_rounded, title: 'Quick practice', hint: '10 questions · 30 min'),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final s in subjects)
-                  ActionChip(
-                    avatar: _busy == 'practice:$s' ? const _Spinner() : null,
-                    label: Text(s),
-                    onPressed: _busy != null ? null : () => _start('practice:$s', () => api.practice(s)),
-                  ),
+            const SizedBox(height: 16),
+            SegmentedButton<ExamsMode>(
+              key: const Key('exams-mode'),
+              segments: const [
+                ButtonSegment(value: ExamsMode.ai, icon: Icon(Icons.auto_awesome_outlined), label: Text('AI practice')),
+                ButtonSegment(value: ExamsMode.pyq, icon: Icon(Icons.description_outlined), label: Text('Past papers')),
               ],
+              selected: {_mode},
+              showSelectedIcon: false,
+              onSelectionChanged: (s) => _setMode(s.first),
             ),
-            _Section(icon: Icons.timer_outlined, title: 'Full mock tests'),
-            for (final p in ExamPreset.values)
-              Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('${p.blurb} · ${p.minutes ~/ 60}h'),
-                  trailing: _busy == 'preset:${p.id}' ? const _Spinner() : const Icon(Icons.chevron_right_rounded),
-                  enabled: _busy == null,
-                  onTap: () => _start('preset:${p.id}', () => api.preset(p)),
-                ),
+            if (_mode == ExamsMode.pyq) ..._pastPapers(api, cs),
+            if (_mode == ExamsMode.ai) ...[
+              _Section(icon: Icons.bolt_rounded, title: 'Quick practice', hint: '10 questions · 30 min'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final s in subjects)
+                    ActionChip(
+                      avatar: _busy == 'practice:$s' ? const _Spinner() : null,
+                      label: Text(s),
+                      onPressed: _busy != null ? null : () => _start('practice:$s', () => api.practice(s)),
+                    ),
+                ],
               ),
+              _Section(icon: Icons.timer_outlined, title: 'Full mock tests'),
+              for (final p in ExamPreset.values)
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text('${p.blurb} · ${p.minutes ~/ 60}h'),
+                    trailing: _busy == 'preset:${p.id}' ? const _Spinner() : const Icon(Icons.chevron_right_rounded),
+                    enabled: _busy == null,
+                    onTap: () => _start('preset:${p.id}', () => api.preset(p)),
+                  ),
+                ),
+            ],
             _Section(icon: Icons.history_rounded, title: 'Your attempts'),
             _AsyncList(
               value: ref.watch(attemptsProvider),

@@ -30,6 +30,40 @@ class CommunityExam {
   final DateTime? uploadedAt;
 }
 
+/// A real past paper (PYQ mode). [keySource] "unofficial" means the answers come from a coaching compilation.
+class PyqPaper {
+  const PyqPaper({
+    required this.id,
+    required this.exam,
+    required this.examName,
+    required this.year,
+    required this.title,
+    required this.keySource,
+    required this.nQuestions,
+    required this.durationMinutes,
+  });
+
+  factory PyqPaper.fromJson(Map<String, dynamic> j) => PyqPaper(
+    id: '${j['id']}',
+    exam: '${j['exam'] ?? ''}',
+    examName: '${j['exam_name'] ?? j['exam'] ?? ''}',
+    year: (j['year'] as num?)?.toInt() ?? 0,
+    title: '${j['title'] ?? j['id']}',
+    keySource: '${j['key_source'] ?? 'none'}',
+    nQuestions: (j['n_questions'] as num?)?.toInt() ?? 0,
+    durationMinutes: (j['duration_minutes'] as num?)?.toInt() ?? 180,
+  );
+
+  final String id;
+  final String exam;
+  final String examName;
+  final int year;
+  final String title;
+  final String keySource;
+  final int nQuestions;
+  final int durationMinutes;
+}
+
 class AttemptSummary {
   const AttemptSummary({
     required this.id,
@@ -103,6 +137,18 @@ class ExamApi {
       sections: p.sections,
       settings: const ExamSettings(timerMinutes: 5, shuffleQuestions: true, shuffleOptions: true),
     );
+  }
+
+  /// PYQ mode: real past papers, attemptable as set (`GET /pyq/papers`).
+  Future<List<PyqPaper>> pyqPapers() async => [
+    for (final e in await _api.get<List<dynamic>>('/pyq/papers'))
+      PyqPaper.fromJson(Map<String, dynamic>.from(e as Map)),
+  ];
+
+  /// One past paper as an exam config with the paper's own sections and marking.
+  Future<ExamConfig> pyqPaper(String id) async {
+    final d = await _api.get<Map<String, dynamic>>('/pyq/papers/${Uri.encodeComponent(id)}');
+    return normalizeExamConfig(ExamConfig.fromJson(Map<String, dynamic>.from(d['config'] as Map)));
   }
 
   Future<List<CommunityExam>> communityExams({int page = 1}) async => [
