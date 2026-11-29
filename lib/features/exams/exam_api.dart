@@ -163,7 +163,17 @@ class ExamApi {
     final title = '${d['exam_title'] ?? 'Exam'}';
     final sections = d['sections'];
     if (sections is List && sections.isNotEmpty) {
-      return normalizeExamConfig(ExamConfig.fromJson({'name': title, 'sections': sections}));
+      // Sectioned exams keep their settings (timer, shuffling) in exam_json_str.
+      Object? settings;
+      try {
+        final j = jsonDecode('${d['exam_json_str'] ?? 'null'}');
+        if (j is Map && j['settings'] is Map) settings = j['settings'];
+      } catch (_) {
+        // legacy free text
+      }
+      return normalizeExamConfig(
+        ExamConfig.fromJson({'name': title, 'sections': sections, 'settings': ?settings}),
+      );
     }
     final parsed = jsonDecode('${d['exam_json_str'] ?? '[]'}');
     final json = parsed is List
