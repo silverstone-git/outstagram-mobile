@@ -427,7 +427,7 @@ class _QuestionPageState extends ConsumerState<_QuestionPage> {
   }
 }
 
-String _n(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+String _n(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : double.parse(v.toStringAsFixed(2)).toString();
 
 class _OptionTile extends StatelessWidget {
   const _OptionTile({
