@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/net/api_error.dart';
+import '../../core/ui/feedback.dart';
 import 'engine/engine.dart';
 import 'exam_api.dart';
 import 'exam_launcher.dart';
@@ -37,6 +38,25 @@ const _modeKey = 'exams_mode_v1';
 String fmtScore(double v) =>
     v == v.roundToDouble() ? v.toStringAsFixed(0) : double.parse(v.toStringAsFixed(2)).toString();
 
+/// Server page sizes (GET /pariksha: 10, GET /exam-attempts: 20): a full page means there may be more.
+const communityPageSize = 10;
+const attemptsPageSize = 20;
+
+/// Pages after the first one, loaded by "Show more" (the first page stays in its provider).
+class _More<T> {
+  final List<T> items = [];
+  int page = 1;
+  bool done = false;
+  bool loading = false;
+
+  void reset() {
+    items.clear();
+    page = 1;
+    done = false;
+    loading = false;
+  }
+}
+
 class ExamsHomeScreen extends ConsumerStatefulWidget {
   const ExamsHomeScreen({super.key});
 
@@ -48,6 +68,49 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
   String? _busy; // key of the item being loaded
   ExamsMode _mode = ExamsMode.ai;
   String _pyqExam = '';
+  final _moreAttempts = _More<AttemptSummary>();
+  final _moreCommunity = _More<CommunityExam>();
+
+  Future<void> _loadMore<T>(
+    _More<T> m,
+    Future<List<T>> Function(int page) fetch,
+    int pageSize,
+    String Function(T) id,
+    List<T> first,
+  ) async {
+    if (m.loading || m.done) return;
+    setState(() => m.loading = true);
+    try {
+      final next = await fetch(m.page + 1);
+      if (!mounted) return;
+      final seen = {...first.map(id), ...m.items.map(id)}; // new attempts shift page boundaries
+      setState(() {
+        m.page++;
+        m.items.addAll(next.where((x) => !seen.contains(id(x))));
+        m.done = next.length < pageSize;
+      });
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => m.loading = false);
+    }
+  }
+
+  /// "Show more" under a list whose last page came back full.
+  Widget? _moreTile<T>(_More<T> m, List<T> first, int pageSize, VoidCallback onTap, Key key) {
+    final lastFull = m.page == 1 ? first.length >= pageSize : !m.done;
+    if (!lastFull || m.done) return null;
+    return ListTile(
+      key: key,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+      title: Text(
+        'Show more',
+        style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
+      ),
+      trailing: m.loading ? const _Spinner() : const Icon(Icons.expand_more_rounded),
+      onTap: m.loading ? null : onTap,
+    );
+  }
 
   @override
   void initState() {
@@ -73,12 +136,17 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
         if (mounted) setState(() => _busy = on ? key : null);
       },
     );
+    _moreAttempts.reset();
     ref.invalidate(attemptsProvider);
     ref.invalidate(misconceptionsProvider);
     ref.invalidate(reviewStatusProvider);
   }
 
   Future<void> _refresh() async {
+    setState(() {
+      _moreAttempts.reset();
+      _moreCommunity.reset();
+    });
     ref.invalidate(savedSessionProvider);
     ref.invalidate(misconceptionsProvider);
     ref.invalidate(reviewStatusProvider);
@@ -243,8 +311,8 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
             _AsyncList(
               value: ref.watch(attemptsProvider),
               empty: 'No attempts yet. Finished exams show up here for review.',
-              builder: (list) => [
-                for (final a in list.take(20))
+              builder: (first) => [
+                for (final a in [...first, ..._moreAttempts.items])
                   ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                     title: Text(a.title, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -267,6 +335,13 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
                     ),
                     onTap: () => context.push('/exam/attempt/${a.id}'),
                   ),
+                ?_moreTile(
+                  _moreAttempts,
+                  first,
+                  attemptsPageSize,
+                  () => _loadMore(_moreAttempts, (p) => api.attempts(page: p), attemptsPageSize, (a) => a.id, first),
+                  const Key('attempts-more'),
+                ),
               ],
             ),
             const _MistakePatterns(),
@@ -274,8 +349,8 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
             _AsyncList(
               value: ref.watch(communityExamsProvider),
               empty: 'No community exams yet.',
-              builder: (list) => [
-                for (final e in list)
+              builder: (first) => [
+                for (final e in [...first, ..._moreCommunity.items])
                   ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                     title: Text(e.title, maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -283,6 +358,19 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
                     enabled: _busy == null,
                     onTap: () => _start('community:${e.id}', () => api.communityExam(e.id), examId: e.id),
                   ),
+                ?_moreTile(
+                  _moreCommunity,
+                  first,
+                  communityPageSize,
+                  () => _loadMore(
+                    _moreCommunity,
+                    (p) => api.communityExams(page: p),
+                    communityPageSize,
+                    (e) => e.id,
+                    first,
+                  ),
+                  const Key('community-more'),
+                ),
               ],
             ),
           ],

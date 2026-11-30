@@ -8,6 +8,7 @@ import '../../core/ui/math_text.dart';
 import 'engine/engine.dart';
 import '../tutor/tutor_chat_screen.dart';
 import 'exam_api.dart';
+import 'exam_launcher.dart';
 import 'exam_session.dart';
 import 'offline_packs.dart';
 import 'exam_figure.dart';
@@ -46,6 +47,8 @@ class AttemptScreen extends ConsumerWidget {
         attemptId: a.summary.id,
         focusQuestionId: focusQuestionId,
         focusLatex: focusLatex,
+        onRetake: () =>
+            launchExam(context, ref, () => retakeConfig(ref.read(examApiProvider), a), examId: a.summary.examId),
       ),
     );
   }
@@ -144,6 +147,21 @@ class _FreshResultScreenState extends ConsumerState<FreshResultScreen> {
   }
 }
 
+/// The exam to retake from a saved attempt: a community exam (or verified set) is fetched again so it keeps its
+/// sections and marking; anything else (practice, past papers, reviews) re-runs the same questions.
+Future<ExamConfig> retakeConfig(ExamApi api, Attempt a) async {
+  final id = a.summary.examId;
+  if (id != null && id.isNotEmpty) return api.communityExam(id);
+  final qs = a.result.originalQuestions;
+  if (qs.isEmpty) throw StateError('This attempt has no questions to retake');
+  return ExamConfig(
+    name: a.result.examName,
+    questions: qs,
+    // the original timer isn't stored with the attempt: 3 minutes a question, as quick practice uses
+    settings: ExamSettings(timerMinutes: (qs.length * 3).clamp(10, 180), shuffleOptions: true),
+  );
+}
+
 enum _Save { saving, saved, failed, queued }
 
 enum _Filter { all, wrong, skipped, flagged }
@@ -228,6 +246,13 @@ class _ResultViewState extends ConsumerState<ResultView> {
       appBar: AppBar(
         title: Text(r.examName, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
+          if (widget.onRetake != null)
+            IconButton(
+              key: const Key('retake'),
+              tooltip: 'Retake this exam',
+              icon: const Icon(Icons.replay_rounded),
+              onPressed: widget.onRetake,
+            ),
           IconButton(
             tooltip: 'Share result card',
             icon: const Icon(Icons.ios_share_rounded),
