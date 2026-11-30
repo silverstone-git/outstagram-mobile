@@ -30,6 +30,84 @@ class CommunityExam {
   final DateTime? uploadedAt;
 }
 
+/// A real past paper (PYQ mode). [keySource] "unofficial" means the answers come from a coaching compilation.
+class ReviewStatus {
+  const ReviewStatus({required this.tracked, required this.due, this.nextDueAt});
+
+  factory ReviewStatus.fromJson(Map<String, dynamic> j) => ReviewStatus(
+    tracked: (j['tracked'] as num?)?.toInt() ?? 0,
+    due: (j['due'] as num?)?.toInt() ?? 0,
+    nextDueAt: j['next_due_at'] == null ? null : DateTime.tryParse('${j['next_due_at']}Z'.replaceAll('ZZ', 'Z')),
+  );
+
+  final int tracked;
+  final int due;
+  final DateTime? nextDueAt;
+}
+
+class MisconceptionReport {
+  const MisconceptionReport({required this.days, required this.answered, required this.mistakes, required this.topics});
+
+  factory MisconceptionReport.fromJson(Map<String, dynamic> j) => MisconceptionReport(
+    days: (j['days'] as num?)?.toInt() ?? 90,
+    answered: (j['answered'] as num?)?.toInt() ?? 0,
+    mistakes: [
+      for (final m in (j['misconceptions'] as List? ?? const []))
+        if (m is Map) (id: '${m['id']}', count: (m['count'] as num?)?.toInt() ?? 0, label: '${m['label'] ?? m['id']}'),
+    ],
+    topics: [
+      for (final t in (j['weakest_topics'] as List? ?? const []))
+        if (t is Map)
+          (
+            topic: '${t['topic']}',
+            correct: (t['correct'] as num?)?.toInt() ?? 0,
+            attempted: (t['attempted'] as num?)?.toInt() ?? 0,
+            accuracy: (t['accuracy'] as num?)?.toDouble() ?? 0,
+          ),
+    ],
+  );
+
+  final int days;
+  final int answered;
+  final List<({String id, int count, String label})> mistakes;
+  final List<({String topic, int correct, int attempted, double accuracy})> topics;
+
+  bool get isEmpty => mistakes.isEmpty && topics.isEmpty;
+}
+
+class PyqPaper {
+  const PyqPaper({
+    required this.id,
+    required this.exam,
+    required this.examName,
+    required this.year,
+    required this.title,
+    required this.keySource,
+    required this.nQuestions,
+    required this.durationMinutes,
+  });
+
+  factory PyqPaper.fromJson(Map<String, dynamic> j) => PyqPaper(
+    id: '${j['id']}',
+    exam: '${j['exam'] ?? ''}',
+    examName: '${j['exam_name'] ?? j['exam'] ?? ''}',
+    year: (j['year'] as num?)?.toInt() ?? 0,
+    title: '${j['title'] ?? j['id']}',
+    keySource: '${j['key_source'] ?? 'none'}',
+    nQuestions: (j['n_questions'] as num?)?.toInt() ?? 0,
+    durationMinutes: (j['duration_minutes'] as num?)?.toInt() ?? 180,
+  );
+
+  final String id;
+  final String exam;
+  final String examName;
+  final int year;
+  final String title;
+  final String keySource;
+  final int nQuestions;
+  final int durationMinutes;
+}
+
 class AttemptSummary {
   const AttemptSummary({
     required this.id,
@@ -105,6 +183,32 @@ class ExamApi {
     );
   }
 
+  /// PYQ mode: real past papers, attemptable as set (`GET /pyq/papers`).
+  Future<List<PyqPaper>> pyqPapers() async => [
+    for (final e in await _api.get<List<dynamic>>('/pyq/papers'))
+      PyqPaper.fromJson(Map<String, dynamic>.from(e as Map)),
+  ];
+
+  /// One past paper as an exam config with the paper's own sections and marking.
+  Future<ReviewStatus> reviewStatus() async =>
+      ReviewStatus.fromJson(await _api.get<Map<String, dynamic>>('/me/review/status'));
+
+  /// Phase 5: verified questions for due concepts first, then weak ones, then new material.
+  Future<ExamConfig> reviewSession({int n = 10}) async {
+    final d = await _api.get<Map<String, dynamic>>('/me/review', query: {'n': n});
+    final cfg = Map<String, dynamic>.from(d['config'] as Map);
+    final count = [
+      for (final s in (cfg['sections'] as List? ?? const [])) ...((s as Map)['questions'] as List? ?? const []),
+    ].length;
+    if (count == 0) throw StateError('No verified questions to review yet');
+    return normalizeExamConfig(ExamConfig.fromJson(cfg));
+  }
+
+  Future<ExamConfig> pyqPaper(String id) async {
+    final d = await _api.get<Map<String, dynamic>>('/pyq/papers/${Uri.encodeComponent(id)}');
+    return normalizeExamConfig(ExamConfig.fromJson(Map<String, dynamic>.from(d['config'] as Map)));
+  }
+
   Future<List<CommunityExam>> communityExams({int page = 1}) async => [
     for (final e in await _api.get<List<dynamic>>('/pariksha', query: {'page': page}))
       CommunityExam.fromJson(Map<String, dynamic>.from(e as Map)),
@@ -117,7 +221,15 @@ class ExamApi {
     final title = '${d['exam_title'] ?? 'Exam'}';
     final sections = d['sections'];
     if (sections is List && sections.isNotEmpty) {
-      return normalizeExamConfig(ExamConfig.fromJson({'name': title, 'sections': sections}));
+      // Sectioned exams keep their settings (timer, shuffling) in exam_json_str.
+      Object? settings;
+      try {
+        final j = jsonDecode('${d['exam_json_str'] ?? 'null'}');
+        if (j is Map && j['settings'] is Map) settings = j['settings'];
+      } catch (_) {
+        // legacy free text
+      }
+      return normalizeExamConfig(ExamConfig.fromJson({'name': title, 'sections': sections, 'settings': ?settings}));
     }
     final parsed = jsonDecode('${d['exam_json_str'] ?? '[]'}');
     final json = parsed is List
@@ -144,6 +256,10 @@ class ExamApi {
           },
         ),
       );
+
+  /// Phase 4: the student's repeated named mistakes and weakest topics (GET /me/misconceptions).
+  Future<MisconceptionReport> myMisconceptions({int days = 90}) async =>
+      MisconceptionReport.fromJson(await _api.get<Map<String, dynamic>>('/me/misconceptions', query: {'days': days}));
 
   Future<List<AttemptSummary>> attempts({int page = 1}) async => [
     for (final a in await _api.get<List<dynamic>>('/exam-attempts', query: {'page': page}))

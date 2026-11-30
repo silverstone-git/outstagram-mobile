@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/net/api_error.dart';
 import 'engine/engine.dart';
@@ -20,6 +21,18 @@ final attemptsProvider = FutureProvider.autoDispose<List<AttemptSummary>>(
 final communityExamsProvider = FutureProvider.autoDispose<List<CommunityExam>>(
   (ref) => ref.watch(examApiProvider).communityExams(),
 );
+final reviewStatusProvider = FutureProvider.autoDispose<ReviewStatus>(
+  (ref) => ref.watch(examApiProvider).reviewStatus(),
+);
+final misconceptionsProvider = FutureProvider.autoDispose<MisconceptionReport>(
+  (ref) => ref.watch(examApiProvider).myMisconceptions(),
+);
+final pyqPapersProvider = FutureProvider.autoDispose<List<PyqPaper>>((ref) => ref.watch(examApiProvider).pyqPapers());
+
+/// Where the Exams tab draws questions from: AI-generated practice (default) or real past papers.
+enum ExamsMode { ai, pyq }
+
+const _modeKey = 'exams_mode_v1';
 
 String fmtScore(double v) =>
     v == v.roundToDouble() ? v.toStringAsFixed(0) : double.parse(v.toStringAsFixed(2)).toString();
@@ -33,6 +46,21 @@ class ExamsHomeScreen extends ConsumerStatefulWidget {
 
 class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
   String? _busy; // key of the item being loaded
+  ExamsMode _mode = ExamsMode.ai;
+  String _pyqExam = '';
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (mounted && p.getString(_modeKey) == 'pyq') setState(() => _mode = ExamsMode.pyq);
+    });
+  }
+
+  void _setMode(ExamsMode m) {
+    setState(() => _mode = m);
+    SharedPreferences.getInstance().then((p) => p.setString(_modeKey, m.name));
+  }
 
   Future<void> _start(String key, Future<ExamConfig> Function() load, {String? examId}) async {
     if (_busy != null) return;
@@ -46,16 +74,91 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
       },
     );
     ref.invalidate(attemptsProvider);
+    ref.invalidate(misconceptionsProvider);
+    ref.invalidate(reviewStatusProvider);
   }
 
   Future<void> _refresh() async {
     ref.invalidate(savedSessionProvider);
+    ref.invalidate(misconceptionsProvider);
+    ref.invalidate(reviewStatusProvider);
     ref.read(streakProvider.notifier).reload();
     try {
       await Future.wait([ref.refresh(attemptsProvider.future), ref.refresh(communityExamsProvider.future)]);
     } catch (_) {
       // each list shows its own error
     }
+  }
+
+  static const _keyLabel = {
+    'official': 'official key',
+    'unofficial': 'unofficial key',
+    'mixed': 'partly official key',
+    'none': 'no key',
+  };
+
+  List<Widget> _pastPapers(ExamApi api, ColorScheme cs) {
+    final papers = ref.watch(pyqPapersProvider);
+    return [
+      _Section(icon: Icons.description_outlined, title: 'Past papers', hint: 'full paper · original marking'),
+      papers.when(
+        loading: () => const Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: _Spinner()),
+        ),
+        error: (e, _) => Text('Could not load past papers. Pull to refresh.', style: TextStyle(color: cs.error)),
+        data: (list) {
+          if (list.isEmpty) {
+            return Text('Past papers are being added. Check back soon.', style: TextStyle(color: cs.onSurfaceVariant));
+          }
+          final exams = <String, String>{for (final p in list) p.exam: p.examName};
+          final shown = [
+            for (final p in list)
+              if (_pyqExam.isEmpty || p.exam == _pyqExam) p,
+          ];
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final e in [const MapEntry('', 'All'), ...exams.entries])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(e.value),
+                          selected: _pyqExam == e.key,
+                          onSelected: (_) => setState(() => _pyqExam = e.key),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              for (final p in shown)
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(
+                      '${p.nQuestions} questions · ${p.durationMinutes ~/ 60}h · ${_keyLabel[p.keySource] ?? p.keySource}',
+                    ),
+                    trailing: _busy == 'pyq:${p.id}' ? const _Spinner() : const Icon(Icons.chevron_right_rounded),
+                    enabled: _busy == null,
+                    onTap: () => _start('pyq:${p.id}', () => api.pyqPaper(p.id)),
+                  ),
+                ),
+              Text(
+                'Questions as set in the exam. Unofficial keys come from coaching compilations and may contain '
+                'errors; official keys replace them as they are added.',
+                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+              ),
+            ],
+          );
+        },
+      ),
+    ];
   }
 
   @override
@@ -92,31 +195,50 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
             const SizedBox(height: 16),
             const StreakHomeCard(),
             if (saved != null) ...[const SizedBox(height: 16), _ResumeCard(session: saved)],
-            _Section(icon: Icons.bolt_rounded, title: 'Quick practice', hint: '10 questions · 30 min'),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final s in subjects)
-                  ActionChip(
-                    avatar: _busy == 'practice:$s' ? const _Spinner() : null,
-                    label: Text(s),
-                    onPressed: _busy != null ? null : () => _start('practice:$s', () => api.practice(s)),
-                  ),
+            const SizedBox(height: 16),
+            SegmentedButton<ExamsMode>(
+              key: const Key('exams-mode'),
+              segments: const [
+                ButtonSegment(value: ExamsMode.ai, icon: Icon(Icons.auto_awesome_outlined), label: Text('AI practice')),
+                ButtonSegment(value: ExamsMode.pyq, icon: Icon(Icons.description_outlined), label: Text('Past papers')),
               ],
+              selected: {_mode},
+              showSelectedIcon: false,
+              onSelectionChanged: (s) => _setMode(s.first),
             ),
-            _Section(icon: Icons.timer_outlined, title: 'Full mock tests'),
-            for (final p in ExamPreset.values)
-              Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('${p.blurb} · ${p.minutes ~/ 60}h'),
-                  trailing: _busy == 'preset:${p.id}' ? const _Spinner() : const Icon(Icons.chevron_right_rounded),
-                  enabled: _busy == null,
-                  onTap: () => _start('preset:${p.id}', () => api.preset(p)),
-                ),
+            if (_mode == ExamsMode.pyq) ..._pastPapers(api, cs),
+            if (_mode == ExamsMode.ai) ...[
+              const SizedBox(height: 16),
+              _DailyReviewCard(
+                busy: _busy == 'review',
+                onTap: _busy != null ? null : () => _start('review', () => api.reviewSession()),
               ),
+              _Section(icon: Icons.bolt_rounded, title: 'Quick practice', hint: '10 questions · 30 min'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final s in subjects)
+                    ActionChip(
+                      avatar: _busy == 'practice:$s' ? const _Spinner() : null,
+                      label: Text(s),
+                      onPressed: _busy != null ? null : () => _start('practice:$s', () => api.practice(s)),
+                    ),
+                ],
+              ),
+              _Section(icon: Icons.timer_outlined, title: 'Full mock tests'),
+              for (final p in ExamPreset.values)
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text('${p.blurb} · ${p.minutes ~/ 60}h'),
+                    trailing: _busy == 'preset:${p.id}' ? const _Spinner() : const Icon(Icons.chevron_right_rounded),
+                    enabled: _busy == null,
+                    onTap: () => _start('preset:${p.id}', () => api.preset(p)),
+                  ),
+                ),
+            ],
             _Section(icon: Icons.history_rounded, title: 'Your attempts'),
             _AsyncList(
               value: ref.watch(attemptsProvider),
@@ -147,6 +269,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
                   ),
               ],
             ),
+            const _MistakePatterns(),
             _Section(icon: Icons.groups_rounded, title: 'Community exams'),
             _AsyncList(
               value: ref.watch(communityExamsProvider),
@@ -255,6 +378,140 @@ class _ResumeCard extends ConsumerWidget {
     );
   }
 }
+
+/// Phase 5: spaced review. Due concepts come back as fresh variants; with no history it serves new verified questions.
+class _DailyReviewCard extends ConsumerWidget {
+  const _DailyReviewCard({required this.busy, required this.onTap});
+
+  final bool busy;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cs = Theme.of(context).colorScheme;
+    final st = ref.watch(reviewStatusProvider).value;
+    final due = st?.due ?? 0;
+    final sub = st == null || st.tracked == 0
+        ? 'Verified questions, spaced by what you get wrong'
+        : due > 0
+        ? '$due concept${due == 1 ? '' : 's'} due now \u00b7 10 questions'
+        : st.nextDueAt != null
+        ? 'All caught up \u00b7 next due ${DateFormat.MMMd().format(st.nextDueAt!.toLocal())}'
+        : 'All caught up \u00b7 practise new verified questions';
+    return Card(
+      key: const Key('daily-review'),
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: due > 0 ? cs.primary : cs.outlineVariant),
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        leading: Icon(Icons.event_available_rounded, color: cs.primary),
+        title: const Text('Daily review', style: TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(sub),
+        trailing: busy
+            ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+            : due > 0
+            ? Badge(label: Text('$due'), backgroundColor: cs.primary, textColor: cs.onPrimary)
+            : const Icon(Icons.chevron_right_rounded),
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
+/// Phase 4: repeated named mistakes (from verified questions' distractors) and weakest topics. Hidden until the
+/// server has something to report, or when the call fails.
+class _MistakePatterns extends ConsumerWidget {
+  const _MistakePatterns();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rep = ref.watch(misconceptionsProvider).value;
+    if (rep == null || rep.isEmpty) return const SizedBox.shrink();
+    final cs = Theme.of(context).colorScheme;
+    final muted = TextStyle(color: cs.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.w600);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Section(icon: Icons.track_changes_rounded, title: 'Your patterns', hint: '${rep.answered} answered'),
+        Card(
+          key: const Key('mistake-patterns'),
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (rep.mistakes.isNotEmpty) ...[
+                  Text('Mistakes you repeat', style: muted),
+                  const SizedBox(height: 6),
+                  for (final m in rep.mistakes.take(5))
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: cs.error.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              '${m.count}\u00d7',
+                              style: TextStyle(color: cs.error, fontSize: 11, fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(capitalize(m.label))),
+                        ],
+                      ),
+                    ),
+                ],
+                if (rep.mistakes.isNotEmpty && rep.topics.isNotEmpty) const SizedBox(height: 12),
+                if (rep.topics.isNotEmpty) ...[
+                  Text('Weakest topics', style: muted),
+                  const SizedBox(height: 6),
+                  for (final t in rep.topics.take(4))
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(child: Text(t.topic, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                              Text(
+                                '${t.correct}/${t.attempted} \u00b7 ${t.accuracy.round()}%',
+                                style: TextStyle(color: cs.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(99),
+                            child: LinearProgressIndicator(
+                              value: (t.accuracy / 100).clamp(0.03, 1.0),
+                              minHeight: 6,
+                              backgroundColor: cs.surfaceContainerHighest,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+String capitalize(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
 class _Section extends StatelessWidget {
   const _Section({required this.icon, required this.title, this.hint});

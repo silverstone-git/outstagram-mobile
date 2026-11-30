@@ -15,15 +15,36 @@ enum QuestionType {
 }
 
 class Option {
-  const Option({required this.label, required this.value});
+  const Option({required this.label, required this.value, this.feedback, this.misconceptionId, this.figureUrl});
 
-  factory Option.fromJson(Map<String, dynamic> j) =>
-      Option(label: (j['label'] as num).toInt(), value: '${j['value'] ?? ''}');
+  factory Option.fromJson(Map<String, dynamic> j) => Option(
+    label: (j['label'] as num).toInt(),
+    value: '${j['value'] ?? ''}',
+    feedback: j['feedback'] as String?,
+    misconceptionId: j['misconception_id'] as String?,
+    figureUrl: j['figure_url'] as String?,
+  );
 
   final int label;
   final String value;
 
-  Map<String, dynamic> toJson() => {'label': label, 'value': value};
+  /// Forge questions: what picking this wrong option usually means (shown in review).
+  final String? feedback;
+  final String? misconceptionId;
+
+  /// Image option ("which graph"); none yet in the bank.
+  final String? figureUrl;
+
+  /// The option is only a picture ("which graph"); its text is a placeholder like "(figure)".
+  bool get figureOnly => figureUrl != null && RegExp(r'^\s*(\(figure\))?\s*$').hasMatch(value);
+
+  Map<String, dynamic> toJson() => {
+    'label': label,
+    'value': value,
+    if (feedback != null) 'feedback': feedback,
+    if (misconceptionId != null) 'misconception_id': misconceptionId,
+    if (figureUrl != null) 'figure_url': figureUrl,
+  };
 }
 
 class NumRange {
@@ -64,6 +85,28 @@ class Question {
   String get topic => '${raw['topic'] ?? 'General'}';
   String get explanation => '${raw['explanation'] ?? ''}';
   String? get imagePath => (raw['image_path'] as String?)?.isEmpty ?? true ? null : raw['image_path'] as String;
+
+  /// Every stem image: [imagePath] first, then past-paper `figures` placed in the stem (a paper question can have several).
+  List<String> get stemImages => {
+    ?imagePath,
+    for (final f in (raw['figures'] as List? ?? const []))
+      if (f is Map && (f['where'] ?? 'stem') == 'stem' && f['url'] is String && (f['url'] as String).isNotEmpty)
+        f['url'] as String,
+  }.toList();
+
+  /// Forge questions: graduated hints, mildest first.
+  List<String> get hints => [for (final h in (raw['hints'] as List? ?? const [])) '$h'];
+
+  /// Forge questions: the answer was computed by a checked program and the item was reviewed.
+  bool get verified => raw['verified'] == true;
+
+  /// Feedback for option [label], from the original options (older saved attempts lack it on shuffled ones).
+  String? feedbackFor(int label) {
+    for (final o in options) {
+      if (o.label == label && (o.feedback ?? '').isNotEmpty) return o.feedback;
+    }
+    return null;
+  }
 
   /// Options to show in review: the shuffled order if there is one.
   List<Option> get displayOptions => shuffledOptions.isNotEmpty ? shuffledOptions : options;
