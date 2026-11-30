@@ -80,4 +80,26 @@ void main() {
     expect(cfg.sections!.single.marking.negative, 0.5);
     expect(cfg.sections!.single.maxAttempts, 15);
   });
+
+  test('misconception report parses and tolerates partial rows', () {
+    final r = MisconceptionReport.fromJson({
+      'days': 90,
+      'answered': 12,
+      'misconceptions': [
+        {'id': 'QM.ZERO_POINT', 'count': 3, 'label': 'forgets the zero-point energy'},
+        {'id': 'EM.SIGN', 'count': 1},
+        'junk',
+      ],
+      'weakest_topics': [
+        {'topic': 'Quantum Mechanics', 'correct': 2, 'attempted': 5, 'accuracy': 40.0},
+      ],
+    });
+    expect(r.answered, 12);
+    expect(r.mistakes.length, 2);
+    expect(r.mistakes.first.count, 3);
+    expect(r.mistakes.last.label, 'EM.SIGN');
+    expect(r.topics.single.accuracy, 40.0);
+    expect(r.isEmpty, isFalse);
+    expect(MisconceptionReport.fromJson({}).isEmpty, isTrue);
+  });
 }

@@ -21,6 +21,9 @@ final attemptsProvider = FutureProvider.autoDispose<List<AttemptSummary>>(
 final communityExamsProvider = FutureProvider.autoDispose<List<CommunityExam>>(
   (ref) => ref.watch(examApiProvider).communityExams(),
 );
+final misconceptionsProvider = FutureProvider.autoDispose<MisconceptionReport>(
+  (ref) => ref.watch(examApiProvider).myMisconceptions(),
+);
 final pyqPapersProvider = FutureProvider.autoDispose<List<PyqPaper>>((ref) => ref.watch(examApiProvider).pyqPapers());
 
 /// Where the Exams tab draws questions from: AI-generated practice (default) or real past papers.
@@ -68,10 +71,12 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
       },
     );
     ref.invalidate(attemptsProvider);
+    ref.invalidate(misconceptionsProvider);
   }
 
   Future<void> _refresh() async {
     ref.invalidate(savedSessionProvider);
+    ref.invalidate(misconceptionsProvider);
     ref.read(streakProvider.notifier).reload();
     try {
       await Future.wait([ref.refresh(attemptsProvider.future), ref.refresh(communityExamsProvider.future)]);
@@ -254,6 +259,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
                   ),
               ],
             ),
+            const _MistakePatterns(),
             _Section(icon: Icons.groups_rounded, title: 'Community exams'),
             _AsyncList(
               value: ref.watch(communityExamsProvider),
@@ -362,6 +368,98 @@ class _ResumeCard extends ConsumerWidget {
     );
   }
 }
+
+/// Phase 4: repeated named mistakes (from verified questions' distractors) and weakest topics. Hidden until the
+/// server has something to report, or when the call fails.
+class _MistakePatterns extends ConsumerWidget {
+  const _MistakePatterns();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rep = ref.watch(misconceptionsProvider).value;
+    if (rep == null || rep.isEmpty) return const SizedBox.shrink();
+    final cs = Theme.of(context).colorScheme;
+    final muted = TextStyle(color: cs.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.w600);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Section(icon: Icons.track_changes_rounded, title: 'Your patterns', hint: '${rep.answered} answered'),
+        Card(
+          key: const Key('mistake-patterns'),
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (rep.mistakes.isNotEmpty) ...[
+                  Text('Mistakes you repeat', style: muted),
+                  const SizedBox(height: 6),
+                  for (final m in rep.mistakes.take(5))
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: cs.error.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              '${m.count}\u00d7',
+                              style: TextStyle(color: cs.error, fontSize: 11, fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(capitalize(m.label))),
+                        ],
+                      ),
+                    ),
+                ],
+                if (rep.mistakes.isNotEmpty && rep.topics.isNotEmpty) const SizedBox(height: 12),
+                if (rep.topics.isNotEmpty) ...[
+                  Text('Weakest topics', style: muted),
+                  const SizedBox(height: 6),
+                  for (final t in rep.topics.take(4))
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(child: Text(t.topic, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                              Text(
+                                '${t.correct}/${t.attempted} \u00b7 ${t.accuracy.round()}%',
+                                style: TextStyle(color: cs.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(99),
+                            child: LinearProgressIndicator(
+                              value: (t.accuracy / 100).clamp(0.03, 1.0),
+                              minHeight: 6,
+                              backgroundColor: cs.surfaceContainerHighest,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+String capitalize(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
 class _Section extends StatelessWidget {
   const _Section({required this.icon, required this.title, this.hint});

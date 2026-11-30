@@ -31,6 +31,36 @@ class CommunityExam {
 }
 
 /// A real past paper (PYQ mode). [keySource] "unofficial" means the answers come from a coaching compilation.
+class MisconceptionReport {
+  const MisconceptionReport({required this.days, required this.answered, required this.mistakes, required this.topics});
+
+  factory MisconceptionReport.fromJson(Map<String, dynamic> j) => MisconceptionReport(
+    days: (j['days'] as num?)?.toInt() ?? 90,
+    answered: (j['answered'] as num?)?.toInt() ?? 0,
+    mistakes: [
+      for (final m in (j['misconceptions'] as List? ?? const []))
+        if (m is Map) (id: '${m['id']}', count: (m['count'] as num?)?.toInt() ?? 0, label: '${m['label'] ?? m['id']}'),
+    ],
+    topics: [
+      for (final t in (j['weakest_topics'] as List? ?? const []))
+        if (t is Map)
+          (
+            topic: '${t['topic']}',
+            correct: (t['correct'] as num?)?.toInt() ?? 0,
+            attempted: (t['attempted'] as num?)?.toInt() ?? 0,
+            accuracy: (t['accuracy'] as num?)?.toDouble() ?? 0,
+          ),
+    ],
+  );
+
+  final int days;
+  final int answered;
+  final List<({String id, int count, String label})> mistakes;
+  final List<({String topic, int correct, int attempted, double accuracy})> topics;
+
+  bool get isEmpty => mistakes.isEmpty && topics.isEmpty;
+}
+
 class PyqPaper {
   const PyqPaper({
     required this.id,
@@ -171,9 +201,7 @@ class ExamApi {
       } catch (_) {
         // legacy free text
       }
-      return normalizeExamConfig(
-        ExamConfig.fromJson({'name': title, 'sections': sections, 'settings': ?settings}),
-      );
+      return normalizeExamConfig(ExamConfig.fromJson({'name': title, 'sections': sections, 'settings': ?settings}));
     }
     final parsed = jsonDecode('${d['exam_json_str'] ?? '[]'}');
     final json = parsed is List
@@ -200,6 +228,10 @@ class ExamApi {
           },
         ),
       );
+
+  /// Phase 4: the student's repeated named mistakes and weakest topics (GET /me/misconceptions).
+  Future<MisconceptionReport> myMisconceptions({int days = 90}) async =>
+      MisconceptionReport.fromJson(await _api.get<Map<String, dynamic>>('/me/misconceptions', query: {'days': days}));
 
   Future<List<AttemptSummary>> attempts({int page = 1}) async => [
     for (final a in await _api.get<List<dynamic>>('/exam-attempts', query: {'page': page}))

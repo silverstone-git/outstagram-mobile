@@ -125,6 +125,7 @@ Quirks:
 | `PUT /me/streak {subject?, tz?}` | pop-quiz subject (a `subjectGroups` key in the app) |
 | `GET /pyq/papers` | PYQ mode (2026-11-30): real past papers `{id, exam, exam_name, year, session, title, publisher, key_source (official\|unofficial\|mixed\|none), n_questions, duration_minutes}`; signed-in |
 | `GET /pyq/papers/{id}` | `{paper, config}`: `config` is a normal exam config with the paper's own sections, marking and `maxAttempts` (NET), no shuffling; questions without a usable key are left out |
+| `GET /me/misconceptions?days=90` | Phase 4 (2026-11-30): `{days, answered, misconceptions: [{id, count, label}], weakest_topics: [{topic, correct, attempted, accuracy}]}` from your saved attempts (rows derived server-side from `result.originalQuestions` + `answers`; needs each option's `misconception_id` and the question's `topic` in the saved JSON). Shown as "Your patterns" on the Exams home, hidden when empty |
 
 **Forge (verified) questions** carry extra fields, all optional and ignored by older builds: `hints` (graduated,
 mildest first), `concepts`, `verified`, `program_id`, and per option `misconception_id` + `feedback` (shown in review
