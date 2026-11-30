@@ -35,6 +35,9 @@ class Option {
   /// Image option ("which graph"); none yet in the bank.
   final String? figureUrl;
 
+  /// The option is only a picture ("which graph"); its text is a placeholder like "(figure)".
+  bool get figureOnly => figureUrl != null && RegExp(r'^\s*(\(figure\))?\s*$').hasMatch(value);
+
   Map<String, dynamic> toJson() => {
     'label': label,
     'value': value,
@@ -82,6 +85,14 @@ class Question {
   String get topic => '${raw['topic'] ?? 'General'}';
   String get explanation => '${raw['explanation'] ?? ''}';
   String? get imagePath => (raw['image_path'] as String?)?.isEmpty ?? true ? null : raw['image_path'] as String;
+
+  /// Every stem image: [imagePath] first, then past-paper `figures` placed in the stem (a paper question can have several).
+  List<String> get stemImages => {
+    ?imagePath,
+    for (final f in (raw['figures'] as List? ?? const []))
+      if (f is Map && (f['where'] ?? 'stem') == 'stem' && f['url'] is String && (f['url'] as String).isNotEmpty)
+        f['url'] as String,
+  }.toList();
 
   /// Forge questions: graduated hints, mildest first.
   List<String> get hints => [for (final h in (raw['hints'] as List? ?? const [])) '$h'];

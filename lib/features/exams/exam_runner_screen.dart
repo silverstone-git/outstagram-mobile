@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +8,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../core/ui/math_text.dart';
 import 'engine/engine.dart';
+import 'exam_figure.dart';
 import 'exam_session.dart';
 import 'exams_home_screen.dart' show compactButton;
 
@@ -243,7 +243,11 @@ class _ExamRunnerScreenState extends ConsumerState<ExamRunnerScreen> with Widget
                   child: OutlinedButton.icon(
                     onPressed: () => _palette(s),
                     icon: const Icon(Icons.grid_view_rounded, size: 18),
-                    label: Text('${s.index + 1}/${s.questions.length}'),
+                    // "10/65" wrapped to two lines on a 360 dp phone: keep one line, shrink if needed
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('${s.index + 1}/${s.questions.length}', maxLines: 1, softWrap: false),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -363,20 +367,7 @@ class _QuestionPageState extends ConsumerState<_QuestionPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 MathText(q.question, style: const TextStyle(fontSize: 16, height: 1.45)),
-                if (q.imagePath != null) ...[
-                  const SizedBox(height: 12),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: ColoredBox(
-                      color: Colors.white,
-                      child: CachedNetworkImage(
-                        imageUrl: resolveImagePath(q.imagePath),
-                        fit: BoxFit.contain,
-                        height: 240,
-                      ),
-                    ),
-                  ),
-                ],
+                for (final img in q.stemImages) ...[const SizedBox(height: 12), ExamFigure(img)],
               ],
             ),
           ),
@@ -488,7 +479,21 @@ class _OptionTile extends StatelessWidget {
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.only(top: 4),
-                        child: MathText(option.value, style: const TextStyle(fontSize: 15, height: 1.35), displayInline: true),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (!option.figureOnly)
+                              MathText(
+                                option.value,
+                                style: const TextStyle(fontSize: 15, height: 1.35),
+                                displayInline: true,
+                              ),
+                            if (option.figureUrl != null) ...[
+                              if (!option.figureOnly) const SizedBox(height: 8),
+                              ExamFigure(option.figureUrl!, height: 130),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
                   ],

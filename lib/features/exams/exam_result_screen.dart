@@ -10,6 +10,7 @@ import '../tutor/tutor_chat_screen.dart';
 import 'exam_api.dart';
 import 'exam_session.dart';
 import 'offline_packs.dart';
+import 'exam_figure.dart';
 import 'exams_home_screen.dart';
 import 'result_card.dart';
 import '../streak/streak_api.dart';
@@ -83,6 +84,9 @@ class _FreshResultScreenState extends ConsumerState<FreshResultScreen> {
         });
       }
       ref.invalidate(attemptsProvider);
+      // The home screen's `await push` returns when /exam/run is replaced, before this save lands.
+      ref.invalidate(misconceptionsProvider);
+      ref.invalidate(reviewStatusProvider);
       PendingAttempts.instance.flush(ref.read(examApiProvider), streak: ref.read(streakProvider.notifier));
       final streak = saved.streak;
       if (streak != null) {
@@ -521,14 +525,8 @@ class _ReviewCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (q.imagePath != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: ColoredBox(
-                        color: Colors.white,
-                        child: Image.network(resolveImagePath(q.imagePath), height: 200),
-                      ),
-                    ),
+                  for (final img in q.stemImages)
+                    Padding(padding: const EdgeInsets.only(bottom: 10), child: ExamFigure(img, height: 200)),
                   if (q.type == QuestionType.nat)
                     Text.rich(
                       TextSpan(
@@ -591,12 +589,22 @@ class _ReviewCard extends StatelessWidget {
                                       : null,
                                 ),
                                 Expanded(
-                                  child: MathText(
-                                    o.value,
-                                    style: const TextStyle(fontSize: 14),
-                                    displayInline: true,
-                                    onPickEquation: onPick == null ? null : (l, d) => onPick!('option', l, d),
-                                    highlight: highlight,
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      if (!o.figureOnly)
+                                        MathText(
+                                          o.value,
+                                          style: const TextStyle(fontSize: 14),
+                                          displayInline: true,
+                                          onPickEquation: onPick == null ? null : (l, d) => onPick!('option', l, d),
+                                          highlight: highlight,
+                                        ),
+                                      if (o.figureUrl != null) ...[
+                                        if (!o.figureOnly) const SizedBox(height: 6),
+                                        ExamFigure(o.figureUrl!, height: 110),
+                                      ],
+                                    ],
                                   ),
                                 ),
                                 if (mine)
