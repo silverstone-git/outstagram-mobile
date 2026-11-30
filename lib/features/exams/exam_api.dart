@@ -31,6 +31,20 @@ class CommunityExam {
 }
 
 /// A real past paper (PYQ mode). [keySource] "unofficial" means the answers come from a coaching compilation.
+class ReviewStatus {
+  const ReviewStatus({required this.tracked, required this.due, this.nextDueAt});
+
+  factory ReviewStatus.fromJson(Map<String, dynamic> j) => ReviewStatus(
+    tracked: (j['tracked'] as num?)?.toInt() ?? 0,
+    due: (j['due'] as num?)?.toInt() ?? 0,
+    nextDueAt: j['next_due_at'] == null ? null : DateTime.tryParse('${j['next_due_at']}Z'.replaceAll('ZZ', 'Z')),
+  );
+
+  final int tracked;
+  final int due;
+  final DateTime? nextDueAt;
+}
+
 class MisconceptionReport {
   const MisconceptionReport({required this.days, required this.answered, required this.mistakes, required this.topics});
 
@@ -176,6 +190,20 @@ class ExamApi {
   ];
 
   /// One past paper as an exam config with the paper's own sections and marking.
+  Future<ReviewStatus> reviewStatus() async =>
+      ReviewStatus.fromJson(await _api.get<Map<String, dynamic>>('/me/review/status'));
+
+  /// Phase 5: verified questions for due concepts first, then weak ones, then new material.
+  Future<ExamConfig> reviewSession({int n = 10}) async {
+    final d = await _api.get<Map<String, dynamic>>('/me/review', query: {'n': n});
+    final cfg = Map<String, dynamic>.from(d['config'] as Map);
+    final count = [
+      for (final s in (cfg['sections'] as List? ?? const [])) ...((s as Map)['questions'] as List? ?? const []),
+    ].length;
+    if (count == 0) throw StateError('No verified questions to review yet');
+    return normalizeExamConfig(ExamConfig.fromJson(cfg));
+  }
+
   Future<ExamConfig> pyqPaper(String id) async {
     final d = await _api.get<Map<String, dynamic>>('/pyq/papers/${Uri.encodeComponent(id)}');
     return normalizeExamConfig(ExamConfig.fromJson(Map<String, dynamic>.from(d['config'] as Map)));

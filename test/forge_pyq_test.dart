@@ -102,4 +102,14 @@ void main() {
     expect(r.isEmpty, isFalse);
     expect(MisconceptionReport.fromJson({}).isEmpty, isTrue);
   });
+
+  test('review status parses naive UTC timestamps and missing fields', () {
+    final s = ReviewStatus.fromJson({'tracked': 4, 'due': 2, 'next_due_at': '2026-12-01T03:42:29.994678'});
+    expect(s.due, 2);
+    expect(s.nextDueAt!.isUtc, isTrue);
+    expect(s.nextDueAt!.day, 1);
+    final e = ReviewStatus.fromJson({});
+    expect(e.tracked, 0);
+    expect(e.nextDueAt, isNull);
+  });
 }

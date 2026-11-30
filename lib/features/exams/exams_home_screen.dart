@@ -21,6 +21,9 @@ final attemptsProvider = FutureProvider.autoDispose<List<AttemptSummary>>(
 final communityExamsProvider = FutureProvider.autoDispose<List<CommunityExam>>(
   (ref) => ref.watch(examApiProvider).communityExams(),
 );
+final reviewStatusProvider = FutureProvider.autoDispose<ReviewStatus>(
+  (ref) => ref.watch(examApiProvider).reviewStatus(),
+);
 final misconceptionsProvider = FutureProvider.autoDispose<MisconceptionReport>(
   (ref) => ref.watch(examApiProvider).myMisconceptions(),
 );
@@ -72,11 +75,13 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
     );
     ref.invalidate(attemptsProvider);
     ref.invalidate(misconceptionsProvider);
+    ref.invalidate(reviewStatusProvider);
   }
 
   Future<void> _refresh() async {
     ref.invalidate(savedSessionProvider);
     ref.invalidate(misconceptionsProvider);
+    ref.invalidate(reviewStatusProvider);
     ref.read(streakProvider.notifier).reload();
     try {
       await Future.wait([ref.refresh(attemptsProvider.future), ref.refresh(communityExamsProvider.future)]);
@@ -203,6 +208,11 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
             ),
             if (_mode == ExamsMode.pyq) ..._pastPapers(api, cs),
             if (_mode == ExamsMode.ai) ...[
+              const SizedBox(height: 16),
+              _DailyReviewCard(
+                busy: _busy == 'review',
+                onTap: _busy != null ? null : () => _start('review', () => api.reviewSession()),
+              ),
               _Section(icon: Icons.bolt_rounded, title: 'Quick practice', hint: '10 questions · 30 min'),
               Wrap(
                 spacing: 8,
@@ -364,6 +374,48 @@ class _ResumeCard extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Phase 5: spaced review. Due concepts come back as fresh variants; with no history it serves new verified questions.
+class _DailyReviewCard extends ConsumerWidget {
+  const _DailyReviewCard({required this.busy, required this.onTap});
+
+  final bool busy;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cs = Theme.of(context).colorScheme;
+    final st = ref.watch(reviewStatusProvider).value;
+    final due = st?.due ?? 0;
+    final sub = st == null || st.tracked == 0
+        ? 'Verified questions, spaced by what you get wrong'
+        : due > 0
+        ? '$due concept${due == 1 ? '' : 's'} due now \u00b7 10 questions'
+        : st.nextDueAt != null
+        ? 'All caught up \u00b7 next due ${DateFormat.MMMd().format(st.nextDueAt!.toLocal())}'
+        : 'All caught up \u00b7 practise new verified questions';
+    return Card(
+      key: const Key('daily-review'),
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: due > 0 ? cs.primary : cs.outlineVariant),
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        leading: Icon(Icons.event_available_rounded, color: cs.primary),
+        title: const Text('Daily review', style: TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(sub),
+        trailing: busy
+            ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+            : due > 0
+            ? Badge(label: Text('$due'), backgroundColor: cs.primary, textColor: cs.onPrimary)
+            : const Icon(Icons.chevron_right_rounded),
+        onTap: onTap,
       ),
     );
   }
