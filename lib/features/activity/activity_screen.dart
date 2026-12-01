@@ -77,7 +77,7 @@ class _RequestTileState extends ConsumerState<_RequestTile> {
       final api = ref.read(socialApiProvider);
       await (approve ? api.approve(widget.request.id) : api.reject(widget.request.id));
       approve ? HapticFeedback.mediumImpact() : HapticFeedback.lightImpact();
-      setState(() => _outcome = approve ? 'Approved' : 'Declined');
+      setState(() => _outcome = approve ? tr('Approved') : tr('Declined'));
       ref.read(followRequestsProvider.notifier).markAnswered(widget.request.id);
       if (approve) ref.invalidate(profileProvider); // your follower count went up
     } catch (e) {

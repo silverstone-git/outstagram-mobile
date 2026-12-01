@@ -30,7 +30,7 @@ class ApiException implements Exception {
     final data = res.data;
     final detail = data is Map ? data['detail'] : null;
     return ApiException(
-      _message(detail) ?? 'Something went wrong (${res.statusCode})',
+      _message(detail) ?? tr('Something went wrong ({p0})', {'p0': res.statusCode}),
       status: res.statusCode,
       code: detail is Map ? detail['code'] as String? : null,
       detail: detail,

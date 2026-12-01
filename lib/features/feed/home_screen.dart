@@ -57,7 +57,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     children: [
-                      _chip('All', null),
+                      _chip(tr('All'), null),
                       for (final c in PostCategory.values) _chip('${c.emoji} ${c.display}', c),
                     ],
                   ),

@@ -6,6 +6,7 @@ import '../../core/net/api_client.dart';
 import '../streak/streak_api.dart';
 import 'engine/engine.dart';
 import 'offline_packs.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 final examApiProvider = Provider<ExamApi>((ref) => ExamApi(ref.watch(apiProvider)));
 
@@ -177,7 +178,7 @@ class ExamApi {
   Future<ExamConfig> popQuiz(String subject) async {
     final p = await generatePracticeExam(subject, _sampler, count: 5);
     return ExamConfig(
-      name: 'Pop quiz · $subject',
+      name: tr('Pop quiz · {subject}', {'subject': subject}),
       sections: p.sections,
       settings: const ExamSettings(timerMinutes: 5, shuffleQuestions: true, shuffleOptions: true),
     );
@@ -200,7 +201,7 @@ class ExamApi {
     final count = [
       for (final s in (cfg['sections'] as List? ?? const [])) ...((s as Map)['questions'] as List? ?? const []),
     ].length;
-    if (count == 0) throw StateError('No verified questions to review yet');
+    if (count == 0) throw StateError(tr('No verified questions to review yet'));
     return normalizeExamConfig(ExamConfig.fromJson(cfg));
   }
 

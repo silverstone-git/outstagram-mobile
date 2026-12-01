@@ -8,6 +8,7 @@ import '../../core/net/api_error.dart';
 import '../streak/local_alerts.dart';
 import 'models.dart';
 import 'sse.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 final tutorApiProvider = Provider<TutorApi>((ref) => TutorApi(ref.watch(apiProvider)));
 
@@ -99,7 +100,7 @@ class TutorApi {
     } on DioException catch (e) {
       throw ApiException.from(e);
     }
-    if (!done) throw const TutorStreamError('The answer was cut off. Please try again.');
+    if (!done) throw TutorStreamError(tr('The answer was cut off. Please try again.'));
   }
 
   Future<SkillList> skills() async {
@@ -189,7 +190,7 @@ Future<ApiException> streamError(DioException e) async {
     }
   }
   if (res?.statusCode == 502) {
-    return ApiException('The AI tutor is unavailable right now. Your prompt was not counted.', status: 502);
+    return ApiException(tr('The AI tutor is unavailable right now. Your prompt was not counted.'), status: 502);
   }
   return ApiException.from(e);
 }

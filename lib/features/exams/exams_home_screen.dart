@@ -159,17 +159,17 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
     }
   }
 
-  static const _keyLabel = {
-    'official': 'official key',
-    'unofficial': 'unofficial key',
-    'mixed': 'partly official key',
-    'none': 'no key',
+  static Map<String, String> get _keyLabel => {
+    'official': tr('official key'),
+    'unofficial': tr('unofficial key'),
+    'mixed': tr('partly official key'),
+    'none': tr('no key'),
   };
 
   List<Widget> _pastPapers(ExamApi api, ColorScheme cs) {
     final papers = ref.watch(pyqPapersProvider);
     return [
-      _Section(icon: Icons.description_outlined, title: tr('Past papers'), hint: 'full paper · original marking'),
+      _Section(icon: Icons.description_outlined, title: tr('Past papers'), hint: tr('full paper · original marking')),
       papers.when(
         loading: () => const Padding(
           padding: EdgeInsets.all(24),
@@ -281,7 +281,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
                 busy: _busy == 'review',
                 onTap: _busy != null ? null : () => _start('review', () => api.reviewSession()),
               ),
-              _Section(icon: Icons.bolt_rounded, title: tr('Quick practice'), hint: '10 questions · 30 min'),
+              _Section(icon: Icons.bolt_rounded, title: tr('Quick practice'), hint: tr('10 questions · 30 min')),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -310,7 +310,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
             _Section(icon: Icons.history_rounded, title: tr('Your attempts')),
             _AsyncList(
               value: ref.watch(attemptsProvider),
-              empty: 'No attempts yet. Finished exams show up here for review.',
+              empty: tr('No attempts yet. Finished exams show up here for review.'),
               builder: (first) => [
                 for (final a in [...first, ..._moreAttempts.items])
                   ListTile(
@@ -348,7 +348,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
             _Section(icon: Icons.groups_rounded, title: tr('Community exams')),
             _AsyncList(
               value: ref.watch(communityExamsProvider),
-              empty: 'No community exams yet.',
+              empty: tr('No community exams yet.'),
               builder: (first) => [
                 for (final e in [...first, ..._moreCommunity.items])
                   ListTile(
@@ -413,7 +413,7 @@ class _ResumeCard extends ConsumerWidget {
             Text(session.config.name, maxLines: 2, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 2),
             Text(
-              tr('{p0}/{p1} answered · {p2}', {'p0': session.answeredCount, 'p1': session.questions.length, 'p2': left > 0 ? '${formatTime(left)} left' : 'time is up'}),
+              tr('{p0}/{p1} answered · {p2}', {'p0': session.answeredCount, 'p1': session.questions.length, 'p2': left > 0 ? '${formatTime(left)} left' : tr('time is up')}),
               style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
             ),
             const SizedBox(height: 12),
@@ -479,9 +479,9 @@ class _DailyReviewCard extends ConsumerWidget {
     final st = ref.watch(reviewStatusProvider).value;
     final due = st?.due ?? 0;
     final sub = st == null || st.tracked == 0
-        ? 'Verified questions, spaced by what you get wrong'
+        ? tr('Verified questions, spaced by what you get wrong')
         : due > 0
-        ? '$due concept${due == 1 ? '' : 's'} due now \u00b7 10 questions'
+        ? tr('{due} concept{p0} due now · 10 questions', {'due': due, 'p0': due == 1 ? '' : 's'})
         : st.nextDueAt != null
         ? tr('All caught up · next due {date}', {'date': DateFormat.MMMd(intlLocale).format(st.nextDueAt!.toLocal())})
         : tr('All caught up · practise new verified questions');
@@ -547,7 +547,7 @@ class _MistakePatterns extends ConsumerWidget {
                               borderRadius: BorderRadius.circular(99),
                             ),
                             child: Text(
-                              tr('{p0}u00d7', {'p0': m.count}),
+                              tr('{p0}×', {'p0': m.count}),
                               style: TextStyle(color: cs.error, fontSize: 11, fontWeight: FontWeight.w800),
                             ),
                           ),
@@ -571,7 +571,7 @@ class _MistakePatterns extends ConsumerWidget {
                             children: [
                               Expanded(child: Text(t.topic, maxLines: 1, overflow: TextOverflow.ellipsis)),
                               Text(
-                                tr('{p0}/{p1} u00b7 {p2}%', {'p0': t.correct, 'p1': t.attempted, 'p2': t.accuracy.round()}),
+                                tr('{p0}/{p1} · {p2}%', {'p0': t.correct, 'p1': t.attempted, 'p2': t.accuracy.round()}),
                                 style: TextStyle(color: cs.onSurfaceVariant),
                               ),
                             ],

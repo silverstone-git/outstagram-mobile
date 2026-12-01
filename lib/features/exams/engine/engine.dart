@@ -4,6 +4,7 @@
 import 'dart:math';
 
 import 'models.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 export 'models.dart';
 
@@ -167,9 +168,9 @@ Swot _swot(ExamResult r) {
       t.add('$topic: Accuracy risk. Low accuracy at speed suggests guessing.');
     }
   }
-  if (s.isEmpty) s.add('No standout strengths identified yet. Keep practicing!');
-  if (w.isEmpty) w.add('No major conceptual weaknesses identified. Maintain consistency.');
-  if (o.isEmpty) o.add('Focus on increasing speed in topics where you have good accuracy.');
+  if (s.isEmpty) s.add(tr('No standout strengths identified yet. Keep practicing!'));
+  if (w.isEmpty) w.add(tr('No major conceptual weaknesses identified. Maintain consistency.'));
+  if (o.isEmpty) o.add(tr('Focus on increasing speed in topics where you have good accuracy.'));
   if (t.isEmpty) t.add("Avoid guessing when you're moving quickly through questions.");
   return Swot(strengths: s, weaknesses: w, opportunities: o, threats: t);
 }

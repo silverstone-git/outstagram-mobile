@@ -151,7 +151,7 @@ class _PackTile extends StatelessWidget {
           ? Padding(padding: const EdgeInsets.only(top: 6), child: LinearProgressIndicator(value: progress))
           : Text(p == null
               ? '$topics topic${topics == 1 ? '' : 's'}'
-              : '${p.questions} questions · ${fmtBytes(p.bytes)} · saved ${_ago(p.savedAt)}'),
+              : tr('{p0} questions · {p1} · saved {p2}', {'p0': p.questions, 'p1': fmtBytes(p.bytes), 'p2': _ago(p.savedAt)})),
       trailing: progress != null
           ? null
           : p == null
@@ -170,6 +170,6 @@ class _PackTile extends StatelessWidget {
     final d = DateTime.now().difference(t);
     if (d.inDays >= 1) return '${d.inDays}d ago';
     if (d.inHours >= 1) return '${d.inHours}h ago';
-    return 'just now';
+    return tr('just now');
   }
 }

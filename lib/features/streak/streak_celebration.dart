@@ -75,27 +75,27 @@ class _CelebrationState extends State<_Celebration> with SingleTickerProviderSta
     final n = s.current;
     if (s.rewardUnlocked) {
       return (
-        '$n days. Legendary. 👑',
-        'You unlocked ${s.reward.aiPromptsPerHour} AI messages an hour and ${s.reward.tutorThreads} saved chats. They\'re yours for good.',
+        tr('{n} days. Legendary. 👑', {'n': n}),
+        tr('You unlocked {p0} AI messages an hour and {p1} saved chats. They\'re yours for good.', {'p0': s.reward.aiPromptsPerHour, 'p1': s.reward.tutorThreads}),
       );
     }
     if (s.milestone != null) {
-      return ('🏆 $n-day milestone!', _milestoneLine(n, s));
+      return (tr('🏆 {n}-day milestone!', {'n': n}), _milestoneLine(n, s));
     }
     if (n == 1) {
       return (
         tr('Day 1. The flame is lit!'),
         s.lost > 1
-            ? 'Fresh start. Your best is ${s.longest} days. Come back tomorrow and beat it.'
-            : 'Come back tomorrow for day 2. Every day you finish one quiz, the flame grows.',
+            ? tr('Fresh start. Your best is {p0} days. Come back tomorrow and beat it.', {'p0': s.longest})
+            : tr('Come back tomorrow for day 2. Every day you finish one quiz, the flame grows.'),
       );
     }
     final next = s.nextMilestone;
     return (
-      '$n-day streak!',
+      tr('{n}-day streak!', {'n': n}),
       next != null
-          ? '${next - n} more ${next - n == 1 ? 'day' : 'days'} to your $next-day badge.'
-          : 'You show up every single day.',
+          ? tr('{p0} more {p1} to your {next}-day badge.', {'p0': next - n, 'p1': next - n == 1 ? 'day' : 'days', 'next': next})
+          : tr('You show up every single day.'),
     );
   }
 
@@ -106,7 +106,7 @@ class _CelebrationState extends State<_Celebration> with SingleTickerProviderSta
       7 => tr('A full week. Only a few people get here.'),
       14 => tr('Two weeks of showing up. Seriously impressive.'),
       30 => tr('A month without missing a day. You\'re unstoppable.'),
-      _ => left > 0 ? '$left days to unlock 60 AI messages an hour.' : 'Way past the reward. Pure discipline.',
+      _ => left > 0 ? tr('{left} days to unlock 60 AI messages an hour.', {'left': left}) : tr('Way past the reward. Pure discipline.'),
     };
   }
 
@@ -117,8 +117,8 @@ class _CelebrationState extends State<_Celebration> with SingleTickerProviderSta
       SnackBar(
         content: Text(
           ok
-              ? "Reminders on. We'll nudge you before your streak ends."
-              : 'Notifications are off for Outstagram in Android settings.',
+              ? tr('Reminders on. We\'ll nudge you before your streak ends.')
+              : tr('Notifications are off for Outstagram in Android settings.'),
         ),
       ),
     );

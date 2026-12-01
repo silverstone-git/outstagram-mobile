@@ -49,8 +49,7 @@ class ResultSummary {
     final correct = fmtScore(r.score) == '${r.correctAnswers}' && fmtScore(maxScore) == '$total'
         ? ''
         : ', ${r.correctAnswers}/$total correct';
-    return 'Scored ${fmtScore(r.score)}/${fmtScore(maxScore)} ($percent%) on ${r.examName}$correct. '
-        '#outstagram #practice';
+    return tr('Scored {p0}/{p1} ({percent}%) on {p2}{correct}. #outstagram #practice', {'p0': fmtScore(r.score), 'p1': fmtScore(maxScore), 'percent': percent, 'p2': r.examName, 'correct': correct});
   }
 }
 
@@ -348,7 +347,7 @@ class _ResultCardSheetState extends ConsumerState<ResultCardSheet> {
     try {
       await job();
     } catch (e) {
-      if (mounted) showError(context, e is ApiException ? e : ApiException('Could not make the card: $e'));
+      if (mounted) showError(context, e is ApiException ? e : ApiException(tr('Could not make the card: {e}', {'e': e})));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -64,7 +64,7 @@ class FollowRequestsNotifier extends AsyncNotifier<List<FollowRequest>> {
         await StreakReminders.instance.showNow(
           _notificationBase + r.id % 1000,
           title: tr('@{p0} wants to follow you', {'p0': r.username}),
-          body: 'Tap to approve or decline.',
+          body: tr('Tap to approve or decline.'),
           route: '/activity',
         );
       }

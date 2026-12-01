@@ -104,7 +104,10 @@ class _ExamRunnerScreenState extends ConsumerState<ExamRunnerScreen> with Widget
       builder: (c) => AlertDialog(
         title: Text(tr('Submit exam?')),
         content: Text(
-          tr('You answered {p0} of {p1}.{p2}', {'p0': s.answeredCount, 'p1': s.questions.length, 'p2': left > 0 ? ' $left unanswered.' : ''}),
+          [
+            tr('You answered {p0} of {p1}.', {'p0': s.answeredCount, 'p1': s.questions.length}),
+            if (left > 0) tr('{n} unanswered.', {'n': left}),
+          ].join(' '),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Keep going'))),
@@ -356,7 +359,7 @@ class _QuestionPageState extends ConsumerState<_QuestionPage> {
             if (section != null && s.config.sections!.length > 1) _Chip(section.name),
             _Chip(switch (q.type) {
               QuestionType.msq => tr('Multiple select'),
-              QuestionType.nat => 'Numerical',
+              QuestionType.nat => tr('Numerical'),
               QuestionType.mcq => tr('Single choice'),
             }),
             if (section != null)
@@ -376,7 +379,9 @@ class _QuestionPageState extends ConsumerState<_QuestionPage> {
                 icon: const Icon(Icons.translate_rounded, size: 18),
                 label: Text(
                   lang == 'en'
-                      ? tr('Show in {lang}', {'lang': languageOf(ref.watch(languagesProvider).value, examLang).nativeShort})
+                      ? tr('Show in {lang}', {
+                          'lang': languageOf(ref.watch(languagesProvider).value, examLang).nativeShort,
+                        })
                       : tr('Show in English'),
                 ),
               ),
@@ -609,7 +614,7 @@ class _Palette extends ConsumerWidget {
             children: [
               legend(cs.primary, 'answered'),
               legend(cs.tertiary, 'flagged'),
-              legend(cs.surfaceContainerHighest, 'not answered'),
+              legend(cs.surfaceContainerHighest, tr('not answered')),
             ],
           ),
           for (final sec in s.config.sections!)

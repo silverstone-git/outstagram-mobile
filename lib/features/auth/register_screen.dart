@@ -83,7 +83,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               autofillHints: const [AutofillHints.name],
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(labelText: tr('Full name')),
-              validator: (v) => (v == null || v.trim().length < 2) ? 'Enter your name' : null,
+              validator: (v) => (v == null || v.trim().length < 2) ? tr('Enter your name') : null,
             ),
             gap,
             TextFormField(
@@ -93,7 +93,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               textInputAction: TextInputAction.next,
               inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9_.]'))],
               decoration: InputDecoration(labelText: tr('Username'), prefixText: '@'),
-              validator: (v) => (v == null || v.trim().length < 3) ? 'At least 3 characters' : null,
+              validator: (v) => (v == null || v.trim().length < 3) ? tr('At least 3 characters') : null,
             ),
             gap,
             TextFormField(
@@ -103,7 +103,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               autofillHints: const [AutofillHints.email],
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(labelText: tr('Email')),
-              validator: (v) => (v == null || !RegExp(r'^\S+@\S+\.\S+$').hasMatch(v.trim())) ? 'Enter a valid email' : null,
+              validator: (v) => (v == null || !RegExp(r'^\S+@\S+\.\S+$').hasMatch(v.trim())) ? tr('Enter a valid email') : null,
             ),
             gap,
             TextFormField(
@@ -113,11 +113,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               autofillHints: const [AutofillHints.newPassword],
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(labelText: tr('Password')),
-              validator: (v) => (v == null || v.length < 8) ? 'At least 8 characters' : null,
+              validator: (v) => (v == null || v.length < 8) ? tr('At least 8 characters') : null,
             ),
             gap,
             FormField<DateTime>(
-              validator: (_) => _dob == null ? 'Pick your date of birth' : null,
+              validator: (_) => _dob == null ? tr('Pick your date of birth') : null,
               builder: (field) => InkWell(
                 borderRadius: BorderRadius.circular(14),
                 onTap: _busy

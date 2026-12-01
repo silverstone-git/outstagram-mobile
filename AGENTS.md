@@ -351,6 +351,8 @@ Host specifics (Windows): device ids, tool paths, cloud project ids and the QA a
     and never in a top-level/`static final` (it runs once and keeps that language: use a getter). No wide
     `letterSpacing` on translated text (use `spacing(v)`: it splits Devanagari/Tamil), and give labels room to
     scale (`FittedBox`/`Flexible`): Tamil and Malayalam run much wider than English. Device QA 2026-12-02.
+    A whole sentence is one key (`tr('{n} unanswered.')`), never English glued into a translated one. Before a
+    release: `python tool/l10n_sweep.py` should list nothing new.
 
 Server-side quirks (forge figures, past-paper import, TIFR keys) are in `../outstagram-server/forge/README.md` → Gotchas.
 

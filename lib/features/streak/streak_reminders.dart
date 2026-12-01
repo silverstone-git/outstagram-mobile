@@ -22,10 +22,10 @@ class StreakReminders {
   static final instance = StreakReminders._();
 
   static const route = '/streak?quiz=1';
-  static const _channel = AndroidNotificationChannel(
+  static AndroidNotificationChannel get _channel => AndroidNotificationChannel(
     'streak',
-    'Streak reminders',
-    description: 'A nudge before your daily streak ends',
+    tr('Streak reminders'),
+    description: tr('A nudge before your daily streak ends'),
     importance: Importance.high,
   );
   static const _firstId = 7100;
@@ -62,10 +62,10 @@ class StreakReminders {
 
   // --- one-off alerts (exam time left, tutor back) ------------------------------------------------
 
-  static const _alerts = AndroidNotificationChannel(
+  static AndroidNotificationChannel get _alerts => AndroidNotificationChannel(
     'alerts',
-    'Exam and tutor alerts',
-    description: 'Time running out in an exam you left; your AI tutor is available again',
+    tr('Exam and tutor alerts'),
+    description: tr('Time running out in an exam you left; your AI tutor is available again'),
     importance: Importance.high,
   );
 
@@ -105,10 +105,10 @@ class StreakReminders {
     }
   }
 
-  static const _social = AndroidNotificationChannel(
+  static AndroidNotificationChannel get _social => AndroidNotificationChannel(
     'social',
-    'Follow requests',
-    description: 'Someone asked to follow you',
+    tr('Follow requests'),
+    description: tr('Someone asked to follow you'),
     importance: Importance.high,
   );
 
@@ -229,7 +229,7 @@ class StreakReminders {
             color: Brand.flameOrange,
             styleInformation: BigTextStyleInformation(n.body),
             category: AndroidNotificationCategory.reminder,
-            actions: const [AndroidNotificationAction('quiz', 'Start 5-question quiz', showsUserInterface: true)],
+            actions: [AndroidNotificationAction('quiz', tr('Start 5-question quiz'), showsUserInterface: true)],
           ),
         ),
       );
@@ -268,59 +268,59 @@ abstract final class StreakCopy {
     if (n == 0) {
       return s.lost > 1
           ? StreakNudge(
-              'Your ${s.lost}-day streak can be beaten 💪',
-              'Day 1 starts with one 5-question pop quiz. Your best is ${s.longest} days. Go get it.',
+              tr('Your {p0}-day streak can be beaten 💪', {'p0': s.lost}),
+              tr('Day 1 starts with one 5-question pop quiz. Your best is {p0} days. Go get it.', {'p0': s.longest}),
             )
-          : const StreakNudge(
-              'Start your streak today 🔥',
-              'One 5-question pop quiz is all it takes. 250 days in a row unlocks 60 AI messages an hour, for good.',
+          : StreakNudge(
+              tr('Start your streak today 🔥'),
+              tr('One 5-question pop quiz is all it takes. 250 days in a row unlocks 60 AI messages an hour, for good.'),
             );
     }
     final left = s.reward.unlocked ? 0 : (s.reward.goal - n).clamp(0, s.reward.goal);
     final options = <StreakNudge>[
-      StreakNudge('🔥 Your $n-day streak is waiting', tr('One 5-question pop quiz keeps it alive. About 3 minutes.')),
+      StreakNudge(tr('🔥 Your {n}-day streak is waiting', {'n': n}), tr('One 5-question pop quiz keeps it alive. About 3 minutes.')),
       StreakNudge(
-        "Don't let $n days go to waste",
-        "You've shown up $n days in a row. Today counts too: 5 quick questions.",
+        tr('Don\'t let {n} days go to waste', {'n': n}),
+        tr('You\'ve shown up {n} days in a row. Today counts too: 5 quick questions.', {'n': n}),
       ),
       StreakNudge(
-        '$n days strong. Make it ${n + 1} 🔥',
-        'Your future self is grateful. Five questions, three minutes.',
+        tr('{n} days strong. Make it {p0} 🔥', {'n': n, 'p0': n + 1}),
+        tr('Your future self is grateful. Five questions, three minutes.'),
       ),
       if (left > 0)
         StreakNudge('🔥 $n → ${n + 1}?', tr('Only {left} days to unlock 60 AI messages an hour and 1000 saved chats.', {'left': left}))
       else
-        StreakNudge('Legend status: $n days 👑', "Keep the flame you've built. One quick quiz today."),
+        StreakNudge(tr('Legend status: {n} days 👑', {'n': n}), tr('Keep the flame you\'ve built. One quick quiz today.')),
     ];
     final next = s.nextMilestone;
     if (next != null && next - n == 1) {
       return StreakNudge(
-        '🏆 One quiz away from $next days',
-        'Finish today\'s pop quiz to hit your $next-day milestone.',
+        tr('🏆 One quiz away from {next} days', {'next': next}),
+        tr('Finish today\'s pop quiz to hit your {next}-day milestone.', {'next': next}),
       );
     }
     return options[n % options.length];
   }
 
   static StreakNudge evening(int n, StreakStatus s) => n == 0
-      ? const StreakNudge('Still time for day 1 ⏳', 'A 5-question pop quiz before midnight starts your streak.')
-      : StreakNudge('⏳ Your $n-day streak ends at midnight', 'A few hours left. One quick quiz saves it.');
+      ? StreakNudge(tr('Still time for day 1 ⏳'), tr('A 5-question pop quiz before midnight starts your streak.'))
+      : StreakNudge(tr('⏳ Your {n}-day streak ends at midnight', {'n': n}), tr('A few hours left. One quick quiz saves it.'));
 
   static StreakNudge lastCall(int n) => StreakNudge(
-    '🚨 Last call: your $n-day streak ends at midnight',
-    'Tap now, answer 5 questions, keep your flame burning.',
+    tr('🚨 Last call: your {n}-day streak ends at midnight', {'n': n}),
+    tr('Tap now, answer 5 questions, keep your flame burning.'),
   );
 
   static StreakNudge comeBack(int n, int longest, int daysLater) {
     if (n > 1 && daysLater == 1) {
       return StreakNudge(
-        'Your $n-day flame went out 😢',
-        'Streaks restart with one quiz. Beat your best of $longest days.',
+        tr('Your {n}-day flame went out 😢', {'n': n}),
+        tr('Streaks restart with one quiz. Beat your best of {longest} days.', {'longest': longest}),
       );
     }
-    return const StreakNudge(
-      'Your study streak misses you 🔥',
-      'Five questions today and the flame is back. You\'ve got this.',
+    return StreakNudge(
+      tr('Your study streak misses you 🔥'),
+      tr('Five questions today and the flame is back. You\'ve got this.'),
     );
   }
 }

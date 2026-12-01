@@ -42,7 +42,7 @@ Future<void> showEquationMenu(BuildContext context, WidgetRef ref, String latex,
   return showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: 'Close',
+    barrierLabel: tr('Close'),
     barrierColor: Colors.transparent,
     transitionDuration: const Duration(milliseconds: 220),
     pageBuilder: (ctx, _, _) => _EquationMenu(latex: stripCitations(latex), display: display, src: src),

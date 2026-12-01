@@ -129,7 +129,13 @@ def split_interp(body: str):
 
 
 def unescape(raw: str) -> str:
-    return re.sub(r"\\(.)", lambda m: ESC.get(m.group(1), m.group(1)), raw)
+    def one(m):
+        if m.group(1):
+            return chr(int(m.group(1) or m.group(2), 16))
+        if m.group(2):
+            return chr(int(m.group(2), 16))
+        return ESC.get(m.group(3), m.group(3))
+    return re.sub(r"\\u([0-9a-fA-F]{4})|\\u\{([0-9a-fA-F]+)\}|\\(.)", one, raw)
 
 
 def template(bodies: list[str], quote_of: list[str]):

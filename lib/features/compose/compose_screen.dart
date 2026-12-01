@@ -31,9 +31,7 @@ class PostsVersion extends Notifier<int> {
 
 /// A compressed photo (bytes) or a video file (path), in the order they'll be posted.
 class _Picked {
-  _Picked(Uint8List this.bytes)
-      : videoPath = null,
-        videoSize = 0;
+  _Picked(Uint8List this.bytes) : videoPath = null, videoSize = 0;
 
   _Picked.video(String this.videoPath, this.videoSize) : bytes = null;
 
@@ -44,8 +42,14 @@ class _Picked {
   bool get isVideo => videoPath != null;
 }
 
-const _videoMime = {'mp4': 'video/mp4', 'mov': 'video/quicktime', 'webm': 'video/webm', 'mkv': 'video/x-matroska',
-    'm4v': 'video/x-m4v', '3gp': 'video/3gpp'};
+const _videoMime = {
+  'mp4': 'video/mp4',
+  'mov': 'video/quicktime',
+  'webm': 'video/webm',
+  'mkv': 'video/x-matroska',
+  'm4v': 'video/x-m4v',
+  '3gp': 'video/3gpp',
+};
 
 class ComposeScreen extends ConsumerStatefulWidget {
   const ComposeScreen({super.key});
@@ -107,7 +111,12 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
     }
     if (mounted) {
       setState(() => _compressing = false);
-      if (skipped > 0) showError(context, ApiException('$skipped photo(s) were too large even after compression'));
+      if (skipped > 0) {
+        showError(
+          context,
+          ApiException(tr('{skipped} photo(s) were too large even after compression', {'skipped': skipped})),
+        );
+      }
     }
   }
 
@@ -134,7 +143,11 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
     final steps = [
       if (max >= 15000000) (4096, 92),
       if (max >= 4000000) ...[(3072, 90), (2048, 88)],
-      (1600, 82), (1440, 72), (1280, 62), (1080, 52), (900, 45),
+      (1600, 82),
+      (1440, 72),
+      (1280, 62),
+      (1080, 52),
+      (900, 45),
     ];
     for (final (side, q) in steps) {
       final out = await FlutterImageCompress.compressWithList(
@@ -169,7 +182,12 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
     }
     if (mounted) {
       setState(() => _compressing = false);
-      if (skipped > 0) showError(context, ApiException('$skipped photo(s) were too large even after compression'));
+      if (skipped > 0) {
+        showError(
+          context,
+          ApiException(tr('{skipped} photo(s) were too large even after compression', {'skipped': skipped})),
+        );
+      }
     }
   }
 
@@ -196,18 +214,40 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
     if (!mounted) return;
     final plan = ref.read(billingStatusProvider).value?.plan ?? 'free';
     if (!lim.videosAllowed) {
-      showPaywall(context, code: 'video_not_allowed', needs: 'pro',
-          message: tr('Posting videos needs Pro (up to 4 MB) or Contributor (up to 500 MB).'));
+      showPaywall(
+        context,
+        code: 'video_not_allowed',
+        needs: 'pro',
+        message: tr('Posting videos needs Pro (up to 4 MB) or Contributor (up to 500 MB).'),
+      );
       return;
     }
     final max = lim.videoBytes;
     if (max != null && size > max) {
       final needs = plan == 'pro' ? 'contributor' : null;
-      final msg = 'This video is ${fmtBytes(size)}; videos are posted as they are and your plan allows '
-          '${fmtBytes(max)}.${needs == null ? ' Trim it in your gallery first.' : ''}';
-      showError(context, ApiException(msg, status: 413, code: 'media_too_large',
-          detail: {'code': 'media_too_large', 'message': msg, 'upgrade': needs != null, 'needs': ?needs,
-              'size': size, 'limit': max}));
+      final msg = [
+        tr('This video is {p0}; videos are posted as they are and your plan allows {p1}.', {
+          'p0': fmtBytes(size),
+          'p1': fmtBytes(max),
+        }),
+        if (needs == null) tr('Trim it in your gallery first.'),
+      ].join(' ');
+      showError(
+        context,
+        ApiException(
+          msg,
+          status: 413,
+          code: 'media_too_large',
+          detail: {
+            'code': 'media_too_large',
+            'message': msg,
+            'upgrade': needs != null,
+            'needs': ?needs,
+            'size': size,
+            'limit': max,
+          },
+        ),
+      );
       return;
     }
     setState(() => _images.add(_Picked.video(path, size)));
@@ -231,7 +271,10 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
       final api = ref.read(socialApiProvider);
       // Photos go through the server (it re-checks and compresses); videos straight to the bucket with
       // a presigned PUT (they can be far bigger than a Cloud Run request). Progress is by bytes.
-      final photos = [for (final m in _images) if (!m.isVideo) m];
+      final photos = [
+        for (final m in _images)
+          if (!m.isVideo) m,
+      ];
       final total = _images.fold<int>(0, (n, m) => n + (m.isVideo ? m.videoSize : m.bytes!.length)).clamp(1, 1 << 62);
       var done = 0;
       void progress(int sent) => mounted ? setState(() => _progress = (done + sent) / total * 0.95) : null;
@@ -250,12 +293,9 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
           continue;
         }
         final ext = m.videoPath!.split('.').last.toLowerCase();
-        media.add(await api.uploadVideo(
-          m.videoPath!,
-          m.videoSize,
-          mime: _videoMime[ext] ?? 'video/mp4',
-          onSent: progress,
-        ));
+        media.add(
+          await api.uploadVideo(m.videoPath!, m.videoSize, mime: _videoMime[ext] ?? 'video/mp4', onSent: progress),
+        );
         done += m.videoSize;
       }
       await api.createPost(media: media, caption: _caption.text.trim(), category: _category);
@@ -305,7 +345,7 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           if (ref.watch(meProvider).value?.needsVerification ?? false) ...[
-            const VerifyEmailBanner(reason: 'share posts'),
+            VerifyEmailBanner(reason: tr('share posts')),
             const SizedBox(height: 12),
           ],
           SizedBox(
@@ -354,12 +394,7 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
                     onTap: () => _pick(ImageSource.camera),
                   ),
                   const SizedBox(width: 8),
-                  _PickTile(
-                    icon: Icons.video_library_outlined,
-                    label: tr('Video'),
-                    busy: false,
-                    onTap: _pickVideo,
-                  ),
+                  _PickTile(icon: Icons.video_library_outlined, label: tr('Video'), busy: false, onTap: _pickVideo),
                 ],
               ],
             ),
@@ -375,7 +410,10 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
             decoration: InputDecoration(hintText: tr('What did you learn, build or ace today?')),
           ),
           if (captionHasMath(_caption.text)) ...[
-            Text(tr('Preview'), style: TextStyle(fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
+            Text(
+              tr('Preview'),
+              style: TextStyle(fontWeight: FontWeight.w700, color: cs.onSurfaceVariant),
+            ),
             const SizedBox(height: 6),
             Container(
               width: double.infinity,
@@ -435,10 +473,13 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
 /// "Up to 4 photos or videos. Photos are compressed … Videos need Pro." for the plan's limits.
 String _limitsText(Limits l) {
   final videos = !l.videosAllowed
-      ? 'Videos need Pro or Contributor.'
-      : 'Videos are posted as they are, up to ${fmtLimit(l.videoBytes, fmtBytes)}.';
-  return 'Up to ${l.mediaPerPost ?? 4} photos or videos per post. Photos are compressed on your phone '
-      '(WebP, ≤${fmtBytes(l.mediaBytes)} each). $videos';
+      ? tr('Videos need Pro or Contributor.')
+      : tr('Videos are posted as they are, up to {p0}.', {'p0': fmtLimit(l.videoBytes, fmtBytes)});
+  return tr('Up to {p0} photos or videos per post. Photos are compressed on your phone (WebP, ≤{p1} each). {videos}', {
+    'p0': l.mediaPerPost ?? 4,
+    'p1': fmtBytes(l.mediaBytes),
+    'videos': videos,
+  });
 }
 
 class _VideoTile extends StatelessWidget {
@@ -448,15 +489,18 @@ class _VideoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: 132,
-        height: 132,
-        color: Colors.black87,
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          const Icon(Icons.play_circle_fill_rounded, color: Colors.white, size: 40),
-          const SizedBox(height: 6),
-          Text(tr('Video · {p0}', {'p0': fmtBytes(size)}), style: const TextStyle(color: Colors.white, fontSize: 12)),
-        ]),
-      );
+    width: 132,
+    height: 132,
+    color: Colors.black87,
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Icon(Icons.play_circle_fill_rounded, color: Colors.white, size: 40),
+        const SizedBox(height: 6),
+        Text(tr('Video · {p0}', {'p0': fmtBytes(size)}), style: const TextStyle(color: Colors.white, fontSize: 12)),
+      ],
+    ),
+  );
 }
 
 class _PickTile extends StatelessWidget {

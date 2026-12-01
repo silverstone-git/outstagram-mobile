@@ -108,7 +108,7 @@ class _EditProfileFormState extends ConsumerState<EditProfileForm> {
               textCapitalization: TextCapitalization.words,
               maxLength: fullnameMax,
               textInputAction: TextInputAction.next,
-              validator: (v) => (v ?? '').trim().isEmpty ? "Your name can't be empty" : null,
+              validator: (v) => (v ?? '').trim().isEmpty ? tr('Your name can\'t be empty') : null,
             ),
             const SizedBox(height: 8),
             TextFormField(

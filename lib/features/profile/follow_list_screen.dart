@@ -100,8 +100,8 @@ class _FollowListState extends ConsumerState<_FollowList> with AutomaticKeepAliv
     final ok = await _confirm(
       context,
       title: tr('Remove @{p0}?', {'p0': u.username}),
-      body: "They won't be told. They'll stop seeing your posts in their feed until they follow you again.",
-      action: 'Remove',
+      body: tr('They won\'t be told. They\'ll stop seeing your posts in their feed until they follow you again.'),
+      action: tr('Remove'),
     );
     if (!ok || !mounted) return;
     try {
@@ -123,8 +123,8 @@ class _FollowListState extends ConsumerState<_FollowList> with AutomaticKeepAliv
       final msg = _error != null
           ? ApiException.from(_error!).message
           : widget.which == 'followers'
-              ? 'No followers yet'
-              : 'Not following anyone yet';
+              ? tr('No followers yet')
+              : tr('Not following anyone yet');
       return RefreshIndicator(
         onRefresh: () => _load(reset: true),
         child: ListView(children: [
@@ -187,7 +187,7 @@ class _RowFollowButtonState extends ConsumerState<_RowFollowButton> {
       final ok = await _confirm(
         context,
         title: _state == 1 ? tr('Unfollow @{name}?', {'name': name}) : tr('Cancel your request?'),
-        action: _state == 1 ? 'Unfollow' : 'Cancel request',
+        action: _state == 1 ? tr('Unfollow') : tr('Cancel request'),
       );
       if (!ok) return;
     }
@@ -245,5 +245,5 @@ Future<bool> _confirm(BuildContext context, {required String title, String? body
 Future<bool> confirmUnfollow(BuildContext context, String username, {required bool pending}) => _confirm(
       context,
       title: pending ? tr('Cancel your request to @{username}?', {'username': username}) : tr('Unfollow @{username}?', {'username': username}),
-      action: pending ? 'Cancel request' : 'Unfollow',
+      action: pending ? tr('Cancel request') : tr('Unfollow'),
     );
