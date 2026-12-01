@@ -7,6 +7,7 @@ import '../../core/net/api_error.dart';
 import '../../core/ui/feedback.dart';
 import 'engine/engine.dart';
 import 'exam_session.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// The theme's filled buttons are full-width (Size.fromHeight); dialogs and rows need a compact one.
 final compactButton = FilledButton.styleFrom(minimumSize: const Size(64, 44));
@@ -25,11 +26,11 @@ Future<void> launchExam(
     final replace = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Discard your unfinished exam?'),
-        content: Text('"${saved.config.name}" is still in progress. Starting a new exam discards it.'),
+        title: Text(tr('Discard your unfinished exam?')),
+        content: Text(tr('"{p0}" is still in progress. Starting a new exam discards it.', {'p0': saved.config.name})),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep it')),
-          FilledButton(style: compactButton, onPressed: () => Navigator.pop(c, true), child: const Text('Discard')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Keep it'))),
+          FilledButton(style: compactButton, onPressed: () => Navigator.pop(c, true), child: Text(tr('Discard'))),
         ],
       ),
     );

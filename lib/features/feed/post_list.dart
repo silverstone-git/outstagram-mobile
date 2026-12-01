@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/net/api_error.dart';
 import 'models.dart';
 import 'post_card.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 typedef PageLoader = Future<List<Post>> Function(int page);
 
@@ -139,7 +140,7 @@ class PostListState extends State<PostList> with AutomaticKeepAliveClientMixin {
             if (_done) {
               return Padding(
                 padding: const EdgeInsets.fromLTRB(0, 8, 0, 40),
-                child: Center(child: Text("You're all caught up", style: TextStyle(color: cs.onSurfaceVariant))),
+                child: Center(child: Text(tr('You\'re all caught up'), style: TextStyle(color: cs.onSurfaceVariant))),
               );
             }
             WidgetsBinding.instance.addPostFrameCallback((_) => _more());
@@ -172,7 +173,7 @@ class _ErrorBox extends StatelessWidget {
         child: Column(children: [
           Text(error.message, textAlign: TextAlign.center),
           const SizedBox(height: 8),
-          TextButton(onPressed: onRetry, child: const Text('Retry')),
+          TextButton(onPressed: onRetry, child: Text(tr('Retry'))),
         ]),
       );
 }

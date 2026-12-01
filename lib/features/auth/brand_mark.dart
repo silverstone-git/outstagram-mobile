@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// The Outstagram logo: the gradient mark (`assets/brand/mark.svg`) plus the "Outsta" + "gram" wordmark.
 /// The wordmark is real text (not the SVG's text), so it has no gap and follows the theme:
@@ -16,7 +17,7 @@ class BrandMark extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final style = TextStyle(fontSize: size, fontWeight: FontWeight.w800, letterSpacing: -size * 0.045, height: 1);
     return Semantics(
-      label: 'Outstagram',
+      label: tr('Outstagram'),
       excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,

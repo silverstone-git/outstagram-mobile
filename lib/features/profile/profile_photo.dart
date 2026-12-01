@@ -14,6 +14,7 @@ import '../account/account_api.dart';
 import '../account/verify_gate.dart';
 import '../compose/compose_screen.dart';
 import 'profile_view.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 final profilePhotoApiProvider = Provider<ProfilePhotoApi>((ref) => ProfilePhotoApi(ref.watch(apiProvider)));
 
@@ -89,7 +90,7 @@ class _ProfilePhotoButtonState extends ConsumerState<ProfilePhotoButton> {
       HapticFeedback.mediumImpact();
       _refreshEverywhere();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile photo updated')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Profile photo updated'))));
       }
     } catch (e) {
       if (mounted) showError(context, e);
@@ -115,24 +116,24 @@ class _ProfilePhotoButtonState extends ConsumerState<ProfilePhotoButton> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(bottom: 8),
-              child: Text('Profile photo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              child: Text(tr('Profile photo'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Choose from gallery'),
+              title: Text(tr('Choose from gallery')),
               onTap: () => Navigator.pop(c, 'gallery'),
             ),
             ListTile(
               leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Take a photo'),
+              title: Text(tr('Take a photo')),
               onTap: () => Navigator.pop(c, 'camera'),
             ),
             if (widget.url != null)
               ListTile(
                 leading: Icon(Icons.delete_outline_rounded, color: Theme.of(c).colorScheme.error),
-                title: Text('Remove photo', style: TextStyle(color: Theme.of(c).colorScheme.error)),
+                title: Text(tr('Remove photo'), style: TextStyle(color: Theme.of(c).colorScheme.error)),
                 onTap: () => Navigator.pop(c, 'remove'),
               ),
             const SizedBox(height: 8),
@@ -156,7 +157,7 @@ class _ProfilePhotoButtonState extends ConsumerState<ProfilePhotoButton> {
     final busy = _progress != null;
     return Semantics(
       button: true,
-      label: 'Change profile photo',
+      label: tr('Change profile photo'),
       child: GestureDetector(
         onTap: busy ? null : _menu,
         child: Stack(

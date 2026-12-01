@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/auth/auth_controller.dart';
+import '../core/l10n/tr.dart';
 import '../core/net/json_cache.dart';
 import '../features/account/account_api.dart';
 import '../features/activity/follow_requests.dart';
@@ -11,6 +13,7 @@ import '../features/streak/streak_api.dart';
 import '../features/streak/streak_reminders.dart';
 import 'router.dart';
 import 'theme.dart';
+
 
 class OutstagramApp extends ConsumerStatefulWidget {
   const OutstagramApp({super.key});
@@ -60,8 +63,13 @@ class _OutstagramAppState extends ConsumerState<OutstagramApp> {
       ref.invalidate(profileProvider);
       if (prev != null) JsonCache.clear(); // cached feed/profile pages belong to the previous account
     });
+    // App text language (docs/i18n.md Phase 3): a change rebuilds everything below (KeyedSubtree).
+    final uiLang = ref.watch(uiLangProvider);
     return MaterialApp.router(
-      title: 'Outstagram',
+      title: tr('Outstagram'),
+      locale: materialLocale(uiLang),
+      supportedLocales: supportedMaterialLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
       theme: lightTheme,
       darkTheme: darkTheme,
@@ -69,7 +77,10 @@ class _OutstagramAppState extends ConsumerState<OutstagramApp> {
       // Staging is marked by the app name ("Outstagram β") and the chip on the sign-in screen;
       // a corner banner would cover the status bar on edge-to-edge screens.
       routerConfig: ref.watch(routerProvider),
-      builder: (context, child) => ShareIntentListener(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => KeyedSubtree(
+        key: ValueKey(uiLang),
+        child: ShareIntentListener(child: child ?? const SizedBox.shrink()),
+      ),
     );
   }
 }

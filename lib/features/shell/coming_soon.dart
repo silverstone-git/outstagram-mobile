@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// Placeholder for tabs whose phase hasn't landed yet (see PLAN.md §7).
 class ComingSoon extends StatelessWidget {
@@ -17,7 +18,7 @@ class ComingSoon extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 56, color: cs.primary),
           const SizedBox(height: 12),
-          Text('Arrives in $phase', style: TextStyle(color: cs.onSurfaceVariant)),
+          Text(tr('Arrives in {phase}', {'phase': phase}), style: TextStyle(color: cs.onSurfaceVariant)),
         ]),
       ),
     );

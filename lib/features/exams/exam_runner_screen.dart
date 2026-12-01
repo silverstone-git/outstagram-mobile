@@ -14,6 +14,7 @@ import 'engine/engine.dart';
 import 'exam_figure.dart';
 import 'exam_session.dart';
 import 'exams_home_screen.dart' show compactButton;
+import 'package:outstagram/core/l10n/tr.dart';
 
 const _letters = 'ABCDEFGH';
 
@@ -72,7 +73,7 @@ class _ExamRunnerScreenState extends ConsumerState<ExamRunnerScreen> with Widget
     if (left <= 300 && !_warned && s.totalSeconds > 600) {
       _warned = true;
       HapticFeedback.heavyImpact();
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('5 minutes left')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('5 minutes left'))));
     }
     setState(() {});
   }
@@ -91,7 +92,7 @@ class _ExamRunnerScreenState extends ConsumerState<ExamRunnerScreen> with Widget
     if (done == null) return;
     HapticFeedback.heavyImpact();
     if (auto && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Time's up. Your exam was submitted.")));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Time\'s up. Your exam was submitted.'))));
     }
     context.pushReplacement('/exam/result', extra: done);
   }
@@ -101,13 +102,13 @@ class _ExamRunnerScreenState extends ConsumerState<ExamRunnerScreen> with Widget
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Submit exam?'),
+        title: Text(tr('Submit exam?')),
         content: Text(
-          'You answered ${s.answeredCount} of ${s.questions.length}.${left > 0 ? ' $left unanswered.' : ''}',
+          tr('You answered {p0} of {p1}.{p2}', {'p0': s.answeredCount, 'p1': s.questions.length, 'p2': left > 0 ? ' $left unanswered.' : ''}),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep going')),
-          FilledButton(style: compactButton, onPressed: () => Navigator.pop(c, true), child: const Text('Submit')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Keep going'))),
+          FilledButton(style: compactButton, onPressed: () => Navigator.pop(c, true), child: Text(tr('Submit'))),
         ],
       ),
     );
@@ -122,20 +123,20 @@ class _ExamRunnerScreenState extends ConsumerState<ExamRunnerScreen> with Widget
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const ListTile(
-              title: Text('Leave the exam?', style: TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: Text('The clock keeps running while you are away, like in a real exam.'),
+            ListTile(
+              title: Text(tr('Leave the exam?'), style: TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text(tr('The clock keeps running while you are away, like in a real exam.')),
             ),
             ListTile(
               leading: const Icon(Icons.pause_circle_outline_rounded),
-              title: const Text('Save and exit'),
-              subtitle: const Text('Resume it from the Exams tab'),
+              title: Text(tr('Save and exit')),
+              subtitle: Text(tr('Resume it from the Exams tab')),
               onTap: () => Navigator.pop(c, 'save'),
             ),
             ListTile(
               leading: Icon(Icons.delete_outline_rounded, color: Theme.of(c).colorScheme.error),
-              title: Text('Discard', style: TextStyle(color: Theme.of(c).colorScheme.error)),
-              subtitle: const Text('Your answers are thrown away'),
+              title: Text(tr('Discard'), style: TextStyle(color: Theme.of(c).colorScheme.error)),
+              subtitle: Text(tr('Your answers are thrown away')),
               onTap: () => Navigator.pop(c, 'discard'),
             ),
             const SizedBox(height: 8),
@@ -169,7 +170,7 @@ class _ExamRunnerScreenState extends ConsumerState<ExamRunnerScreen> with Widget
     if (s == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: const Center(child: Text('No exam is running.')),
+        body: Center(child: Text(tr('No exam is running.'))),
       );
     }
     final left = s.remainingSeconds();
@@ -182,21 +183,21 @@ class _ExamRunnerScreenState extends ConsumerState<ExamRunnerScreen> with Widget
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: IconButton(icon: const Icon(Icons.close_rounded), tooltip: 'Leave exam', onPressed: _leave),
+          leading: IconButton(icon: const Icon(Icons.close_rounded), tooltip: tr('Leave exam'), onPressed: _leave),
           titleSpacing: 0,
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(s.config.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15)),
               Text(
-                '${s.answeredCount}/${s.questions.length} answered',
+                tr('{p0}/{p1} answered', {'p0': s.answeredCount, 'p1': s.questions.length}),
                 style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant, fontWeight: FontWeight.w500),
               ),
             ],
           ),
           actions: [
             Semantics(
-              label: 'Time remaining',
+              label: tr('Time remaining'),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
@@ -214,14 +215,14 @@ class _ExamRunnerScreenState extends ConsumerState<ExamRunnerScreen> with Widget
               ),
             ),
             LanguageButton(
-              tooltip: 'Exam language',
+              tooltip: tr('Exam language'),
               current: examLangOf(ref, s),
               onSelected: (code) {
                 ref.read(examSessionProvider.notifier).setLang(code);
                 offerMakeDefault(context, ref, LangSurface.exam, code, 'Exams');
               },
             ),
-            TextButton(onPressed: () => _confirmSubmit(s), child: const Text('Finish')),
+            TextButton(onPressed: () => _confirmSubmit(s), child: Text(tr('Finish'))),
           ],
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(3),
@@ -246,7 +247,7 @@ class _ExamRunnerScreenState extends ConsumerState<ExamRunnerScreen> with Widget
                   child: FilledButton.tonalIcon(
                     onPressed: s.index == 0 ? null : () => _goTo(s.index - 1),
                     icon: const Icon(Icons.chevron_left_rounded),
-                    label: const Text('Prev'),
+                    label: Text(tr('Prev')),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -264,12 +265,12 @@ class _ExamRunnerScreenState extends ConsumerState<ExamRunnerScreen> with Widget
                 const SizedBox(width: 8),
                 Expanded(
                   child: last
-                      ? FilledButton(onPressed: () => _confirmSubmit(s), child: const Text('Finish'))
+                      ? FilledButton(onPressed: () => _confirmSubmit(s), child: Text(tr('Finish')))
                       : FilledButton.icon(
                           onPressed: () => _goTo(s.index + 1),
                           iconAlignment: IconAlignment.end,
                           icon: const Icon(Icons.chevron_right_rounded),
-                          label: const Text('Next'),
+                          label: Text(tr('Next')),
                         ),
                 ),
               ],
@@ -354,9 +355,9 @@ class _QuestionPageState extends ConsumerState<_QuestionPage> {
             ),
             if (section != null && s.config.sections!.length > 1) _Chip(section.name),
             _Chip(switch (q.type) {
-              QuestionType.msq => 'Multiple select',
+              QuestionType.msq => tr('Multiple select'),
               QuestionType.nat => 'Numerical',
-              QuestionType.mcq => 'Single choice',
+              QuestionType.mcq => tr('Single choice'),
             }),
             if (section != null)
               Text(
@@ -375,8 +376,8 @@ class _QuestionPageState extends ConsumerState<_QuestionPage> {
                 icon: const Icon(Icons.translate_rounded, size: 18),
                 label: Text(
                   lang == 'en'
-                      ? 'Show in ${languageOf(ref.watch(languagesProvider).value, examLang).name}'
-                      : 'Show in English',
+                      ? tr('Show in {lang}', {'lang': languageOf(ref.watch(languagesProvider).value, examLang).native})
+                      : tr('Show in English'),
                 ),
               ),
             if (shown && t.aiTranslated) ...[
@@ -395,7 +396,7 @@ class _QuestionPageState extends ConsumerState<_QuestionPage> {
               }),
               style: TextButton.styleFrom(foregroundColor: a.isFlagged ? cs.tertiary : cs.onSurfaceVariant),
               icon: Icon(a.isFlagged ? Icons.flag_rounded : Icons.outlined_flag_rounded, size: 20),
-              label: Text(a.isFlagged ? 'Flagged' : 'Flag for review'),
+              label: Text(a.isFlagged ? tr('Flagged') : tr('Flag for review')),
             ),
           ],
         ),
@@ -419,7 +420,7 @@ class _QuestionPageState extends ConsumerState<_QuestionPage> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9eE+\-.]'))],
             style: const TextStyle(fontSize: 20, fontFeatures: [FontFeature.tabularFigures()]),
-            decoration: const InputDecoration(labelText: 'Your numerical answer', hintText: 'e.g. 0.25'),
+            decoration: InputDecoration(labelText: tr('Your numerical answer'), hintText: tr('e.g. 0.25')),
             onChanged: (v) => guard(() => c.enterText(v)),
           )
         else ...[
@@ -440,7 +441,7 @@ class _QuestionPageState extends ConsumerState<_QuestionPage> {
           if (q.type == QuestionType.msq)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text('Select all that apply.', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
+              child: Text(tr('Select all that apply.'), style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
             ),
         ],
         if (a.isAttempted)
@@ -451,7 +452,7 @@ class _QuestionPageState extends ConsumerState<_QuestionPage> {
                 _nat.clear();
                 c.clear();
               }),
-              child: const Text('Clear response'),
+              child: Text(tr('Clear response')),
             ),
           ),
       ],
@@ -600,7 +601,7 @@ class _Palette extends ConsumerWidget {
         controller: scroll,
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
-          const Text('Questions', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+          Text(tr('Questions'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 16,
@@ -652,7 +653,7 @@ class _Palette extends ConsumerWidget {
                                   : cs.onSurface;
                               return Semantics(
                                 button: true,
-                                label: 'Question ${i + 1}',
+                                label: tr('Question {p0}', {'p0': i + 1}),
                                 child: InkWell(
                                   borderRadius: BorderRadius.circular(8),
                                   onTap: () => onPick(i),

@@ -8,6 +8,7 @@ import '../../core/auth/google_auth.dart';
 import '../../core/config/env.dart';
 import '../../core/ui/feedback.dart';
 import 'brand_mark.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key});
@@ -80,7 +81,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     const Center(child: BrandMark(size: 40, showMark: false)),
                     const SizedBox(height: 10),
                     Text(
-                      'STUDY SMARTER WITH AI',
+                      tr('STUDY SMARTER WITH AI'),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13, letterSpacing: 3),
                     ),
@@ -88,7 +89,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       const SizedBox(height: 8),
                       Center(
                         child: Chip(
-                          label: const Text('staging'),
+                          label: Text(tr('staging')),
                           visualDensity: VisualDensity.compact,
                           side: BorderSide(color: cs.tertiary),
                         ),
@@ -102,13 +103,13 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         icon: _busy == _Busy.google
                             ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.4))
                             : const _GoogleG(),
-                        label: const Text('Continue with Google'),
+                        label: Text(tr('Continue with Google')),
                       ),
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
                         onPressed: busy ? null : () => context.push('/sign-in/email'),
                         icon: const Icon(Icons.mail_outline_rounded),
-                        label: const Text('Continue with email'),
+                        label: Text(tr('Continue with email')),
                       ),
                       const SizedBox(height: 24),
                       Row(
@@ -116,7 +117,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                           const Expanded(child: Divider()),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Text('or with a password', style: TextStyle(color: cs.onSurfaceVariant)),
+                            child: Text(tr('or with a password'), style: TextStyle(color: cs.onSurfaceVariant)),
                           ),
                           const Expanded(child: Divider()),
                         ],
@@ -128,8 +129,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       enabled: !busy,
                       autofillHints: const [AutofillHints.username],
                       textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        hintText: 'Username or email',
+                      decoration: InputDecoration(
+                        hintText: tr('Username or email'),
                         prefixIcon: Icon(Icons.alternate_email),
                       ),
                       validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter your username or email' : null,
@@ -143,10 +144,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       textInputAction: TextInputAction.done,
                       onFieldSubmitted: (_) => _passwordSignIn(),
                       decoration: InputDecoration(
-                        hintText: 'Password',
+                        hintText: tr('Password'),
                         prefixIcon: const Icon(Icons.lock_outline_rounded),
                         suffixIcon: IconButton(
-                          tooltip: _showPassword ? 'Hide password' : 'Show password',
+                          tooltip: _showPassword ? tr('Hide password') : tr('Show password'),
                           icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                           onPressed: () => setState(() => _showPassword = !_showPassword),
                         ),
@@ -166,7 +167,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                                       : '/forgot-password',
                                 );
                               },
-                        child: const Text('Forgot password?'),
+                        child: Text(tr('Forgot password?')),
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -174,16 +175,16 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       onPressed: busy ? null : _passwordSignIn,
                       child: _busy == _Busy.password
                           ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.4))
-                          : const Text('Sign in'),
+                          : Text(tr('Sign in')),
                     ),
                     const SizedBox(height: 28),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text('New here?', style: TextStyle(color: cs.onSurfaceVariant)),
+                        Text(tr('New here?'), style: TextStyle(color: cs.onSurfaceVariant)),
                         TextButton(
                           onPressed: busy ? null : () => context.push('/register'),
-                          child: const Text('Create an account'),
+                          child: Text(tr('Create an account')),
                         ),
                       ],
                     ),

@@ -31,6 +31,7 @@ import '../features/streak/streak_screen.dart';
 import '../features/tutor/tutor_chat_screen.dart';
 import '../features/tutor/tutor_library_screen.dart';
 import '../features/shell/app_shell.dart';
+import '../features/i18n/language_picker.dart';
 
 const _authRoutes = {'/sign-in', '/register', '/sign-in/email', '/forgot-password'};
 
@@ -106,7 +107,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
-      GoRoute(path: '/sign-in', builder: (_, _) => const SignInScreen()),
+      GoRoute(path: '/sign-in', builder: (_, _) => const FirstRunLanguageGate(child: SignInScreen())),
       GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
       GoRoute(path: '/sign-in/email', builder: (_, _) => const EmailCodeScreen()),
       GoRoute(path: '/email-link', builder: (_, s) => EmailLinkScreen(tokenHash: s.uri.queryParameters['h'] ?? '')),

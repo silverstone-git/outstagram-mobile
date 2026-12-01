@@ -11,6 +11,7 @@ import '../../core/auth/auth_controller.dart';
 import '../../core/net/api_client.dart';
 import '../../core/platform.dart';
 import '../../core/ui/feedback.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// "Your data" on `/account`: download everything as JSON (`GET /me/export`, shared as a file) or delete
 /// the account and everything in it (`POST /me/delete`, then sign out). Google Play requires the latter.
@@ -46,9 +47,9 @@ class _YourDataCardState extends ConsumerState<YourDataCard> {
       if (saved) {
         HapticFeedback.mediumImpact();
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Saved to Downloads/$name'),
+          content: Text(tr('Saved to Downloads/{name}', {'name': name})),
           persist: false,
-          action: SnackBarAction(label: 'Share', onPressed: share),
+          action: SnackBarAction(label: tr('Share'), onPressed: share),
         ));
       } else {
         await share(); // Android 9 and older: no MediaStore Downloads without a storage permission
@@ -67,7 +68,7 @@ class _YourDataCardState extends ConsumerState<YourDataCard> {
     try {
       await ref.read(apiProvider).post<dynamic>('/me/delete', data: {'confirm_username': widget.username});
       HapticFeedback.heavyImpact();
-      messenger.showSnackBar(const SnackBar(content: Text('Your account and all its data were deleted')));
+      messenger.showSnackBar(SnackBar(content: Text(tr('Your account and all its data were deleted'))));
       await ref.read(authControllerProvider.notifier).signOut(); // the router goes to sign-in
     } catch (e) {
       if (mounted) showError(context, e);
@@ -84,15 +85,15 @@ class _YourDataCardState extends ConsumerState<YourDataCard> {
           leading: _exporting
               ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
               : const Icon(Icons.download_rounded),
-          title: const Text('Download my data'),
-          subtitle: const Text('Everything Outstagram stores about you, as a JSON file'),
+          title: Text(tr('Download my data')),
+          subtitle: Text(tr('Everything Outstagram stores about you, as a JSON file')),
           onTap: _exporting ? null : _export,
         ),
         const Divider(height: 1),
         ListTile(
           leading: Icon(Icons.delete_forever_rounded, color: cs.error),
-          title: Text('Delete my account', style: TextStyle(color: cs.error)),
-          subtitle: const Text('Permanently, with all your posts, chats and exam history'),
+          title: Text(tr('Delete my account'), style: TextStyle(color: cs.error)),
+          subtitle: Text(tr('Permanently, with all your posts, chats and exam history')),
           onTap: _delete,
         ),
       ]),
@@ -123,29 +124,27 @@ class _DeleteDialogState extends State<_DeleteDialog> {
     final cs = Theme.of(context).colorScheme;
     final ok = _c.text.trim().replaceFirst('@', '') == widget.username;
     return AlertDialog(
-      title: const Text('Delete your account?'),
+      title: Text(tr('Delete your account?')),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text(
-            'This permanently deletes your profile and everything you made: posts with their photos and videos, '
-            'comments, likes, follows, exam history, tutor chats, saved equations, plan and streak. '
-            "It can't be undone. Download your data first if you want a copy.",
+          Text(
+            tr('This permanently deletes your profile and everything you made: posts with their photos and videos, comments, likes, follows, exam history, tutor chats, saved equations, plan and streak. It can\'t be undone. Download your data first if you want a copy.'),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _c,
             autocorrect: false,
-            decoration: InputDecoration(labelText: 'Type ${widget.username} to confirm'),
+            decoration: InputDecoration(labelText: tr('Type {p0} to confirm', {'p0': widget.username})),
             onChanged: (_) => setState(() {}),
           ),
         ]),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Cancel'))),
         TextButton(
           onPressed: ok ? () => Navigator.pop(context, true) : null,
           style: TextButton.styleFrom(foregroundColor: cs.error),
-          child: const Text('Delete forever'),
+          child: Text(tr('Delete forever')),
         ),
       ],
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/net/api_error.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// The server refused because the email isn't confirmed (403, detail.code == "email_unverified").
 bool isEmailUnverified(Object error) => error is ApiException && error.code == 'email_unverified';
@@ -33,22 +34,21 @@ Future<void> showVerifyEmailSheet(BuildContext context) async {
               children: [
                 Icon(Icons.mark_email_unread_rounded, size: 52, color: cs.primary),
                 const SizedBox(height: 12),
-                const Text(
-                  'Confirm your email first',
+                Text(
+                  tr('Confirm your email first'),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Posting, profile photos and the AI tutor unlock once you confirm your email. '
-                  "It's one 6-digit code and takes under a minute.",
+                  tr('Posting, profile photos and the AI tutor unlock once you confirm your email. It\'s one 6-digit code and takes under a minute.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: cs.onSurfaceVariant),
                 ),
                 const SizedBox(height: 20),
-                FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Confirm now')),
+                FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Confirm now'))),
                 const SizedBox(height: 6),
-                TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Later')),
+                TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Later'))),
               ],
             ),
           ),

@@ -7,6 +7,7 @@ import '../billing/billing_api.dart' show fmtBytes;
 import 'engine/engine.dart';
 import 'exam_api.dart';
 import 'offline_packs.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// `/exams/offline`: save subjects for offline practice. Quick practice, pop quizzes and mocks fall back
 /// to saved packs when there's no connection; attempts upload later.
@@ -57,12 +58,12 @@ class _OfflinePacksScreenState extends ConsumerState<OfflinePacksScreen> {
     final pending = ref.watch(_pendingCountProvider).value ?? 0;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Offline packs'),
+        title: Text(tr('Offline packs')),
         actions: [
           if (saved.length < subjectGroups.length)
             TextButton(
               onPressed: _progress.isNotEmpty ? null : () => _downloadAll(saved.keys.toSet()),
-              child: const Text('Save all'),
+              child: Text(tr('Save all')),
             ),
         ],
       ),
@@ -70,9 +71,7 @@ class _OfflinePacksScreenState extends ConsumerState<OfflinePacksScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           Text(
-            'Save a subject to practise without a connection: quick practice, pop quizzes and mocks use saved '
-            'questions when you\'re offline ($packQuestionsPerTopic per topic). Attempts made offline upload '
-            'when you\'re back and still count for that day\'s streak. Question images need a connection.',
+            tr('Save a subject to practise without a connection: quick practice, pop quizzes and mocks use saved questions when you\'re offline ({packQuestionsPerTopic} per topic). Attempts made offline upload when you\'re back and still count for that day\'s streak. Question images need a connection.', {'packQuestionsPerTopic': packQuestionsPerTopic}),
             style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
           ),
           if (pending > 0) ...[
@@ -80,18 +79,18 @@ class _OfflinePacksScreenState extends ConsumerState<OfflinePacksScreen> {
             Card(
               child: ListTile(
                 leading: const Icon(Icons.cloud_queue_rounded),
-                title: Text(pending == 1 ? '1 attempt waiting to upload' : '$pending attempts waiting to upload'),
+                title: Text(pending == 1 ? tr('1 attempt waiting to upload') : tr('{pending} attempts waiting to upload', {'pending': pending})),
                 trailing: TextButton(
                   onPressed: () async {
                     final n = await PendingAttempts.instance.flush(ref.read(examApiProvider));
                     ref.invalidate(_pendingCountProvider);
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(n > 0 ? 'Uploaded $n' : 'Still offline. They\'ll go up later.')),
+                        SnackBar(content: Text(n > 0 ? tr('Uploaded {n}', {'n': n}) : tr('Still offline. They\'ll go up later.'))),
                       );
                     }
                   },
-                  child: const Text('Upload'),
+                  child: Text(tr('Upload')),
                 ),
               ),
             ),
@@ -156,12 +155,12 @@ class _PackTile extends StatelessWidget {
       trailing: progress != null
           ? null
           : p == null
-          ? IconButton(tooltip: 'Save for offline', icon: const Icon(Icons.download_rounded), onPressed: onDownload)
+          ? IconButton(tooltip: tr('Save for offline'), icon: const Icon(Icons.download_rounded), onPressed: onDownload)
           : PopupMenuButton<String>(
               onSelected: (v) => v == 'update' ? onDownload() : onRemove(),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'update', child: Text('Refresh questions')),
-                PopupMenuItem(value: 'remove', child: Text('Remove')),
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'update', child: Text(tr('Refresh questions'))),
+                PopupMenuItem(value: 'remove', child: Text(tr('Remove'))),
               ],
             ),
     );

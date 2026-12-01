@@ -19,6 +19,7 @@ import 'exams_home_screen.dart';
 import 'result_card.dart';
 import '../streak/streak_api.dart';
 import '../streak/streak_celebration.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// A past attempt, loaded from the server (`/exam/attempt/:id`).
 class AttemptScreen extends ConsumerWidget {
@@ -139,7 +140,7 @@ class _FreshResultScreenState extends ConsumerState<FreshResultScreen> {
           icon: Icons.cloud_off_rounded,
           text: "Couldn't save this attempt. The review below still works.",
           color: cs.error,
-          action: TextButton(onPressed: _persist, child: const Text('Retry')),
+          action: TextButton(onPressed: _persist, child: Text(tr('Retry'))),
         ),
       },
       onRetake: () {
@@ -262,7 +263,7 @@ class _ResultViewState extends ConsumerState<ResultView> {
         actions: [
           LanguageButton(
             current: lang,
-            tooltip: 'Language of explanations and hints',
+            tooltip: tr('Language of explanations and hints'),
             onSelected: (code) {
               setState(() {
                 _lang = code;
@@ -274,12 +275,12 @@ class _ResultViewState extends ConsumerState<ResultView> {
           if (widget.onRetake != null)
             IconButton(
               key: const Key('retake'),
-              tooltip: 'Retake this exam',
+              tooltip: tr('Retake this exam'),
               icon: const Icon(Icons.replay_rounded),
               onPressed: widget.onRetake,
             ),
           IconButton(
-            tooltip: 'Share result card',
+            tooltip: tr('Share result card'),
             icon: const Icon(Icons.ios_share_rounded),
             onPressed: () => showResultCardSheet(context, r, widget.maxScore),
           ),
@@ -299,7 +300,7 @@ class _ResultViewState extends ConsumerState<ResultView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('SCORE', style: TextStyle(fontSize: 12, letterSpacing: 1.2, color: cs.onSurfaceVariant)),
+                  Text(tr('SCORE'), style: TextStyle(fontSize: 12, letterSpacing: 1.2, color: cs.onSurfaceVariant)),
                   Text.rich(
                     TextSpan(
                       children: [
@@ -325,20 +326,20 @@ class _ResultViewState extends ConsumerState<ResultView> {
                       _Stat(
                         icon: Icons.check_rounded,
                         color: cs.primary,
-                        label: 'Correct',
+                        label: tr('Correct'),
                         value: '${r.correctAnswers}',
                       ),
-                      _Stat(icon: Icons.close_rounded, color: cs.error, label: 'Wrong', value: '$wrong'),
+                      _Stat(icon: Icons.close_rounded, color: cs.error, label: tr('Wrong'), value: '$wrong'),
                       _Stat(
                         icon: Icons.remove_rounded,
                         color: cs.onSurfaceVariant,
-                        label: 'Skipped',
+                        label: tr('Skipped'),
                         value: '$skipped',
                       ),
                       _Stat(
                         icon: Icons.timer_outlined,
                         color: cs.tertiary,
-                        label: 'Time',
+                        label: tr('Time'),
                         value: formatTime(r.totalTimeTaken),
                       ),
                     ],
@@ -346,7 +347,7 @@ class _ResultViewState extends ConsumerState<ResultView> {
                   if (widget.leftApp > 0) ...[
                     const SizedBox(height: 12),
                     Text(
-                      'You left the app ${widget.leftApp}× during this exam.',
+                      tr('You left the app {p0}× during this exam.', {'p0': widget.leftApp}),
                       style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
                     ),
                   ],
@@ -411,7 +412,7 @@ class _ResultViewState extends ConsumerState<ResultView> {
               margin: EdgeInsets.zero,
               clipBehavior: Clip.antiAlias,
               child: ExpansionTile(
-                title: const Text('Strengths, weaknesses, opportunities, threats', style: TextStyle(fontSize: 14)),
+                title: Text(tr('Strengths, weaknesses, opportunities, threats'), style: TextStyle(fontSize: 14)),
                 childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 expandedCrossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -441,7 +442,7 @@ class _ResultViewState extends ConsumerState<ResultView> {
                 : TextButton.icon(
                     onPressed: widget.onRetake,
                     icon: const Icon(Icons.replay_rounded, size: 18),
-                    label: const Text('Retake'),
+                    label: Text(tr('Retake')),
                   ),
           ),
           SingleChildScrollView(
@@ -470,7 +471,7 @@ class _ResultViewState extends ConsumerState<ResultView> {
             Padding(
               padding: const EdgeInsets.all(24),
               child: Center(
-                child: Text('Nothing here.', style: TextStyle(color: cs.onSurfaceVariant)),
+                child: Text(tr('Nothing here.'), style: TextStyle(color: cs.onSurfaceVariant)),
               ),
             ),
           for (final (i, q, a) in items)
@@ -547,7 +548,7 @@ class _ReviewCard extends StatelessWidget {
           )
         : IconButton(
             key: Key('report-$field'),
-            tooltip: 'Report translation',
+            tooltip: tr('Report translation'),
             visualDensity: VisualDensity.compact,
             iconSize: 16,
             icon: Icon(Icons.outlined_flag_rounded, color: cs.onSurfaceVariant),
@@ -690,7 +691,7 @@ class _ReviewCard extends StatelessWidget {
                                 ),
                                 if (mine)
                                   Text(
-                                    'YOURS',
+                                    tr('YOURS'),
                                     style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant, letterSpacing: 0.8),
                                   ),
                               ],
@@ -719,7 +720,7 @@ class _ReviewCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Why your answer is off',
+                              tr('Why your answer is off'),
                               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.error),
                             ),
                             const SizedBox(height: 4),
@@ -738,7 +739,7 @@ class _ReviewCard extends StatelessWidget {
                         title: Row(
                           children: [
                             Text(
-                              'Hints (${hints.length})',
+                              tr('Hints ({p0})', {'p0': hints.length}),
                               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant),
                             ),
                             const SizedBox(width: 8),
@@ -774,7 +775,7 @@ class _ReviewCard extends StatelessWidget {
                           Row(
                             children: [
                               Text(
-                                'Explanation',
+                                tr('Explanation'),
                                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.onSurfaceVariant),
                               ),
                               const Spacer(),
@@ -797,7 +798,7 @@ class _ReviewCard extends StatelessWidget {
                       child: TextButton(
                         key: const Key('show-original'),
                         onPressed: onShowOriginal,
-                        child: const Text('Show original (English)'),
+                        child: Text(tr('Show original (English)')),
                       ),
                     ),
                   if (onAskTutor != null)
@@ -806,7 +807,7 @@ class _ReviewCard extends StatelessWidget {
                       child: OutlinedButton.icon(
                         onPressed: onAskTutor,
                         icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-                        label: const Text('Ask the AI tutor'),
+                        label: Text(tr('Ask the AI tutor')),
                       ),
                     ),
                 ],

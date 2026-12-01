@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/auth/auth_controller.dart';
 import '../../core/ui/feedback.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -70,7 +71,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final cs = Theme.of(context).colorScheme;
     const gap = SizedBox(height: 12);
     return Scaffold(
-      appBar: AppBar(title: const Text('Create account')),
+      appBar: AppBar(title: Text(tr('Create account'))),
       body: SafeArea(
         child: Form(
           key: _form,
@@ -81,7 +82,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               textCapitalization: TextCapitalization.words,
               autofillHints: const [AutofillHints.name],
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(labelText: 'Full name'),
+              decoration: InputDecoration(labelText: tr('Full name')),
               validator: (v) => (v == null || v.trim().length < 2) ? 'Enter your name' : null,
             ),
             gap,
@@ -91,7 +92,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               autofillHints: const [AutofillHints.newUsername],
               textInputAction: TextInputAction.next,
               inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9_.]'))],
-              decoration: const InputDecoration(labelText: 'Username', prefixText: '@'),
+              decoration: InputDecoration(labelText: tr('Username'), prefixText: '@'),
               validator: (v) => (v == null || v.trim().length < 3) ? 'At least 3 characters' : null,
             ),
             gap,
@@ -101,7 +102,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               keyboardType: TextInputType.emailAddress,
               autofillHints: const [AutofillHints.email],
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(labelText: 'Email'),
+              decoration: InputDecoration(labelText: tr('Email')),
               validator: (v) => (v == null || !RegExp(r'^\S+@\S+\.\S+$').hasMatch(v.trim())) ? 'Enter a valid email' : null,
             ),
             gap,
@@ -111,7 +112,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               obscureText: true,
               autofillHints: const [AutofillHints.newPassword],
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(labelText: 'Password'),
+              decoration: InputDecoration(labelText: tr('Password')),
               validator: (v) => (v == null || v.length < 8) ? 'At least 8 characters' : null,
             ),
             gap,
@@ -127,7 +128,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       },
                 child: InputDecorator(
                   decoration: InputDecoration(
-                    labelText: 'Date of birth',
+                    labelText: tr('Date of birth'),
                     errorText: field.errorText,
                     suffixIcon: const Icon(Icons.cake_outlined),
                   ),
@@ -141,14 +142,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               enabled: !_busy,
               maxLines: 3,
               maxLength: 160,
-              decoration: const InputDecoration(labelText: 'Bio (optional)', alignLabelWithHint: true),
+              decoration: InputDecoration(labelText: tr('Bio (optional)'), alignLabelWithHint: true),
             ),
             const SizedBox(height: 12),
             FilledButton(
               onPressed: _busy ? null : _submit,
               child: _busy
                   ? SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: cs.onPrimary))
-                  : const Text('Create account'),
+                  : Text(tr('Create account')),
             ),
           ]),
         ),

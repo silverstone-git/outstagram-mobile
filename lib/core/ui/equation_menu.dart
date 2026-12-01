@@ -9,6 +9,7 @@ import '../../features/tutor/models.dart';
 import '../../features/tutor/tutor_api.dart';
 import '../net/api_error.dart';
 import '../platform.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// Where an equation was long-pressed, so "Saved equations" can jump back there (outsie
 /// `FavoriteEquationCreate`: source tutor | question | option | explanation | post).
@@ -114,7 +115,7 @@ class _EquationMenuState extends ConsumerState<_EquationMenu> {
       }
       HapticFeedback.mediumImpact();
       ref.invalidate(favoriteEquationsProvider);
-      messenger?.showSnackBar(SnackBar(content: Text(saved != null ? 'Removed from saved equations' : 'Equation saved')));
+      messenger?.showSnackBar(SnackBar(content: Text(saved != null ? tr('Removed from saved equations') : tr('Equation saved'))));
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       messenger?.showSnackBar(SnackBar(content: Text(ApiException.from(e).message)));
@@ -125,7 +126,7 @@ class _EquationMenuState extends ConsumerState<_EquationMenu> {
   void _copy(String text, String what) {
     Clipboard.setData(ClipboardData(text: text));
     // Android 13+ shows its own "Copied" confirmation; a snackbar on top of it doubled it up.
-    if (!systemConfirmsCopy) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('$what copied')));
+    if (!systemConfirmsCopy) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(tr('{what} copied', {'what': what}))));
     Navigator.of(context).pop();
   }
 
@@ -181,13 +182,13 @@ class _EquationMenuState extends ConsumerState<_EquationMenu> {
                         leading: _busy
                             ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
                             : Icon(saved != null ? Icons.star_rounded : Icons.star_outline_rounded, color: cs.primary),
-                        title: Text(loading ? 'Checking…' : saved != null ? 'Saved · tap to remove' : 'Save equation'),
+                        title: Text(loading ? tr('Checking…') : saved != null ? tr('Saved · tap to remove') : tr('Save equation')),
                         onTap: () => _toggle(saved),
                       ),
                       const Divider(height: 1),
                       ListTile(
                         leading: const Icon(Icons.copy_rounded),
-                        title: const Text('Copy LaTeX'),
+                        title: Text(tr('Copy LaTeX')),
                         onTap: () => _copy(widget.latex, 'LaTeX'),
                       ),
                       const Divider(height: 1),
@@ -199,7 +200,7 @@ class _EquationMenuState extends ConsumerState<_EquationMenu> {
                       const Divider(height: 1),
                       ListTile(
                         leading: Icon(Icons.close_rounded, color: cs.onSurfaceVariant),
-                        title: Text('Cancel', style: TextStyle(color: cs.onSurfaceVariant)),
+                        title: Text(tr('Cancel'), style: TextStyle(color: cs.onSurfaceVariant)),
                         onTap: () => Navigator.of(context).pop(),
                       ),
                     ]),

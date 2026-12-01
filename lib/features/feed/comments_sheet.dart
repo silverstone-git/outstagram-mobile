@@ -8,6 +8,7 @@ import '../../core/ui/avatar.dart';
 import '../../core/ui/feedback.dart';
 import 'models.dart';
 import 'social_api.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// Returns the change in the comment count (added minus deleted).
 Future<int> showCommentsSheet(BuildContext context, Post post) async {
@@ -102,11 +103,11 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        title: const Text('Delete comment?'),
+        title: Text(tr('Delete comment?')),
         content: Text(c.content, maxLines: 3, overflow: TextOverflow.ellipsis),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Delete')),
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('Delete'))),
         ],
       ),
     );
@@ -135,13 +136,13 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
         child: SizedBox(
           height: MediaQuery.sizeOf(context).height * 0.7,
           child: Column(children: [
-            const Text('Comments', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            Text(tr('Comments'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
             const SizedBox(height: 8),
             const Divider(height: 1),
             Expanded(
               child: _comments.isEmpty && !_loading
                   ? Center(
-                      child: Text(_error != null ? '$_error' : 'No comments yet. Start the conversation.',
+                      child: Text(_error != null ? '$_error' : tr('No comments yet. Start the conversation.'),
                           style: TextStyle(color: cs.onSurfaceVariant)),
                     )
                   : ListView.builder(
@@ -188,8 +189,8 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                       textCapitalization: TextCapitalization.sentences,
                       minLines: 1,
                       maxLines: 4,
-                      decoration: const InputDecoration(
-                        hintText: 'Add a comment…',
+                      decoration: InputDecoration(
+                        hintText: tr('Add a comment…'),
                         contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                       ),
                       onSubmitted: (_) => _send(),

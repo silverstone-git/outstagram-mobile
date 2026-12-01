@@ -15,6 +15,7 @@ import '../exams/exam_launcher.dart';
 import 'streak_api.dart';
 import 'streak_reminders.dart';
 import 'streak_visuals.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// Picks the pop-quiz subject if none is saved yet, then starts a 5-question quiz.
 Future<void> startPopQuiz(BuildContext context, WidgetRef ref, {void Function(bool)? onLoading}) async {
@@ -44,10 +45,10 @@ Future<String?> pickSubject(BuildContext context, {String? current}) => showModa
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Your pop-quiz subject', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          Text(tr('Your pop-quiz subject'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           Text(
-            'Daily quizzes pick 5 questions from it. Change it any time.',
+            tr('Daily quizzes pick 5 questions from it. Change it any time.'),
             style: TextStyle(color: Theme.of(c).colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 16),
@@ -148,7 +149,7 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
   Widget build(BuildContext context) {
     final streak = ref.watch(streakProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Daily streak')),
+      appBar: AppBar(title: Text(tr('Daily streak'))),
       body: streak.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
@@ -159,7 +160,7 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
               children: [
                 Text(ApiException.from(e).message, textAlign: TextAlign.center),
                 const SizedBox(height: 12),
-                TextButton(onPressed: () => ref.invalidate(streakProvider), child: const Text('Try again')),
+                TextButton(onPressed: () => ref.invalidate(streakProvider), child: Text(tr('Try again'))),
               ],
             ),
           ),
@@ -205,7 +206,7 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
                         children: [
                           ListTile(
                             leading: const Icon(Icons.menu_book_rounded),
-                            title: const Text('Pop-quiz subject'),
+                            title: Text(tr('Pop-quiz subject')),
                             subtitle: Text(s.subject ?? 'Not chosen yet'),
                             trailing: const Icon(Icons.chevron_right_rounded),
                             onTap: () async {
@@ -221,8 +222,8 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
                           const Divider(height: 1),
                           SwitchListTile(
                             secondary: const Icon(Icons.notifications_active_outlined),
-                            title: const Text('Streak reminders'),
-                            subtitle: const Text("A nudge on days you haven't done your quiz yet"),
+                            title: Text(tr('Streak reminders')),
+                            subtitle: Text(tr('A nudge on days you haven\'t done your quiz yet')),
                             value: _remindersOn ?? false,
                             onChanged: _remindersOn == null ? null : _toggleReminders,
                           ),
@@ -230,8 +231,8 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
                             const Divider(height: 1),
                             ListTile(
                               leading: const Icon(Icons.schedule_rounded),
-                              title: const Text('Remind me at'),
-                              subtitle: const Text('Plus 21:00 and 22:30 if the streak is about to end'),
+                              title: Text(tr('Remind me at')),
+                              subtitle: Text(tr('Plus 21:00 and 22:30 if the streak is about to end')),
                               trailing: Text(
                                 _time?.format(context) ?? '',
                                 style: const TextStyle(fontWeight: FontWeight.w800),
@@ -244,10 +245,7 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Finish any exam with at least one answer to count the day: a pop quiz, practice, a mock or a '
-                      'community exam. Days follow your phone\'s time zone. Miss a day and the streak starts over unless '
-                      'a streak freeze covers it (one every ${s.freezeEvery} days, up to ${s.freezesMax}); '
-                      'the ${s.reward.goal}-day reward stays once you earn it.',
+                      tr('Finish any exam with at least one answer to count the day: a pop quiz, practice, a mock or a community exam. Days follow your phone\'s time zone. Miss a day and the streak starts over unless a streak freeze covers it (one every {p0} days, up to {p1}); the {p2}-day reward stays once you earn it.', {'p0': s.freezeEvery, 'p1': s.freezesMax, 'p2': s.reward.goal}),
                       style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12.5),
                     ),
                   ],
@@ -278,15 +276,15 @@ class _FriendsStreaks extends ConsumerWidget {
               ListTile(
                 dense: true,
                 leading: Avatar(name: f.username, url: f.avatar, radius: 18),
-                title: Text(f.isYou ? 'You' : f.username, style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: f.todayDone ? const Text('Done today') : null,
+                title: Text(f.isYou ? tr('You') : f.username, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: f.todayDone ? Text(tr('Done today')) : null,
                 onTap: f.isYou ? null : () => context.push('/u/${f.username}'),
                 trailing: StreakBadge(days: f.streak),
               ),
             if (others == 0)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-                child: Text('Follow friends to see their streaks here.', style: TextStyle(color: cs.onSurfaceVariant)),
+                child: Text(tr('Follow friends to see their streaks here.'), style: TextStyle(color: cs.onSurfaceVariant)),
               ),
           ]);
         },
@@ -369,7 +367,7 @@ class _Hero extends StatelessWidget {
                       style: const TextStyle(fontSize: 64, fontWeight: FontWeight.w900, height: 1, letterSpacing: -1.5),
                     ),
                     Text(
-                      'day streak',
+                      tr('day streak'),
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
                         color: lit ? Brand.flameOrange : Theme.of(context).colorScheme.onSurfaceVariant,
@@ -378,7 +376,7 @@ class _Hero extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Best: ${s.longest}',
+                      tr('Best: {p0}', {'p0': s.longest}),
                       style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
                     ),
                   ],
@@ -416,7 +414,7 @@ class PopQuizButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final child = loading
         ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-        : Text(done ? 'Another pop quiz' : "Take today's pop quiz · 5 Qs");
+        : Text(done ? tr('Another pop quiz') : tr('Take today\'s pop quiz · 5 Qs'));
     if (done) {
       return OutlinedButton.icon(
         style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),

@@ -10,6 +10,7 @@ import '../../core/net/api_error.dart';
 import '../tutor/tutor_api.dart';
 import 'billing_api.dart';
 import 'razorpay_checkout.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// Why the sheet opened: a server paywall code (`ai_quota`, `tutor_threads`, `tutor_storage`,
 /// `media_too_large`, `video_not_allowed`, `posts_limit`) or `manual` (opened from the profile menu).
@@ -104,7 +105,7 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
         HapticFeedback.heavyImpact();
         final messenger = ScaffoldMessenger.of(context);
         Navigator.pop(context, true);
-        messenger.showSnackBar(SnackBar(content: Text('Welcome to ${plan.short}! Your limits are raised.')));
+        messenger.showSnackBar(SnackBar(content: Text(tr('Welcome to {p0}! Your limits are raised.', {'p0': plan.short}))));
       } else {
         setState(() => _error = "The payment went through but ${plan.short} isn't active yet. Try again in a minute.");
       }
@@ -171,13 +172,13 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
                         Navigator.pop(context, false);
                         router.push('/tutor');
                       },
-                child: const Text('Delete old tutor chats instead'),
+                child: Text(tr('Delete old tutor chats instead')),
               ),
             ],
             const SizedBox(height: 4),
             TextButton(
               onPressed: _paying != null ? null : () => Navigator.pop(context, false),
-              child: Text(s?.upgrades.isEmpty ?? false ? 'Close' : 'Maybe later'),
+              child: Text(s?.upgrades.isEmpty ?? false ? tr('Close') : tr('Maybe later')),
             ),
           ],
         ),
@@ -281,13 +282,13 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
                 ? FilledButton.icon(
                     onPressed: _paying != null ? null : () => _pay(p),
                     icon: _paying == p.id ? const _Spinner() : const Icon(Icons.auto_awesome_rounded),
-                    label: Text('Get ${p.short} · ${p.price.label}'),
+                    label: Text(tr('Get {p0} · {p1}', {'p0': p.short, 'p1': p.price.label})),
                   )
                 : OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                     onPressed: _paying != null ? null : () => _pay(p),
                     icon: _paying == p.id ? const _Spinner() : const Icon(Icons.workspace_premium_outlined),
-                    label: Text('Get ${p.short} · ${p.price.label}'),
+                    label: Text(tr('Get {p0} · {p1}', {'p0': p.short, 'p1': p.price.label})),
                   ),
             const SizedBox(height: 8),
           ],
@@ -306,8 +307,7 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
           if (s.testMode) ...[
             const SizedBox(height: 8),
             Text(
-              'Test mode: no real money moves. Pick Netbanking, any bank, then Success (or Failure) '
-              'on the demo bank page. Test card: 4111 1111 1111 1111, any future date and CVV.',
+              tr('Test mode: no real money moves. Pick Netbanking, any bank, then Success (or Failure) on the demo bank page. Test card: 4111 1111 1111 1111, any future date and CVV.'),
               style: small,
             ),
           ],

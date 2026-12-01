@@ -19,6 +19,7 @@ import '../compose/compose_screen.dart';
 import '../feed/models.dart';
 import '../feed/post_list.dart';
 import '../feed/social_api.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 final profileProvider = FutureProvider.autoDispose.family<Profile, String>((ref, username) {
   ref.watch(postsVersionProvider); // a new or deleted post changes the counts
@@ -61,7 +62,7 @@ class ProfileView extends ConsumerWidget {
       },
       empty: Padding(
         padding: const EdgeInsets.all(40),
-        child: Center(child: Text(isMe ? 'Share your first post from the + tab' : 'No posts yet')),
+        child: Center(child: Text(isMe ? tr('Share your first post from the + tab') : tr('No posts yet'))),
       ),
     );
   }
@@ -113,7 +114,7 @@ class _Header extends ConsumerWidget {
                 ),
                 if (p.streak > 0) ...[
                   const SizedBox(width: 8),
-                  Tooltip(message: '${p.streak}-day exam streak', child: StreakBadge(days: p.streak)),
+                  Tooltip(message: tr('{p0}-day exam streak', {'p0': p.streak}), child: StreakBadge(days: p.streak)),
                 ],
                 if (isMe && (ref.watch(meProvider).value?.needsVerification ?? false)) ...[
                   const SizedBox(width: 8),
@@ -128,7 +129,7 @@ class _Header extends ConsumerWidget {
               if (p.theyFollow == 1)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: Text('Follows you', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
+                  child: Text(tr('Follows you'), style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
                 ),
             ],
             if (isMe) ...[
@@ -137,7 +138,7 @@ class _Header extends ConsumerWidget {
                 style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(40)),
                 onPressed: () => context.push('/profile/edit'),
                 icon: const Icon(Icons.edit_outlined, size: 18),
-                label: const Text('Edit profile'),
+                label: Text(tr('Edit profile')),
               ),
             ],
             if (isMe && (ref.watch(meProvider).value?.needsVerification ?? false)) ...[
@@ -162,7 +163,7 @@ class _UnverifiedBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Tooltip(
-      message: 'Email not confirmed',
+      message: tr('Email not confirmed'),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
         onTap: () => context.push('/verify-email'),
@@ -179,7 +180,7 @@ class _UnverifiedBadge extends StatelessWidget {
               Icon(Icons.warning_amber_rounded, size: 14, color: cs.onErrorContainer),
               const SizedBox(width: 4),
               Text(
-                'Unverified',
+                tr('Unverified'),
                 style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: cs.onErrorContainer),
               ),
             ],
@@ -261,12 +262,12 @@ class _FollowButtonState extends ConsumerState<_FollowButton> {
       return OutlinedButton.icon(
         onPressed: _busy ? null : _undo,
         icon: Icon(f == 1 ? Icons.check_rounded : Icons.schedule_rounded),
-        label: Text(f == 1 ? 'Following' : 'Requested'),
+        label: Text(f == 1 ? tr('Following') : tr('Requested')),
       );
     }
     return FilledButton(
       onPressed: _busy ? null : _follow,
-      child: Text(widget.profile.theyFollow == 1 ? 'Follow back' : 'Follow'),
+      child: Text(widget.profile.theyFollow == 1 ? tr('Follow back') : tr('Follow')),
     );
   }
 }

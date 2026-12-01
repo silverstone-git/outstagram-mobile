@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../app/theme.dart';
 import 'streak_api.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 const flameGradient = [Brand.flameYellow, Brand.flameOrange, Brand.flameRed, Brand.flameMagenta];
 
@@ -664,8 +665,8 @@ class RewardCard extends StatelessWidget {
                   ),
                 ),
                 if (r.unlocked)
-                  const Text(
-                    'Yours to keep',
+                  Text(
+                    tr('Yours to keep'),
                     style: TextStyle(color: Brand.gold, fontWeight: FontWeight.w800, fontSize: 12),
                   ),
               ],

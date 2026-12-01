@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:outstagram/app/theme.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 import 'package:outstagram/core/net/api_client.dart';
 import 'package:outstagram/features/account/account_api.dart';
 import 'package:outstagram/features/exams/engine/engine.dart';
@@ -344,5 +345,13 @@ void main() {
       jsonDecode(jsonEncode(s.copyWith(lang: 'en', questionLangs: const {}).toJson())) as Map<String, dynamic>,
     );
     expect(plain.questionLangs, isEmpty);
+  });
+
+  test('tr: English is the key, placeholders are filled, unknown ones stay', () {
+    expect(tr('Save'), 'Save');
+    expect(tr('You answered {p0} of {p1}.', {'p0': 3, 'p1': 10}), 'You answered 3 of 10.');
+    expect(tr('{n} left', {}), '{n} left');
+    expect(materialLocale('hi-Latn'), const Locale('en'));
+    expect(materialLocale('zh-Hans').scriptCode, 'Hans');
   });
 }

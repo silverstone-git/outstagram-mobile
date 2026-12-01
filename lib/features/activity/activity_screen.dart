@@ -10,6 +10,7 @@ import '../feed/models.dart';
 import '../feed/social_api.dart';
 import '../profile/profile_view.dart' show profileProvider;
 import 'follow_requests.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 
 class ActivityScreen extends ConsumerWidget {
@@ -20,7 +21,7 @@ class ActivityScreen extends ConsumerWidget {
     final cs = Theme.of(context).colorScheme;
     final requests = ref.watch(followRequestsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Activity')),
+      appBar: AppBar(title: Text(tr('Activity'))),
       body: RefreshIndicator(
         onRefresh: () => ref.read(followRequestsProvider.notifier).reload(),
         child: requests.when(
@@ -35,9 +36,9 @@ class ActivityScreen extends ConsumerWidget {
                     child: Column(children: [
                       Icon(Icons.notifications_none_rounded, size: 56, color: cs.primary),
                       const SizedBox(height: 12),
-                      const Text('No follow requests', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      Text(tr('No follow requests'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 6),
-                      Text('When someone wants to follow you, it shows up here.',
+                      Text(tr('When someone wants to follow you, it shows up here.'),
                           textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
                     ]),
                   ),
@@ -45,7 +46,7 @@ class ActivityScreen extends ConsumerWidget {
               : ListView(children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                    child: Text('Follow requests', style: TextStyle(fontWeight: FontWeight.w800, color: cs.onSurfaceVariant)),
+                    child: Text(tr('Follow requests'), style: TextStyle(fontWeight: FontWeight.w800, color: cs.onSurfaceVariant)),
                   ),
                   for (final r in list) _RequestTile(request: r),
                 ]),
@@ -92,20 +93,20 @@ class _RequestTileState extends ConsumerState<_RequestTile> {
     return ListTile(
       leading: Avatar(name: r.username, url: r.avatar, radius: 22),
       title: Text(r.username, style: const TextStyle(fontWeight: FontWeight.w700)),
-      subtitle: Text(r.at == null ? 'wants to follow you' : 'wants to follow you · ${timeAgo(r.at!)}'),
+      subtitle: Text(r.at == null ? tr('wants to follow you') : tr('wants to follow you · {p0}', {'p0': timeAgo(r.at!)})),
       onTap: () => context.push('/u/${r.username}'),
       trailing: _outcome != null
           ? Chip(label: Text(_outcome!))
           : Row(mainAxisSize: MainAxisSize.min, children: [
               IconButton(
-                tooltip: 'Decline',
+                tooltip: tr('Decline'),
                 onPressed: _busy ? null : () => _answer(false),
                 icon: const Icon(Icons.close_rounded),
               ),
               FilledButton(
                 style: FilledButton.styleFrom(minimumSize: const Size(96, 40)),
                 onPressed: _busy ? null : () => _answer(true),
-                child: const Text('Approve'),
+                child: Text(tr('Approve')),
               ),
             ]),
     );

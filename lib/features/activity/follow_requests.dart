@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../feed/models.dart';
 import '../feed/social_api.dart';
 import '../streak/streak_reminders.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// Pending follow requests for the signed-in user. The app keeps it fresh while it's open
 /// ([FollowRequestsPoller]: every minute in the foreground and on resume); it drives the badge on the
@@ -62,7 +63,7 @@ class FollowRequestsNotifier extends AsyncNotifier<List<FollowRequest>> {
       for (final r in fresh.take(3)) {
         await StreakReminders.instance.showNow(
           _notificationBase + r.id % 1000,
-          title: '@${r.username} wants to follow you',
+          title: tr('@{p0} wants to follow you', {'p0': r.username}),
           body: 'Tap to approve or decline.',
           route: '/activity',
         );

@@ -8,6 +8,7 @@ import '../../core/net/api_error.dart';
 import '../../core/ui/code_field.dart';
 import '../../core/ui/feedback.dart';
 import 'email_code_screen.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// Forgot password (signed out, `/forgot-password`) and change password (signed in,
 /// `/account/password`): email → code + new password. Either way this device ends up signed in
@@ -83,7 +84,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Password changed. Other devices were signed out.')));
+      ).showSnackBar(SnackBar(content: Text(tr('Password changed. Other devices were signed out.'))));
       if (widget.signedIn && context.canPop()) context.pop(); // signed out: the router moves on by itself
     } catch (e) {
       if (mounted) showError(context, e);
@@ -96,7 +97,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.signedIn ? 'Change password' : 'Reset password')),
+      appBar: AppBar(title: Text(widget.signedIn ? tr('Change password') : tr('Reset password'))),
       body: SafeArea(
         child: AutofillGroup(
           child: ListView(
@@ -126,8 +127,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   keyboardType: TextInputType.emailAddress,
                   autofillHints: const [AutofillHints.email],
                   onSubmitted: (_) => _send(),
-                  decoration: const InputDecoration(
-                    hintText: 'you@example.com',
+                  decoration: InputDecoration(
+                    hintText: tr('you@example.com'),
                     prefixIcon: Icon(Icons.mail_outline_rounded),
                   ),
                 ),
@@ -136,7 +137,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   onPressed: _busy ? null : _send,
                   child: _busy
                       ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4))
-                      : const Text('Send code'),
+                      : Text(tr('Send code')),
                 ),
               ] else ...[
                 CodeField(length: _length, controller: _code, enabled: !_busy, onCompleted: (_) => setState(() {})),
@@ -148,7 +149,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   autofillHints: const [AutofillHints.newPassword],
                   onSubmitted: (_) => _reset(),
                   decoration: InputDecoration(
-                    hintText: 'New password (8+ characters)',
+                    hintText: tr('New password (8+ characters)'),
                     prefixIcon: const Icon(Icons.lock_outline_rounded),
                     suffixIcon: IconButton(
                       icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined),
@@ -161,7 +162,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   onPressed: _busy ? null : _reset,
                   child: _busy
                       ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4))
-                      : const Text('Set new password'),
+                      : Text(tr('Set new password')),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -170,7 +171,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                     if (!widget.signedIn)
                       TextButton(
                         onPressed: _busy ? null : () => setState(() => _sent = false),
-                        child: const Text('Wrong email?'),
+                        child: Text(tr('Wrong email?')),
                       )
                     else
                       const SizedBox.shrink(),

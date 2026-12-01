@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/net/api_client.dart';
 import '../../core/net/api_error.dart';
 import '../billing/paywall_sheet.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// Tutor choices for Pro / Contributor (`GET /ai/options`, outsie `lib/ai_options.py`): the model, the
 /// thinking level and bring-your-own-key. The key is kept in the Android keystore and only sent with
@@ -259,7 +260,7 @@ class _TutorSettingsSheetState extends ConsumerState<_TutorSettingsSheet> {
       });
       setState(() => _models = [for (final m in (d['models'] as List? ?? const [])) '$m']);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Key works · ${_models.length} models')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Key works · {p0} models', {'p0': _models.length}))));
       }
     } catch (e) {
       if (mounted) {
@@ -279,23 +280,23 @@ class _TutorSettingsSheetState extends ConsumerState<_TutorSettingsSheet> {
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
       child: opts.when(
         loading: () => const SizedBox(height: 160, child: Center(child: CircularProgressIndicator())),
-        error: (_, _) => const SizedBox(height: 120, child: Center(child: Text('Could not load the options'))),
+        error: (_, _) => SizedBox(height: 120, child: Center(child: Text(tr('Could not load the options')))),
         data: (o) {
-          if (o == null) return const SizedBox(height: 120, child: Center(child: Text('Could not load the options')));
+          if (o == null) return SizedBox(height: 120, child: Center(child: Text(tr('Could not load the options'))));
           final locked = !o.allowed;
           final prov = o.providers.where((x) => x.id == p.provider).firstOrNull ?? o.providers.firstOrNull;
           return SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Tutor settings', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                Text(tr('Tutor settings'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 12),
                 if (locked)
                   Card(
                     color: cs.primaryContainer,
                     child: ListTile(
                       leading: const Icon(Icons.lock_outline_rounded),
-                      title: const Text('Pro and Contributor'),
+                      title: Text(tr('Pro and Contributor')),
                       subtitle: Text(o.upgradeMessage ??
                           'Pick the model, the thinking level and use your own API key. Paid answers also read more textbook passages.'),
                       onTap: () => showPaywall(context),
@@ -308,11 +309,11 @@ class _TutorSettingsSheetState extends ConsumerState<_TutorSettingsSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Model', style: TextStyle(fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
+                        Text(tr('Model'), style: TextStyle(fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
                         const SizedBox(height: 6),
                         Wrap(spacing: 6, runSpacing: 6, children: [
                           ChoiceChip(
-                            label: const Text('Default'),
+                            label: Text(tr('Default')),
                             selected: p.model == null,
                             onSelected: p.useByok ? null : (_) => _set(p.copyWith(model: null)),
                           ),
@@ -327,7 +328,7 @@ class _TutorSettingsSheetState extends ConsumerState<_TutorSettingsSheet> {
                             ),
                         ]),
                         const SizedBox(height: 16),
-                        Text('Thinking', style: TextStyle(fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
+                        Text(tr('Thinking'), style: TextStyle(fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
                         const SizedBox(height: 6),
                         SegmentedButton<String>(
                           showSelectedIcon: false,
@@ -338,13 +339,13 @@ class _TutorSettingsSheetState extends ConsumerState<_TutorSettingsSheet> {
                           onSelectionChanged: (s) => _set(p.copyWith(effort: s.first)),
                         ),
                         const SizedBox(height: 4),
-                        Text('More thinking is slower but better on hard derivations.',
+                        Text(tr('More thinking is slower but better on hard derivations.'),
                             style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
                         const SizedBox(height: 12),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           secondary: const Icon(Icons.key_rounded),
-                          title: const Text('Use my own API key'),
+                          title: Text(tr('Use my own API key')),
                           value: p.useByok,
                           onChanged: (v) => _set(p.copyWith(useByok: v)),
                         ),
@@ -366,7 +367,7 @@ class _TutorSettingsSheetState extends ConsumerState<_TutorSettingsSheet> {
                             TextField(
                               controller: _base,
                               keyboardType: TextInputType.url,
-                              decoration: const InputDecoration(labelText: 'Base URL', hintText: 'https://api.example.com/v1'),
+                              decoration: InputDecoration(labelText: tr('Base URL'), hintText: tr('https://api.example.com/v1')),
                               onChanged: (v) => _set(_p.copyWith(baseUrl: v.trim())),
                             ),
                           TextField(
@@ -375,7 +376,7 @@ class _TutorSettingsSheetState extends ConsumerState<_TutorSettingsSheet> {
                             autocorrect: false,
                             enableSuggestions: false,
                             decoration: InputDecoration(
-                              labelText: 'API key',
+                              labelText: tr('API key'),
                               suffixIcon: IconButton(
                                 icon: Icon(_hideKey ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                                 onPressed: () => setState(() => _hideKey = !_hideKey),
@@ -388,7 +389,7 @@ class _TutorSettingsSheetState extends ConsumerState<_TutorSettingsSheet> {
                             Expanded(
                               child: TextField(
                                 controller: _model,
-                                decoration: InputDecoration(labelText: 'Model', hintText: prov?.hint),
+                                decoration: InputDecoration(labelText: tr('Model'), hintText: prov?.hint),
                                 onChanged: (v) => _set(_p.copyWith(byokModel: v.trim())),
                               ),
                             ),
@@ -397,7 +398,7 @@ class _TutorSettingsSheetState extends ConsumerState<_TutorSettingsSheet> {
                               onPressed: _checking || _key.text.trim().length < 8 ? null : () => _check(prov),
                               child: _checking
                                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                                  : const Text('Check'),
+                                  : Text(tr('Check')),
                             ),
                           ]),
                           if (_models.isNotEmpty) ...[
@@ -421,14 +422,13 @@ class _TutorSettingsSheetState extends ConsumerState<_TutorSettingsSheet> {
                           ],
                           const SizedBox(height: 8),
                           Text(
-                            'Your key stays on this phone (Android keystore) and is sent only with your own tutor prompts. '
-                            'Textbook search still runs on Outstagram. Up to ${o.byokPerHour} prompts an hour, not counted in your AI limit.',
+                            tr('Your key stays on this phone (Android keystore) and is sent only with your own tutor prompts. Textbook search still runs on Outstagram. Up to {p0} prompts an hour, not counted in your AI limit.', {'p0': o.byokPerHour}),
                             style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
                           ),
                         ],
                         if (!locked) ...[
                           const SizedBox(height: 12),
-                          Text('Your plan: answers read up to ${o.passages} textbook passages and the last ${o.historyTurns} messages.',
+                          Text(tr('Your plan: answers read up to {p0} textbook passages and the last {p1} messages.', {'p0': o.passages, 'p1': o.historyTurns}),
                               style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
                         ],
                       ],

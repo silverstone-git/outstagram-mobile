@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../activity/follow_requests.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key, required this.shell});
@@ -72,7 +73,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   ? Badge(label: Text(pending > 9 ? '9+' : '$pending'), child: Icon(selected))
                   : Icon(selected),
               label: label,
-              tooltip: i == AppShell._activity && pending > 0 ? '$label, $pending follow requests' : null,
+              tooltip: i == AppShell._activity && pending > 0 ? tr('{label}, {pending} follow requests', {'label': label, 'pending': pending}) : null,
             ),
         ],
       ),

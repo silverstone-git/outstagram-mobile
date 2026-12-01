@@ -17,6 +17,7 @@ import 'compose_draft.dart';
 import '../feed/models.dart';
 import '../feed/post_card.dart' show PostCaption, captionHasMath;
 import '../feed/social_api.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// Bumped after a post is created so feeds and profiles reload.
 final postsVersionProvider = NotifierProvider<PostsVersion, int>(PostsVersion.new);
@@ -196,7 +197,7 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
     final plan = ref.read(billingStatusProvider).value?.plan ?? 'free';
     if (!lim.videosAllowed) {
       showPaywall(context, code: 'video_not_allowed', needs: 'pro',
-          message: 'Posting videos needs Pro (up to 4 MB) or Contributor (up to 500 MB).');
+          message: tr('Posting videos needs Pro (up to 4 MB) or Contributor (up to 500 MB).'));
       return;
     }
     final max = lim.videoBytes;
@@ -265,7 +266,7 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
         _images.clear();
         _caption.clear();
       });
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Posted!')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Posted!'))));
       context.go('/profile');
     } catch (e) {
       if (mounted) showError(context, e);
@@ -282,14 +283,14 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('New post'),
+        title: Text(tr('New post')),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size(84, 40)),
               onPressed: _canPost ? _post : null,
-              child: const Text('Share'),
+              child: Text(tr('Share')),
             ),
           ),
         ],
@@ -341,21 +342,21 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
                 if (_images.length < _maxImages) ...[
                   _PickTile(
                     icon: Icons.photo_library_outlined,
-                    label: 'Gallery',
+                    label: tr('Gallery'),
                     busy: _compressing,
                     onTap: () => _pick(ImageSource.gallery),
                   ),
                   const SizedBox(width: 8),
                   _PickTile(
                     icon: Icons.photo_camera_outlined,
-                    label: 'Camera',
+                    label: tr('Camera'),
                     busy: false,
                     onTap: () => _pick(ImageSource.camera),
                   ),
                   const SizedBox(width: 8),
                   _PickTile(
                     icon: Icons.video_library_outlined,
-                    label: 'Video',
+                    label: tr('Video'),
                     busy: false,
                     onTap: _pickVideo,
                   ),
@@ -371,10 +372,10 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
             maxLength: 2200,
             textCapitalization: TextCapitalization.sentences,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(hintText: 'What did you learn, build or ace today?'),
+            decoration: InputDecoration(hintText: tr('What did you learn, build or ace today?')),
           ),
           if (captionHasMath(_caption.text)) ...[
-            Text('Preview', style: TextStyle(fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
+            Text(tr('Preview'), style: TextStyle(fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
             const SizedBox(height: 6),
             Container(
               width: double.infinity,
@@ -389,7 +390,7 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
           ],
           if (_trending.isNotEmpty) ...[
             Text(
-              'Trending',
+              tr('Trending'),
               style: TextStyle(fontWeight: FontWeight.w700, color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: 6),
@@ -404,7 +405,7 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
             const SizedBox(height: 16),
           ],
           Text(
-            'Category',
+            tr('Category'),
             style: TextStyle(fontWeight: FontWeight.w700, color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 6),
@@ -453,7 +454,7 @@ class _VideoTile extends StatelessWidget {
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           const Icon(Icons.play_circle_fill_rounded, color: Colors.white, size: 40),
           const SizedBox(height: 6),
-          Text('Video · ${fmtBytes(size)}', style: const TextStyle(color: Colors.white, fontSize: 12)),
+          Text(tr('Video · {p0}', {'p0': fmtBytes(size)}), style: const TextStyle(color: Colors.white, fontSize: 12)),
         ]),
       );
 }

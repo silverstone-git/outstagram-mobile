@@ -8,6 +8,7 @@ import '../../core/net/api_error.dart';
 import '../../core/ui/code_field.dart';
 import '../../core/ui/feedback.dart';
 import 'account_api.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// Confirm the account's email with a code. Right after registering (`onboarding`) it offers
 /// "Do it later": the app still works, but posting, profile photos and the AI tutor stay locked and the
@@ -104,7 +105,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
     _leave();
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('You can confirm your email any time from your profile.')));
+    ).showSnackBar(SnackBar(content: Text(tr('You can confirm your email any time from your profile.'))));
   }
 
   @override
@@ -121,9 +122,9 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: !widget.onboarding,
-          title: Text(widget.onboarding ? 'One last step' : 'Confirm your email'),
+          title: Text(widget.onboarding ? tr('One last step') : tr('Confirm your email')),
           actions: [
-            if (widget.onboarding && !verified) TextButton(onPressed: _later, child: const Text('Do it later')),
+            if (widget.onboarding && !verified) TextButton(onPressed: _later, child: Text(tr('Do it later'))),
           ],
         ),
         body: SafeArea(
@@ -148,10 +149,10 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
         children: [
           Icon(Icons.verified_rounded, size: 96, color: cs.primary),
           const SizedBox(height: 16),
-          const Text('Email confirmed', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+          Text(tr('Email confirmed'), style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
-          Text('Posting and the AI tutor are unlocked.', style: TextStyle(color: cs.onSurfaceVariant)),
-          if (!_done) ...[const SizedBox(height: 24), FilledButton(onPressed: _leave, child: const Text('Done'))],
+          Text(tr('Posting and the AI tutor are unlocked.'), style: TextStyle(color: cs.onSurfaceVariant)),
+          if (!_done) ...[const SizedBox(height: 24), FilledButton(onPressed: _leave, child: Text(tr('Done')))],
         ],
       ),
     ),
@@ -162,8 +163,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
     children: [
       Icon(Icons.mark_email_unread_rounded, size: 56, color: cs.primary),
       const SizedBox(height: 16),
-      const Text(
-        'Confirm your email',
+      Text(
+        tr('Confirm your email'),
         textAlign: TextAlign.center,
         style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
       ),
@@ -182,7 +183,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
         children: [
           TextButton(
             onPressed: _busy ? null : () => context.push('/account/email'),
-            child: const Text('Wrong email? Change it'),
+            child: Text(tr('Wrong email? Change it')),
           ),
           if (_sent) ResendButton(onResend: _send) else const SizedBox.shrink(),
         ],
@@ -216,7 +217,7 @@ class _Unlocks extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Confirming unlocks', style: TextStyle(fontWeight: FontWeight.w800)),
+            Text(tr('Confirming unlocks'), style: TextStyle(fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
             row(Icons.add_photo_alternate_outlined, 'Posting photos and updates'),
             row(Icons.face_retouching_natural_rounded, 'Changing your profile photo'),

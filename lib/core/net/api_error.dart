@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// Any failed outsie call, with FastAPI's `detail` decoded.
 ///
@@ -22,8 +23,8 @@ class ApiException implements Exception {
     final res = error.response;
     if (res == null) {
       return ApiException(switch (error.type) {
-        DioExceptionType.connectionTimeout || DioExceptionType.receiveTimeout => 'The server is taking too long. Try again.',
-        _ => 'No connection. Check your internet and try again.',
+        DioExceptionType.connectionTimeout || DioExceptionType.receiveTimeout => tr('The server is taking too long. Try again.'),
+        _ => tr('No connection. Check your internet and try again.'),
       });
     }
     final data = res.data;

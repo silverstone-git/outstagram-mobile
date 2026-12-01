@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
 import 'models.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// Full-screen media: swipe between items, pinch or double-tap to zoom photos, swipe down / back to close.
 Future<void> openMediaViewer(BuildContext context, List<Media> media, int index) =>
@@ -63,7 +64,7 @@ class _MediaViewerState extends State<MediaViewer> {
         SafeArea(
           child: Row(children: [
             IconButton(
-              tooltip: 'Close',
+              tooltip: tr('Close'),
               color: Colors.white,
               icon: const Icon(Icons.close_rounded),
               onPressed: () => Navigator.of(context).pop(),
@@ -237,7 +238,7 @@ class _PostVideoState extends State<PostVideo> {
             right: 8,
             bottom: 8,
             child: IconButton.filledTonal(
-              tooltip: _muted ? 'Sound on' : 'Mute',
+              tooltip: _muted ? tr('Sound on') : tr('Mute'),
               iconSize: 18,
               onPressed: () {
                 setState(() => _muted = !_muted);

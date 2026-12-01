@@ -9,6 +9,7 @@ import '../compose/compose_screen.dart';
 import 'models.dart';
 import 'post_list.dart';
 import 'social_api.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -33,7 +34,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           actions: [
             StreakChip(status: ref.watch(streakProvider).value),
             IconButton(
-              tooltip: 'Find people',
+              tooltip: tr('Find people'),
               icon: const Icon(Icons.search_rounded),
               onPressed: () => context.push('/search'),
             ),
@@ -79,9 +80,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               pageSize: 20,
               loader: (page) => api.explore(page, category: _category),
               cached: () => api.cachedExplore(category: _category),
-              empty: const Padding(
+              empty: Padding(
                 padding: EdgeInsets.all(48),
-                child: Center(child: Text('Nothing here yet. Be the first to post!')),
+                child: Center(child: Text(tr('Nothing here yet. Be the first to post!'))),
               ),
             ),
           ],
@@ -114,16 +115,16 @@ class _EmptyFeed extends StatelessWidget {
       children: [
         Icon(Icons.diversity_3_rounded, size: 64, color: color),
         const SizedBox(height: 16),
-        const Text('Your feed is quiet', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+        Text(tr('Your feed is quiet'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        const Text(
-          'Follow classmates to see their posts here, or browse what everyone is sharing.',
+        Text(
+          tr('Follow classmates to see their posts here, or browse what everyone is sharing.'),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 20),
-        FilledButton.tonal(onPressed: onExplore, child: const Text('Explore posts')),
+        FilledButton.tonal(onPressed: onExplore, child: Text(tr('Explore posts'))),
         const SizedBox(height: 8),
-        TextButton(onPressed: () => context.push('/search'), child: const Text('Find people')),
+        TextButton(onPressed: () => context.push('/search'), child: Text(tr('Find people'))),
       ],
     ),
   );

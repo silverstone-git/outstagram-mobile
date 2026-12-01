@@ -11,6 +11,7 @@ import '../../core/ui/feedback.dart';
 import '../auth/email_code_screen.dart';
 import 'account_api.dart';
 import 'your_data.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// `/account`: email (confirmed or not), change email, change password, download / delete my data.
 class AccountScreen extends ConsumerWidget {
@@ -21,7 +22,7 @@ class AccountScreen extends ConsumerWidget {
     final cs = Theme.of(context).colorScheme;
     final me = ref.watch(meProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Account')),
+      appBar: AppBar(title: Text(tr('Account'))),
       body: me.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text(ApiException.from(e).message)),
@@ -52,16 +53,16 @@ class AccountScreen extends ConsumerWidget {
                           const Divider(height: 1),
                           ListTile(
                             leading: const Icon(Icons.edit_outlined),
-                            title: const Text('Change email'),
-                            subtitle: const Text('We confirm the new address with a code'),
+                            title: Text(tr('Change email')),
+                            subtitle: Text(tr('We confirm the new address with a code')),
                             trailing: const Icon(Icons.chevron_right_rounded),
                             onTap: () => context.push('/account/email'),
                           ),
                           const Divider(height: 1),
                           ListTile(
                             leading: const Icon(Icons.password_rounded),
-                            title: const Text('Change password'),
-                            subtitle: const Text('With a code sent to your email'),
+                            title: Text(tr('Change password')),
+                            subtitle: Text(tr('With a code sent to your email')),
                             trailing: const Icon(Icons.chevron_right_rounded),
                             onTap: () => context.push('/account/password?email=${Uri.encodeQueryComponent(m.email)}'),
                           ),
@@ -72,8 +73,7 @@ class AccountScreen extends ConsumerWidget {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: Text(
-                        'Signed in as @${m.username}. You can sign in with your username or email and password, '
-                        'Google (same email), or a code sent to your email.',
+                        tr('Signed in as @{p0}. You can sign in with your username or email and password, Google (same email), or a code sent to your email.', {'p0': m.username}),
                         style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
                       ),
                     ),
@@ -117,9 +117,9 @@ class VerifyEmailBanner extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Confirm your email', style: TextStyle(fontWeight: FontWeight.w800)),
+                    Text(tr('Confirm your email'), style: TextStyle(fontWeight: FontWeight.w800)),
                     const SizedBox(height: 2),
-                    Text('You need it to $reason.', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+                    Text(tr('You need it to {reason}.', {'reason': reason}), style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
                   ],
                 ),
               ),
@@ -127,7 +127,7 @@ class VerifyEmailBanner extends ConsumerWidget {
               FilledButton.tonal(
                 style: FilledButton.styleFrom(minimumSize: const Size(64, 40)),
                 onPressed: () => context.push('/verify-email'),
-                child: const Text('Confirm'),
+                child: Text(tr('Confirm')),
               ),
             ],
           ),
@@ -197,7 +197,7 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
       final me = await _api.changeEmail(_email.text, code);
       HapticFeedback.mediumImpact();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Your email is now ${me.email}')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Your email is now {p0}', {'p0': me.email}))));
       context.pop();
     } catch (e) {
       if (!mounted) return;
@@ -214,14 +214,14 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
     final cs = Theme.of(context).colorScheme;
     final current = ref.watch(meProvider).value?.email;
     return Scaffold(
-      appBar: AppBar(title: const Text('Change email')),
+      appBar: AppBar(title: Text(tr('Change email'))),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
           children: [
             if (current != null)
               Text(
-                'Current: $current',
+                tr('Current: {current}', {'current': current}),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: cs.onSurfaceVariant),
               ),
@@ -234,8 +234,8 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
                 keyboardType: TextInputType.emailAddress,
                 autofillHints: const [AutofillHints.email],
                 onSubmitted: (_) => _send(),
-                decoration: const InputDecoration(
-                  hintText: 'New email address',
+                decoration: InputDecoration(
+                  hintText: tr('New email address'),
                   prefixIcon: Icon(Icons.mail_outline_rounded),
                 ),
               ),
@@ -244,10 +244,10 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
                 onPressed: _busy ? null : _send,
                 child: _busy
                     ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4))
-                    : const Text('Send code to the new address'),
+                    : Text(tr('Send code to the new address')),
               ),
             ] else ...[
-              Text('Enter the $_length-digit code we sent to ${_email.text.trim()}.', textAlign: TextAlign.center),
+              Text(tr('Enter the {_length}-digit code we sent to {p0}.', {'_length': _length, 'p0': _email.text.trim()}), textAlign: TextAlign.center),
               const SizedBox(height: 20),
               CodeField(length: _length, controller: _code, enabled: !_busy, error: _wrong, onCompleted: _verify),
               if (_busy) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
@@ -256,7 +256,7 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
                 children: [
                   TextButton(
                     onPressed: _busy ? null : () => setState(() => _sent = false),
-                    child: const Text('Use another email'),
+                    child: Text(tr('Use another email')),
                   ),
                   ResendButton(
                     onResend: () async {

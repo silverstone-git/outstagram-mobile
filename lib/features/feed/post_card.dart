@@ -18,6 +18,7 @@ import 'comments_sheet.dart';
 import 'media_viewer.dart';
 import 'models.dart';
 import 'social_api.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 class PostCard extends ConsumerStatefulWidget {
   const PostCard({super.key, required this.post, this.onDeleted, this.detail = false, this.highlightLatex});
@@ -87,14 +88,14 @@ class _PostCardState extends ConsumerState<PostCard> with SingleTickerProviderSt
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Delete post?'),
-        content: const Text('This removes it for everyone.'),
+        title: Text(tr('Delete post?')),
+        content: Text(tr('This removes it for everyone.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
           TextButton(
             onPressed: () => Navigator.pop(c, true),
             style: TextButton.styleFrom(foregroundColor: Theme.of(c).colorScheme.error),
-            child: const Text('Delete'),
+            child: Text(tr('Delete')),
           ),
         ],
       ),
@@ -143,9 +144,9 @@ class _PostCardState extends ConsumerState<PostCard> with SingleTickerProviderSt
               if (v == 'open') context.push('/p/${p.id}');
             },
             itemBuilder: (_) => [
-              if (!widget.detail) const PopupMenuItem(value: 'open', child: Text('Open post')),
-              const PopupMenuItem(value: 'share', child: Text('Share link')),
-              if (mine) const PopupMenuItem(value: 'delete', child: Text('Delete')),
+              if (!widget.detail) PopupMenuItem(value: 'open', child: Text(tr('Open post'))),
+              PopupMenuItem(value: 'share', child: Text(tr('Share link'))),
+              if (mine) PopupMenuItem(value: 'delete', child: Text(tr('Delete'))),
             ],
           ),
         ]),
