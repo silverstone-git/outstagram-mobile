@@ -21,6 +21,8 @@ class ExamSession {
     required this.index,
     required this.startedAtMs,
     required this.leftApp,
+    this.lang,
+    this.questionLangs = const {},
   });
 
   factory ExamSession.fromJson(Map<String, dynamic> j) => ExamSession(
@@ -35,6 +37,8 @@ class ExamSession {
     index: (j['index'] as num).toInt(),
     startedAtMs: (j['startedAtMs'] as num).toInt(),
     leftApp: (j['leftApp'] as num?)?.toInt() ?? 0,
+    lang: j['lang'] as String?,
+    questionLangs: {for (final e in (j['questionLangs'] as Map? ?? const {}).entries) '${e.key}': '${e.value}'},
   );
 
   final ExamConfig config; // normalized
@@ -45,6 +49,8 @@ class ExamSession {
   final int index;
   final int startedAtMs;
   final int leftApp; // times the app went to the background mid-exam
+  final String? lang; // the whole exam's language (null: the user's exam default)
+  final Map<String, String> questionLangs; // "this question in English" overrides, by question id
 
   int get totalSeconds => examMinutes(config) * 60;
   double remainingSeconds([int? nowMs]) =>
@@ -55,17 +61,25 @@ class ExamSession {
   Question get current => questions[index];
   DraftAnswer answerFor(String id) => answers[id] ?? const DraftAnswer();
 
-  ExamSession copyWith({Map<String, DraftAnswer>? answers, Map<String, double>? timers, int? index, int? leftApp}) =>
-      ExamSession(
-        config: config,
-        examId: examId,
-        questions: questions,
-        answers: answers ?? this.answers,
-        timers: timers ?? this.timers,
-        index: index ?? this.index,
-        startedAtMs: startedAtMs,
-        leftApp: leftApp ?? this.leftApp,
-      );
+  ExamSession copyWith({
+    Map<String, DraftAnswer>? answers,
+    Map<String, double>? timers,
+    int? index,
+    int? leftApp,
+    String? lang,
+    Map<String, String>? questionLangs,
+  }) => ExamSession(
+    config: config,
+    examId: examId,
+    questions: questions,
+    answers: answers ?? this.answers,
+    timers: timers ?? this.timers,
+    index: index ?? this.index,
+    startedAtMs: startedAtMs,
+    leftApp: leftApp ?? this.leftApp,
+    lang: lang ?? this.lang,
+    questionLangs: questionLangs ?? this.questionLangs,
+  );
 
   Map<String, dynamic> toJson() => {
     'config': config.toJson(),
@@ -76,6 +90,8 @@ class ExamSession {
     'index': index,
     'startedAtMs': startedAtMs,
     'leftApp': leftApp,
+    'lang': ?lang,
+    if (questionLangs.isNotEmpty) 'questionLangs': questionLangs,
   };
 }
 
@@ -181,6 +197,27 @@ class ExamSessionController extends Notifier<ExamSession?> {
 
   void enterText(String text) => update((a) => a.copyWith(text: text));
   void toggleFlag() => update((a) => a.copyWith(isFlagged: !a.isFlagged));
+
+  /// The whole exam in [code] (per-question overrides are dropped).
+  void setLang(String code) {
+    final s = state;
+    if (s == null) return;
+    _set(s.copyWith(lang: code, questionLangs: const {}));
+  }
+
+  /// One question in [code] (null: back to the exam's language).
+  void setQuestionLang(String id, String? code) {
+    final s = state;
+    if (s == null) return;
+    final m = {...s.questionLangs};
+    if (code == null) {
+      m.remove(id);
+    } else {
+      m[id] = code;
+    }
+    _set(s.copyWith(questionLangs: m));
+  }
+
   void clear() => update((a) => a.cleared());
 
   /// App went to the background: bank the time and count it (shown on the results screen).

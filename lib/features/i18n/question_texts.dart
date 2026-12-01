@@ -13,6 +13,7 @@ class QuestionText {
     this.hints = const [],
     this.translated = const {},
     this.aiTranslated = false,
+    this.optionLabels = const [],
   });
 
   factory QuestionText.fromJson(Map<String, dynamic> j) {
@@ -25,6 +26,7 @@ class QuestionText {
       hints: [for (final h in (f['hints'] as List? ?? const [])) '$h'],
       translated: {for (final t in (j['translated'] as List? ?? const [])) '$t'},
       aiTranslated: j['ai_translated'] == true,
+      optionLabels: [for (final l in (j['option_labels'] as List? ?? const [])) (l as num?)?.toInt() ?? 0],
     );
   }
 
@@ -38,14 +40,27 @@ class QuestionText {
   /// A translation of an official paper: show the "AI-translated" badge.
   final bool aiTranslated;
 
+  /// The label of each entry of [options] (clients shuffle options, so texts are matched by label).
+  final List<int> optionLabels;
+
   bool isTranslated(String field) => translated.contains(field);
+
+  /// Translated text of the option with [label], or null (not translated, or the lists don't line up).
+  String? optionText(int label) {
+    if (!isTranslated('options') || optionLabels.length != options.length) return null;
+    final i = optionLabels.indexOf(label);
+    return i < 0 ? null : options[i];
+  }
 }
 
 /// Key for [questionTextsProvider]: question ids (in order), language, fields.
 typedef QuestionTextsKey = ({String ids, String lang, String fields});
 
-QuestionTextsKey questionTextsKey(Iterable<String> ids, String lang, {List<String> fields = const ['explanation', 'hints']}) =>
-    (ids: ids.where((i) => i.isNotEmpty).join(','), lang: lang, fields: fields.join(','));
+QuestionTextsKey questionTextsKey(
+  Iterable<String> ids,
+  String lang, {
+  List<String> fields = const ['explanation', 'hints'],
+}) => (ids: ids.where((i) => i.isNotEmpty).join(','), lang: lang, fields: fields.join(','));
 
 /// Texts for many questions at once (chunks of 300, the server's limit). English needs no call.
 final questionTextsProvider = FutureProvider.autoDispose.family<Map<String, QuestionText>, QuestionTextsKey>((
@@ -73,8 +88,13 @@ final questionTextsProvider = FutureProvider.autoDispose.family<Map<String, Ques
 /// `POST /translations/report`: three different users reporting the same translation hide it until reviewed.
 Future<bool> reportTranslation(Api api, String entityId, String lang, {String? field, String? note}) async {
   final r = await api.post<Map<String, dynamic>>(
-        '/translations/report',
-        data: {'entity_id': entityId, 'lang': lang, 'field': ?field, if (note != null && note.trim().isNotEmpty) 'note': note.trim()},
-      );
+    '/translations/report',
+    data: {
+      'entity_id': entityId,
+      'lang': lang,
+      'field': ?field,
+      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+    },
+  );
   return r['reported'] == true;
 }
