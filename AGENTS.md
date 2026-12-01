@@ -72,7 +72,7 @@ advantages (see `PLAN.md` §5).
 | P5 Paywall | 429/402/403/413 → upgrade sheet; Free / Pro ₹99 / Contributor ₹499; Razorpay | ✅ done (prod on **live** keys; user paid through it 2026-12-01) |
 | P6 Mobile extras | Share-target, result cards, App Links, offline packs, streak widget, local alerts, shortcuts | ✅ done; push dropped (no Firebase) |
 | P7 Release | Upload key, Play Billing, Play listing, test-data cleanup | ⏳ (account deletion + data export built 2026-11-26; checklist in `docs/TODO.md` §3) |
-| P8 Languages | Hinglish explanations/hints → language dropdown → admin translation queue → app text + onboarding | ⏳ Phases 0–1 done (2026-12-01); Phase 2 next (`docs/i18n.md`) |
+| P8 Languages | Hinglish explanations/hints → language dropdown → admin translation queue → app text + onboarding | ✅ Phases 0–3 built (2026-12-01): 10 languages of app text, content in Hinglish; translation jobs are run from the pariksha admin (`docs/i18n.md`) |
 
 **Testing setup decided by the user (2026-11-24):** the *prod* flavor talks to the **production** outsie +
 database, and friends test on prod. Test posts and accounts get cleaned up by hand before the public release.
@@ -345,6 +345,9 @@ Host specifics (Windows): device ids, tool paths, cloud project ids and the QA a
     add `-X utf8`. `-I` also hides user site-packages (psycopg2): run your own scripts without it.
 48. **A SnackBar with an action persists** until dismissed (Flutter 3.29+). It followed the user across screens,
     covered the tutor's input and queued error messages behind it. Pass `persist: false` for hints.
+49. **User-visible text goes through `tr('English text')`** (`lib/core/l10n/tr.dart`); values as `{name}`
+    placeholders, never string concatenation around tr. After adding text run `python tool/l10n_codemod.py
+    --catalog`, then translate it (`docs/i18n.md` → Phase 3). `tr()` can't be inside a `const` expression.
 
 Server-side quirks (forge figures, past-paper import, TIFR keys) are in `../outstagram-server/forge/README.md` → Gotchas.
 

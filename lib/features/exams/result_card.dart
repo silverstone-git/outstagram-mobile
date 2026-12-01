@@ -19,6 +19,7 @@ import '../compose/compose_draft.dart';
 import '../feed/models.dart';
 import 'engine/models.dart';
 import 'exams_home_screen.dart' show fmtScore;
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// The numbers a result card shows, computed once from an [ExamResult].
 class ResultSummary {
@@ -108,7 +109,7 @@ class ResultCard extends StatelessWidget {
                       child: const BrandMark(size: 20),
                     ),
                     const SizedBox(height: 22),
-                    const Text('EXAM RESULT', style: _dim),
+                    Text(tr('EXAM RESULT'), style: _dim),
                     const SizedBox(height: 4),
                     Text(
                       r.examName,
@@ -125,7 +126,7 @@ class ResultCard extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('SCORE', style: _dim),
+                              Text(tr('SCORE'), style: _dim),
                               FittedBox(
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
@@ -166,7 +167,7 @@ class ResultCard extends StatelessWidget {
                     ),
                     if (s.bestTopics.isNotEmpty) ...[
                       const SizedBox(height: 18),
-                      const Text('STRONGEST TOPICS', style: _dim),
+                      Text(tr('STRONGEST TOPICS'), style: _dim),
                       const SizedBox(height: 6),
                       for (final t in s.bestTopics)
                         Padding(
@@ -201,12 +202,12 @@ class ResultCard extends StatelessWidget {
                           style: const TextStyle(color: Brand.lavender, fontSize: 11),
                         ),
                         const SizedBox(width: 12),
-                        const Expanded(
+                        Expanded(
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerRight,
                             child: Text(
-                              'STUDY SMARTER WITH AI',
+                              tr('STUDY SMARTER WITH AI'),
                               style: TextStyle(color: Brand.lavender, fontSize: 9.5, letterSpacing: 2),
                             ),
                           ),
@@ -393,13 +394,13 @@ class _ResultCardSheetState extends ConsumerState<ResultCardSheet> {
         FilledButton.icon(
           onPressed: _busy ? null : _share,
           icon: const Icon(Icons.ios_share_rounded),
-          label: const Text('Share image'),
+          label: Text(tr('Share image')),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: _busy ? null : _post,
           icon: const Icon(Icons.dynamic_feed_rounded),
-          label: const Text('Post to your feed'),
+          label: Text(tr('Post to your feed')),
         ),
       ],
     ),

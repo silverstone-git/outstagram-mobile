@@ -5,6 +5,7 @@ import '../../core/net/api_error.dart';
 import 'models.dart';
 import 'post_card.dart';
 import 'social_api.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 final postProvider = FutureProvider.autoDispose.family<Post, String>((ref, id) => ref.watch(socialApiProvider).post(id));
 
@@ -22,7 +23,7 @@ class PostDetailScreen extends ConsumerWidget {
     final post = ref.watch(postProvider(postId));
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Post')),
+      appBar: AppBar(title: Text(tr('Post'))),
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(postProvider(postId).future),
         child: post.when(

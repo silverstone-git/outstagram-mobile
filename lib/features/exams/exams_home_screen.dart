@@ -15,6 +15,7 @@ import '../streak/streak_visuals.dart';
 
 export 'exam_launcher.dart' show compactButton;
 import 'exam_session.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 final attemptsProvider = FutureProvider.autoDispose<List<AttemptSummary>>(
   (ref) => ref.watch(examApiProvider).attempts(),
@@ -104,7 +105,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
       key: key,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12),
       title: Text(
-        'Show more',
+        tr('Show more'),
         style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
       ),
       trailing: m.loading ? const _Spinner() : const Icon(Icons.expand_more_rounded),
@@ -168,16 +169,16 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
   List<Widget> _pastPapers(ExamApi api, ColorScheme cs) {
     final papers = ref.watch(pyqPapersProvider);
     return [
-      _Section(icon: Icons.description_outlined, title: 'Past papers', hint: 'full paper · original marking'),
+      _Section(icon: Icons.description_outlined, title: tr('Past papers'), hint: 'full paper · original marking'),
       papers.when(
         loading: () => const Padding(
           padding: EdgeInsets.all(24),
           child: Center(child: _Spinner()),
         ),
-        error: (e, _) => Text('Could not load past papers. Pull to refresh.', style: TextStyle(color: cs.error)),
+        error: (e, _) => Text(tr('Could not load past papers. Pull to refresh.'), style: TextStyle(color: cs.error)),
         data: (list) {
           if (list.isEmpty) {
-            return Text('Past papers are being added. Check back soon.', style: TextStyle(color: cs.onSurfaceVariant));
+            return Text(tr('Past papers are being added. Check back soon.'), style: TextStyle(color: cs.onSurfaceVariant));
           }
           final exams = <String, String>{for (final p in list) p.exam: p.examName};
           final shown = [
@@ -210,7 +211,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
                   child: ListTile(
                     title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text(
-                      '${p.nQuestions} questions · ${p.durationMinutes ~/ 60}h · ${_keyLabel[p.keySource] ?? p.keySource}',
+                      tr('{p0} questions · {p1}h · {p2}', {'p0': p.nQuestions, 'p1': p.durationMinutes ~/ 60, 'p2': _keyLabel[p.keySource] ?? p.keySource}),
                     ),
                     trailing: _busy == 'pyq:${p.id}' ? const _Spinner() : const Icon(Icons.chevron_right_rounded),
                     enabled: _busy == null,
@@ -218,8 +219,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
                   ),
                 ),
               Text(
-                'Questions as set in the exam. Unofficial keys come from coaching compilations and may contain '
-                'errors; official keys replace them as they are added.',
+                tr('Questions as set in the exam. Unofficial keys come from coaching compilations and may contain errors; official keys replace them as they are added.'),
                 style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
               ),
             ],
@@ -236,16 +236,16 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
     final saved = ref.watch(savedSessionProvider).value;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Exams'),
+        title: Text(tr('Exams')),
         actions: [
           StreakChip(status: ref.watch(streakProvider).value),
           IconButton(
-            tooltip: 'Offline packs',
+            tooltip: tr('Offline packs'),
             icon: const Icon(Icons.offline_pin_outlined),
             onPressed: () => context.push('/exams/offline'),
           ),
           IconButton(
-            tooltip: 'Tutor library',
+            tooltip: tr('Tutor library'),
             icon: const Icon(Icons.auto_awesome_outlined),
             onPressed: () => context.push('/tutor'),
           ),
@@ -257,7 +257,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
           children: [
             Text(
-              'Practice, review every answer, and see where you lose marks.',
+              tr('Practice, review every answer, and see where you lose marks.'),
               style: TextStyle(color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: 16),
@@ -266,9 +266,9 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
             const SizedBox(height: 16),
             SegmentedButton<ExamsMode>(
               key: const Key('exams-mode'),
-              segments: const [
-                ButtonSegment(value: ExamsMode.ai, icon: Icon(Icons.auto_awesome_outlined), label: Text('AI practice')),
-                ButtonSegment(value: ExamsMode.pyq, icon: Icon(Icons.description_outlined), label: Text('Past papers')),
+              segments: [
+                ButtonSegment(value: ExamsMode.ai, icon: Icon(Icons.auto_awesome_outlined), label: Text(tr('AI practice'))),
+                ButtonSegment(value: ExamsMode.pyq, icon: Icon(Icons.description_outlined), label: Text(tr('Past papers'))),
               ],
               selected: {_mode},
               showSelectedIcon: false,
@@ -281,7 +281,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
                 busy: _busy == 'review',
                 onTap: _busy != null ? null : () => _start('review', () => api.reviewSession()),
               ),
-              _Section(icon: Icons.bolt_rounded, title: 'Quick practice', hint: '10 questions · 30 min'),
+              _Section(icon: Icons.bolt_rounded, title: tr('Quick practice'), hint: '10 questions · 30 min'),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -294,7 +294,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
                     ),
                 ],
               ),
-              _Section(icon: Icons.timer_outlined, title: 'Full mock tests'),
+              _Section(icon: Icons.timer_outlined, title: tr('Full mock tests')),
               for (final p in ExamPreset.values)
                 Card(
                   margin: const EdgeInsets.only(bottom: 8),
@@ -307,7 +307,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
                   ),
                 ),
             ],
-            _Section(icon: Icons.history_rounded, title: 'Your attempts'),
+            _Section(icon: Icons.history_rounded, title: tr('Your attempts')),
             _AsyncList(
               value: ref.watch(attemptsProvider),
               empty: 'No attempts yet. Finished exams show up here for review.',
@@ -317,7 +317,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
                     contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                     title: Text(a.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                     subtitle: Text(
-                      '${DateFormat.yMMMd().format(a.takenAt)} · ${a.totalQuestions} Qs · ${a.accuracy.round()}% accuracy',
+                      tr('{p0} · {p1} Qs · {p2}% accuracy', {'p0': DateFormat.yMMMd().format(a.takenAt), 'p1': a.totalQuestions, 'p2': a.accuracy.round()}),
                     ),
                     trailing: Text.rich(
                       TextSpan(
@@ -345,7 +345,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
               ],
             ),
             const _MistakePatterns(),
-            _Section(icon: Icons.groups_rounded, title: 'Community exams'),
+            _Section(icon: Icons.groups_rounded, title: tr('Community exams')),
             _AsyncList(
               value: ref.watch(communityExamsProvider),
               empty: 'No community exams yet.',
@@ -404,8 +404,8 @@ class _ResumeCard extends ConsumerWidget {
               children: [
                 Icon(Icons.play_circle_fill_rounded, color: cs.primary),
                 const SizedBox(width: 8),
-                const Expanded(
-                  child: Text('Exam in progress', style: TextStyle(fontWeight: FontWeight.w800)),
+                Expanded(
+                  child: Text(tr('Exam in progress'), style: TextStyle(fontWeight: FontWeight.w800)),
                 ),
               ],
             ),
@@ -413,8 +413,7 @@ class _ResumeCard extends ConsumerWidget {
             Text(session.config.name, maxLines: 2, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 2),
             Text(
-              '${session.answeredCount}/${session.questions.length} answered · '
-              '${left > 0 ? '${formatTime(left)} left' : 'time is up'}',
+              tr('{p0}/{p1} answered · {p2}', {'p0': session.answeredCount, 'p1': session.questions.length, 'p2': left > 0 ? '${formatTime(left)} left' : 'time is up'}),
               style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
             ),
             const SizedBox(height: 12),
@@ -425,14 +424,14 @@ class _ResumeCard extends ConsumerWidget {
                     final ok = await showDialog<bool>(
                       context: context,
                       builder: (c) => AlertDialog(
-                        title: const Text('Discard this exam?'),
-                        content: const Text('Your answers will be lost.'),
+                        title: Text(tr('Discard this exam?')),
+                        content: Text(tr('Your answers will be lost.')),
                         actions: [
-                          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+                          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
                           FilledButton(
                             style: compactButton,
                             onPressed: () => Navigator.pop(c, true),
-                            child: const Text('Discard'),
+                            child: Text(tr('Discard')),
                           ),
                         ],
                       ),
@@ -442,14 +441,14 @@ class _ResumeCard extends ConsumerWidget {
                       ref.invalidate(savedSessionProvider);
                     }
                   },
-                  child: const Text('Discard'),
+                  child: Text(tr('Discard')),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: FilledButton.icon(
                     style: compactButton,
                     icon: const Icon(Icons.play_arrow_rounded),
-                    label: Text(left > 0 ? 'Resume' : 'See result'),
+                    label: Text(left > 0 ? tr('Resume') : tr('See result')),
                     onPressed: () async {
                       ref.read(examSessionProvider.notifier).resume(session);
                       await context.push('/exam/run');
@@ -496,7 +495,7 @@ class _DailyReviewCard extends ConsumerWidget {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         leading: Icon(Icons.event_available_rounded, color: cs.primary),
-        title: const Text('Daily review', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: Text(tr('Daily review'), style: TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text(sub),
         trailing: busy
             ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
@@ -523,7 +522,7 @@ class _MistakePatterns extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Section(icon: Icons.track_changes_rounded, title: 'Your patterns', hint: '${rep.answered} answered'),
+        _Section(icon: Icons.track_changes_rounded, title: tr('Your patterns'), hint: '${rep.answered} answered'),
         Card(
           key: const Key('mistake-patterns'),
           margin: EdgeInsets.zero,
@@ -533,7 +532,7 @@ class _MistakePatterns extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (rep.mistakes.isNotEmpty) ...[
-                  Text('Mistakes you repeat', style: muted),
+                  Text(tr('Mistakes you repeat'), style: muted),
                   const SizedBox(height: 6),
                   for (final m in rep.mistakes.take(5))
                     Padding(
@@ -548,7 +547,7 @@ class _MistakePatterns extends ConsumerWidget {
                               borderRadius: BorderRadius.circular(99),
                             ),
                             child: Text(
-                              '${m.count}\u00d7',
+                              tr('{p0}u00d7', {'p0': m.count}),
                               style: TextStyle(color: cs.error, fontSize: 11, fontWeight: FontWeight.w800),
                             ),
                           ),
@@ -560,7 +559,7 @@ class _MistakePatterns extends ConsumerWidget {
                 ],
                 if (rep.mistakes.isNotEmpty && rep.topics.isNotEmpty) const SizedBox(height: 12),
                 if (rep.topics.isNotEmpty) ...[
-                  Text('Weakest topics', style: muted),
+                  Text(tr('Weakest topics'), style: muted),
                   const SizedBox(height: 6),
                   for (final t in rep.topics.take(4))
                     Padding(
@@ -572,7 +571,7 @@ class _MistakePatterns extends ConsumerWidget {
                             children: [
                               Expanded(child: Text(t.topic, maxLines: 1, overflow: TextOverflow.ellipsis)),
                               Text(
-                                '${t.correct}/${t.attempted} \u00b7 ${t.accuracy.round()}%',
+                                tr('{p0}/{p1} u00b7 {p2}%', {'p0': t.correct, 'p1': t.attempted, 'p2': t.accuracy.round()}),
                                 style: TextStyle(color: cs.onSurfaceVariant),
                               ),
                             ],

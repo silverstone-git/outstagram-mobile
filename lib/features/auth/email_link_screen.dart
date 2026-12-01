@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/auth/auth_controller.dart';
 import '../../core/net/api_error.dart';
 import '../../core/ui/feedback.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// The magic link in the code email (`https://outstagram.aryan.cfd/signin/?h=…`, staging:
 /// `https://aryan.cfd/outstagram/signin/?h=…`), opened here through App Links. Uses the link right away:
@@ -93,7 +94,7 @@ class _EmailLinkScreenState extends ConsumerState<EmailLinkScreen> {
       if (!mounted) return;
       HapticFeedback.mediumImpact();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password changed. Other devices were signed out.')),
+        SnackBar(content: Text(tr('Password changed. Other devices were signed out.'))),
       );
       context.go('/feed');
     } catch (e) {
@@ -141,7 +142,7 @@ class _EmailLinkScreenState extends ConsumerState<EmailLinkScreen> {
             autofillHints: const [AutofillHints.newPassword],
             onSubmitted: (_) => _setPassword(),
             decoration: InputDecoration(
-              hintText: 'New password (8+ characters)',
+              hintText: tr('New password (8+ characters)'),
               prefixIcon: const Icon(Icons.lock_outline_rounded),
               suffixIcon: IconButton(
                 icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined),
@@ -155,10 +156,10 @@ class _EmailLinkScreenState extends ConsumerState<EmailLinkScreen> {
           onPressed: _busy ? null : _setPassword,
           child: _busy
               ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4))
-              : const Text('Set new password'),
+              : Text(tr('Set new password')),
         ),
         const SizedBox(height: 8),
-        TextButton(onPressed: _busy ? null : () => context.go('/feed'), child: const Text('Not now')),
+        TextButton(onPressed: _busy ? null : () => context.go('/feed'), child: Text(tr('Not now'))),
       ],
       _Step.changed => [
         Icon(Icons.mark_email_read_rounded, size: 56, color: cs.primary),
@@ -167,7 +168,7 @@ class _EmailLinkScreenState extends ConsumerState<EmailLinkScreen> {
         const SizedBox(height: 8),
         body("Your account's email is now $_changedEmail."),
         const SizedBox(height: 28),
-        FilledButton(onPressed: _leave, child: const Text('Continue')),
+        FilledButton(onPressed: _leave, child: Text(tr('Continue'))),
       ],
       _Step.failed => [
         Icon(Icons.link_off_rounded, size: 56, color: cs.error),
@@ -178,12 +179,12 @@ class _EmailLinkScreenState extends ConsumerState<EmailLinkScreen> {
         const SizedBox(height: 8),
         body("If the email also has a code you haven't used, you can type it in. Otherwise ask for a new email."),
         const SizedBox(height: 28),
-        FilledButton(onPressed: _leave, child: const Text('OK')),
+        FilledButton(onPressed: _leave, child: Text(tr('OK'))),
       ],
     };
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Email sign-in')),
+      appBar: AppBar(title: Text(tr('Email sign-in'))),
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.fromLTRB(24, 8, 24, 24), children: children),
       ),

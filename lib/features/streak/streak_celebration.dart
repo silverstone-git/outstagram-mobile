@@ -7,6 +7,7 @@ import '../../app/theme.dart';
 import 'streak_api.dart';
 import 'streak_reminders.dart';
 import 'streak_visuals.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// Full-screen "🔥 Day N!" after an exam extends the streak: the flame pops in, the number rolls
 /// from N-1 to N, confetti bursts, and haptics thump in time. Milestones and the 250-day reward get
@@ -101,10 +102,10 @@ class _CelebrationState extends State<_Celebration> with SingleTickerProviderSta
   String _milestoneLine(int n, StreakStatus s) {
     final left = s.reward.unlocked ? 0 : s.reward.goal - n;
     return switch (n) {
-      3 => 'Three days in a row. A habit is forming.',
-      7 => 'A full week. Only a few people get here.',
-      14 => 'Two weeks of showing up. Seriously impressive.',
-      30 => 'A month without missing a day. You\'re unstoppable.',
+      3 => tr('Three days in a row. A habit is forming.'),
+      7 => tr('A full week. Only a few people get here.'),
+      14 => tr('Two weeks of showing up. Seriously impressive.'),
+      30 => tr('A month without missing a day. You\'re unstoppable.'),
       _ => left > 0 ? '$left days to unlock 60 AI messages an hour.' : 'Way past the reward. Pure discipline.',
     };
   }
@@ -148,7 +149,7 @@ class _CelebrationState extends State<_Celebration> with SingleTickerProviderSta
                       style: const TextStyle(fontSize: 84, fontWeight: FontWeight.w900, height: 1, letterSpacing: -2),
                     ),
                     Text(
-                      'DAY STREAK',
+                      tr('DAY STREAK'),
                       style: const TextStyle(color: Brand.flameYellow, letterSpacing: 4, fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 22),
@@ -188,7 +189,7 @@ class _CelebrationState extends State<_Celebration> with SingleTickerProviderSta
                           foregroundColor: Colors.white,
                         ),
                         onPressed: () => Navigator.pop(context),
-                        child: const Text('Keep it going 🔥'),
+                        child: Text(tr('Keep it going 🔥')),
                       ),
                     ),
                     if (widget.askReminders) ...[
@@ -197,7 +198,7 @@ class _CelebrationState extends State<_Celebration> with SingleTickerProviderSta
                         style: TextButton.styleFrom(foregroundColor: Colors.white),
                         onPressed: _remind,
                         icon: const Icon(Icons.notifications_active_rounded),
-                        label: const Text("Remind me so I don't lose it"),
+                        label: Text(tr('Remind me so I don\'t lose it')),
                       ),
                     ],
                   ],

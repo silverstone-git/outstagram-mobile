@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/ui/feedback.dart';
+import '../../core/l10n/tr.dart';
 import 'languages.dart';
 
 /// Account → Languages: the main language and per-surface defaults, saved to the account (web too).
@@ -34,8 +35,8 @@ class LanguagesCard extends ConsumerWidget {
           underline: const SizedBox.shrink(),
           onChanged: (v) => save({key: v}),
           items: [
-            if (!main) const DropdownMenuItem<String?>(value: null, child: Text('Same as main')),
-            for (final l in all) DropdownMenuItem<String?>(value: l.code, child: Text(l.name)),
+            if (!main) DropdownMenuItem<String?>(value: null, child: Text(tr('Same as main'))),
+            for (final l in all) DropdownMenuItem<String?>(value: l.code, child: Text(l.native)),
           ],
         ),
       );
@@ -52,20 +53,23 @@ class LanguagesCard extends ConsumerWidget {
               children: [
                 Icon(Icons.translate_rounded, color: cs.primary),
                 const SizedBox(width: 10),
-                const Text('Languages', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                Text(tr('Languages'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               ],
             ),
           ),
-          row('Language', 'Questions, explanations and the AI tutor', 'lang', main: true),
+          row(tr('Language'), tr('The app, questions, explanations and the AI tutor'), 'lang', main: true),
           const Divider(height: 1),
-          row('Explanations and hints', 'On the review page', 'explain_lang', main: false),
+          row(tr('App text'), tr('Buttons, menus and messages'), 'ui_lang', main: false),
           const Divider(height: 1),
-          row('AI tutor', 'The language the tutor answers in', 'tutor_lang', main: false),
+          row(tr('Exams'), tr('Questions and options while you take an exam'), 'exam_lang', main: false),
+          const Divider(height: 1),
+          row(tr('Explanations and hints'), tr('On the review page'), 'explain_lang', main: false),
+          const Divider(height: 1),
+          row(tr('AI tutor'), tr('The language the tutor answers in'), 'tutor_lang', main: false),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
             child: Text(
-              'Saved to your account, so the website uses them too. Translations are made by AI; '
-              'anything not translated yet is shown in English.',
+              tr('Saved to your account, so the website uses them too. Translations are made by AI; anything not translated yet is shown in English.'),
               style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
             ),
           ),

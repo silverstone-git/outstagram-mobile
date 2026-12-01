@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../feed/post_card.dart' show profileLink;
 import 'profile_view.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// Your own profile (tab).
 class ProfileScreen extends ConsumerWidget {
@@ -25,7 +26,7 @@ class ProfileScreen extends ConsumerWidget {
         title: Text('@${user.username}'),
         actions: [
           IconButton(
-            tooltip: 'Theme',
+            tooltip: tr('Theme'),
             icon: Icon(dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
             onPressed: () => ref.read(themeModeProvider.notifier).set(dark ? ThemeMode.light : ThemeMode.dark),
           ),
@@ -36,22 +37,22 @@ class ProfileScreen extends ConsumerWidget {
               if (v == 'streak' && context.mounted) await context.push('/streak');
               if (v == 'signout') await ref.read(authControllerProvider.notifier).signOut();
             },
-            itemBuilder: (_) => const [
+            itemBuilder: (_) => [
               PopupMenuItem(
                 value: 'account',
-                child: ListTile(leading: Icon(Icons.manage_accounts_outlined), title: Text('Account, email & data')),
+                child: ListTile(leading: Icon(Icons.manage_accounts_outlined), title: Text(tr('Account, email & data'))),
               ),
               PopupMenuItem(
                 value: 'streak',
-                child: ListTile(leading: Icon(Icons.local_fire_department_outlined), title: Text('Daily streak')),
+                child: ListTile(leading: Icon(Icons.local_fire_department_outlined), title: Text(tr('Daily streak'))),
               ),
               PopupMenuItem(
                 value: 'pro',
-                child: ListTile(leading: Icon(Icons.workspace_premium_outlined), title: Text('Plans: Pro & Contributor')),
+                child: ListTile(leading: Icon(Icons.workspace_premium_outlined), title: Text(tr('Plans: Pro & Contributor'))),
               ),
               PopupMenuItem(
                 value: 'signout',
-                child: ListTile(leading: Icon(Icons.logout_rounded), title: Text('Sign out')),
+                child: ListTile(leading: Icon(Icons.logout_rounded), title: Text(tr('Sign out'))),
               ),
             ],
           ),
@@ -74,7 +75,7 @@ class UserProfileScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text('@$username'), actions: [
         IconButton(
-          tooltip: 'Share profile',
+          tooltip: tr('Share profile'),
           icon: const Icon(Icons.share_outlined),
           onPressed: () => SharePlus.instance.share(ShareParams(text: '@$username on Outstagram\n${profileLink(username)}')),
         ),

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// Six (or [length]) digit boxes over one hidden text field: the keyboard's suggestion strip and
 /// Android autofill fill it, paste works, and [onCompleted] fires as soon as every box is filled.
@@ -107,7 +108,7 @@ class _CodeFieldState extends State<CodeField> {
           child: TextButton.icon(
             onPressed: widget.enabled ? _paste : null,
             icon: const Icon(Icons.content_paste_rounded, size: 18),
-            label: const Text('Paste code'),
+            label: Text(tr('Paste code')),
           ),
         ),
       ],
@@ -197,6 +198,6 @@ class _ResendButtonState extends State<ResendButton> {
               if (mounted) setState(() => _busy = false);
             }
           },
-    child: Text(_left > 0 ? 'Resend code in ${_left}s' : 'Resend code'),
+    child: Text(_left > 0 ? tr('Resend code in {_left}s', {'_left': _left}) : tr('Resend code')),
   );
 }

@@ -1,6 +1,8 @@
 /// Shapes of the AI tutor endpoints (`docs/api.md`, outstagram-web `examApi.ts`).
 library;
 
+import 'package:outstagram/core/l10n/tr.dart';
+
 /// Server timestamps are naive UTC unless they carry `Z` / an offset.
 DateTime? parseServerTime(Object? v) {
   if (v is! String || v.isEmpty) return null;
@@ -249,7 +251,7 @@ class FavoriteEquation {
     'tutor' => 'AI tutor',
     'explanation' => 'Explanation',
     'question' => 'Question',
-    'option' => 'Answer option',
+    'option' => tr('Answer option'),
     'post' => 'Post',
     _ => attemptId != null ? 'AI tutor' : '',
   };

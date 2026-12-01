@@ -8,6 +8,7 @@ import '../../core/net/api_error.dart';
 import '../../core/ui/avatar.dart';
 import '../feed/models.dart';
 import '../feed/social_api.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -70,7 +71,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             onChanged: _onChanged,
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
-              hintText: 'Search people',
+              hintText: tr('Search people'),
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: _loading
                   ? const Padding(padding: EdgeInsets.all(14), child: SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)))
@@ -84,9 +85,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       body: _error != null
           ? Center(child: Text(_error!))
           : _q.isEmpty
-              ? Center(child: Text('Find classmates by name or @username', style: TextStyle(color: cs.onSurfaceVariant)))
+              ? Center(child: Text(tr('Find classmates by name or @username'), style: TextStyle(color: cs.onSurfaceVariant)))
               : _results.isEmpty && !_loading
-                  ? Center(child: Text('No one matches "$_q"', style: TextStyle(color: cs.onSurfaceVariant)))
+                  ? Center(child: Text(tr('No one matches "{_q}"', {'_q': _q}), style: TextStyle(color: cs.onSurfaceVariant)))
                   : ListView.builder(
                       itemCount: _results.length,
                       itemBuilder: (_, i) {

@@ -5,6 +5,7 @@ import '../../core/net/api_client.dart';
 import '../../core/ui/feedback.dart';
 import 'languages.dart';
 import 'question_texts.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// Translate icon + current language; opens a menu of the enabled languages. Used on the review page
 /// (explanations, hints) and in the tutor (conversation). Plan: docs/i18n.md → Decisions.
@@ -57,12 +58,12 @@ void offerMakeDefault(BuildContext context, WidgetRef ref, LangSurface surface, 
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text('$what in ${l.name}'),
+        content: Text(tr('{what} in {p0}', {'what': what, 'p0': l.name})),
         // A SnackBar with an action stays until dismissed by default (Flutter 3.29+); this is a hint, let it go.
         persist: false,
         duration: const Duration(seconds: 6),
         action: SnackBarAction(
-          label: 'Make this my default',
+          label: tr('Make this my default'),
           onPressed: () async {
             try {
               await prefs.save({surface.key: code});
@@ -173,11 +174,11 @@ Future<void> showReportTranslation(
         controller: note,
         maxLength: 500,
         maxLines: 3,
-        decoration: const InputDecoration(hintText: 'What is wrong? (optional)'),
+        decoration: InputDecoration(hintText: tr('What is wrong? (optional)')),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Send')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+        TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Send'))),
       ],
     ),
   );
@@ -185,7 +186,7 @@ Future<void> showReportTranslation(
   try {
     await reportTranslation(ref.read(apiProvider), entityId, lang, field: field, note: note.text);
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Thanks! We will check it.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Thanks! We will check it.'))));
     }
   } catch (e) {
     if (context.mounted) showError(context, e);

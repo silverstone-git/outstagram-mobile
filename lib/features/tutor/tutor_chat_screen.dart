@@ -20,6 +20,7 @@ import 'ai_options.dart';
 import 'models.dart';
 import 'tutor_api.dart';
 import 'tutor_markdown.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 const _suggestions = [
   'Why is my answer wrong?',
@@ -149,7 +150,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
     if (quota != null && quota.isOut) {
       setState(() => _error = "You've used all ${quota.limit} AI prompts for this hour.${quota.resetHint}");
       if (quota.upgradeTo != null) {
-        showPaywall(context, code: 'ai_quota', message: "You've used all your AI prompts for this hour.",
+        showPaywall(context, code: 'ai_quota', message: tr('You\'ve used all your AI prompts for this hour.'),
             needs: quota.upgradeTo);
       } else {
         HapticFeedback.heavyImpact();
@@ -274,7 +275,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
     if (!mounted) return;
     if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Voice input needs microphone access and a speech service on this phone.')),
+        SnackBar(content: Text(tr('Voice input needs microphone access and a speech service on this phone.'))),
       );
       return;
     }
@@ -336,7 +337,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('AI tutor', style: TextStyle(fontWeight: FontWeight.w800)),
+            Text(tr('AI tutor'), style: TextStyle(fontWeight: FontWeight.w800)),
             if (question?.examTitle?.isNotEmpty ?? false)
               Text(
                 question!.examTitle!,
@@ -349,19 +350,19 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
         actions: [
           LanguageButton(
             current: _tutorLang,
-            tooltip: 'Language of the conversation',
+            tooltip: tr('Language of the conversation'),
             onSelected: (code) {
               setState(() => _lang = code);
               offerMakeDefault(context, ref, LangSurface.tutor, code, 'The tutor answers');
             },
           ),
           IconButton(
-            tooltip: 'Model, thinking, your own API key',
+            tooltip: tr('Model, thinking, your own API key'),
             icon: const Icon(Icons.tune_rounded),
             onPressed: () => showTutorSettings(context),
           ),
           IconButton(
-            tooltip: 'Tutor library',
+            tooltip: tr('Tutor library'),
             icon: const Icon(Icons.collections_bookmark_outlined),
             onPressed: () {
               // otherwise the field regains focus on return and the keyboard pops up
@@ -547,8 +548,7 @@ class _Intro extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Ask anything about this question. Answers are grounded in the $books books. '
-                  'Long-press an equation to save it.',
+                  tr('Ask anything about this question. Answers are grounded in the {books} books. Long-press an equation to save it.', {'books': books}),
                   style: TextStyle(color: cs.onSurfaceVariant, height: 1.4),
                 ),
               ),
@@ -649,7 +649,7 @@ class _Bubble extends StatelessWidget {
             Align(
               alignment: Alignment.centerRight,
               child: IconButton(
-                tooltip: 'Copy answer',
+                tooltip: tr('Copy answer'),
                 visualDensity: VisualDensity.compact,
                 iconSize: 16,
                 color: cs.onSurfaceVariant,
@@ -713,7 +713,7 @@ class _Composer extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   IconButton(
-                    tooltip: listening ? 'Stop listening' : 'Ask by voice',
+                    tooltip: listening ? tr('Stop listening') : tr('Ask by voice'),
                     onPressed: onVoice,
                     color: listening ? cs.primary : cs.onSurfaceVariant,
                     icon: Icon(listening ? Icons.mic_rounded : Icons.mic_none_rounded),
@@ -726,7 +726,7 @@ class _Composer extends StatelessWidget {
                       maxLength: 2000,
                       textCapitalization: TextCapitalization.sentences,
                       decoration: InputDecoration(
-                        hintText: listening ? 'Listening…' : (out ? 'Hourly AI limit reached' : 'Ask the tutor…'),
+                        hintText: listening ? tr('Listening…') : (out ? tr('Hourly AI limit reached') : tr('Ask the tutor…')),
                         counterText: '',
                         isDense: true,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -736,7 +736,7 @@ class _Composer extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   IconButton.filled(
-                    tooltip: 'Send',
+                    tooltip: tr('Send'),
                     onPressed: busy || controller.text.trim().isEmpty ? null : onSend,
                     icon: busy
                         ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))

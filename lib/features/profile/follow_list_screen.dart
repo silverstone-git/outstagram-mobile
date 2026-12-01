@@ -10,6 +10,7 @@ import '../../core/ui/feedback.dart';
 import '../feed/models.dart';
 import '../feed/social_api.dart';
 import 'profile_view.dart' show profileProvider;
+import 'package:outstagram/core/l10n/tr.dart';
 
 const _pageSize = 30; // server: social.FOLLOW_PAGE_LENGTH
 
@@ -98,7 +99,7 @@ class _FollowListState extends ConsumerState<_FollowList> with AutomaticKeepAliv
   Future<void> _remove(UserSummary u) async {
     final ok = await _confirm(
       context,
-      title: 'Remove @${u.username}?',
+      title: tr('Remove @{p0}?', {'p0': u.username}),
       body: "They won't be told. They'll stop seeing your posts in their feed until they follow you again.",
       action: 'Remove',
     );
@@ -155,7 +156,7 @@ class _FollowListState extends ConsumerState<_FollowList> with AutomaticKeepAliv
                     ? OutlinedButton(
                         style: OutlinedButton.styleFrom(minimumSize: const Size(88, 36)),
                         onPressed: () => _remove(u),
-                        child: const Text('Remove'),
+                        child: Text(tr('Remove')),
                       )
                     : _RowFollowButton(user: u),
           );
@@ -185,7 +186,7 @@ class _RowFollowButtonState extends ConsumerState<_RowFollowButton> {
     if (_state != 0) {
       final ok = await _confirm(
         context,
-        title: _state == 1 ? 'Unfollow @$name?' : 'Cancel your request?',
+        title: _state == 1 ? tr('Unfollow @{name}?', {'name': name}) : tr('Cancel your request?'),
         action: _state == 1 ? 'Unfollow' : 'Cancel request',
       );
       if (!ok) return;
@@ -215,13 +216,13 @@ class _RowFollowButtonState extends ConsumerState<_RowFollowButton> {
       return FilledButton(
         style: FilledButton.styleFrom(minimumSize: size),
         onPressed: _busy ? null : _tap,
-        child: const Text('Follow'),
+        child: Text(tr('Follow')),
       );
     }
     return OutlinedButton(
       style: OutlinedButton.styleFrom(minimumSize: size),
       onPressed: _busy ? null : _tap,
-      child: Text(_state == 1 ? 'Following' : 'Requested'),
+      child: Text(_state == 1 ? tr('Following') : tr('Requested')),
     );
   }
 }
@@ -233,7 +234,7 @@ Future<bool> _confirm(BuildContext context, {required String title, String? body
         title: Text(title),
         content: body == null ? null : Text(body),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Back')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Back'))),
           TextButton(onPressed: () => Navigator.pop(c, true), child: Text(action)),
         ],
       ),
@@ -243,6 +244,6 @@ Future<bool> _confirm(BuildContext context, {required String title, String? body
 /// Shared by the profile's follow button.
 Future<bool> confirmUnfollow(BuildContext context, String username, {required bool pending}) => _confirm(
       context,
-      title: pending ? 'Cancel your request to @$username?' : 'Unfollow @$username?',
+      title: pending ? tr('Cancel your request to @{username}?', {'username': username}) : tr('Unfollow @{username}?', {'username': username}),
       action: pending ? 'Cancel request' : 'Unfollow',
     );

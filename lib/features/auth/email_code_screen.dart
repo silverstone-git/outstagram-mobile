@@ -6,6 +6,7 @@ import '../../core/auth/auth_controller.dart';
 import '../../core/net/api_error.dart';
 import '../../core/ui/code_field.dart';
 import '../../core/ui/feedback.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]{2,}$');
 
@@ -86,7 +87,7 @@ class _EmailCodeScreenState extends ConsumerState<EmailCodeScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Continue with email')),
+      appBar: AppBar(title: Text(tr('Continue with email'))),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
@@ -116,8 +117,8 @@ class _EmailCodeScreenState extends ConsumerState<EmailCodeScreen> {
                 autofillHints: const [AutofillHints.email],
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _send(),
-                decoration: const InputDecoration(
-                  hintText: 'you@example.com',
+                decoration: InputDecoration(
+                  hintText: tr('you@example.com'),
                   prefixIcon: Icon(Icons.mail_outline_rounded),
                 ),
               ),
@@ -126,7 +127,7 @@ class _EmailCodeScreenState extends ConsumerState<EmailCodeScreen> {
                 onPressed: _busy ? null : _send,
                 child: _busy
                     ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4))
-                    : const Text('Send code'),
+                    : Text(tr('Send code')),
               ),
             ] else ...[
               CodeField(length: _length, controller: _code, enabled: !_busy, error: _wrong, onCompleted: _verify),
@@ -137,7 +138,7 @@ class _EmailCodeScreenState extends ConsumerState<EmailCodeScreen> {
                 children: [
                   TextButton(
                     onPressed: _busy ? null : () => setState(() => _sent = false),
-                    child: const Text('Wrong email?'),
+                    child: Text(tr('Wrong email?')),
                   ),
                   ResendButton(
                     onResend: () async {
@@ -153,7 +154,7 @@ class _EmailCodeScreenState extends ConsumerState<EmailCodeScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                "Can't find it? Check spam or promotions.",
+                tr('Can\'t find it? Check spam or promotions.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
               ),

@@ -13,6 +13,7 @@ import '../exams/exams_home_screen.dart' show compactButton;
 import 'models.dart';
 import 'tutor_api.dart';
 import 'tutor_chat_screen.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 String _kb(int b) => b >= 1000000 ? '${(b / 1000000).toStringAsFixed(1)} MB' : '${(b / 1000).round().clamp(1, 999)} kB';
 
@@ -31,7 +32,7 @@ class TutorLibraryScreen extends StatelessWidget {
           leading: context.canPop()
               ? null
               : IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.go('/exams')),
-          title: const Text('Tutor library'),
+          title: Text(tr('Tutor library')),
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Chats'),
@@ -52,11 +53,11 @@ class _Chats extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Delete this tutor chat?'),
-        content: const Text('This cannot be undone.'),
+        title: Text(tr('Delete this tutor chat?')),
+        content: Text(tr('This cannot be undone.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          FilledButton(style: compactButton, onPressed: () => Navigator.pop(c, true), child: const Text('Delete')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+          FilledButton(style: compactButton, onPressed: () => Navigator.pop(c, true), child: Text(tr('Delete'))),
         ],
       ),
     );
@@ -99,7 +100,7 @@ class _Chats extends ConsumerWidget {
                         children: [
                           Expanded(
                             child: Text(
-                              '${u.threads}/${u.maxThreads} chats · ${_kb(u.bytes)} of ${_kb(u.maxBytes)}',
+                              tr('{p0}/{p1} chats · {p2} of {p3}', {'p0': u.threads, 'p1': u.maxThreads, 'p2': _kb(u.bytes), 'p3': _kb(u.maxBytes)}),
                               style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
                             ),
                           ),
@@ -127,7 +128,7 @@ class _Chats extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text(
-                    'No tutor chats yet. Open a finished exam and tap "Ask the AI tutor" on a question.',
+                    tr('No tutor chats yet. Open a finished exam and tap "Ask the AI tutor" on a question.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: cs.onSurfaceVariant),
                   ),
@@ -178,7 +179,7 @@ class _Chats extends ConsumerWidget {
                             ),
                           ),
                           IconButton(
-                            tooltip: 'Delete chat',
+                            tooltip: tr('Delete chat'),
                             icon: const Icon(Icons.delete_outline_rounded),
                             color: cs.onSurfaceVariant,
                             onPressed: () => _delete(context, ref, t),
@@ -226,10 +227,10 @@ class _Equations extends ConsumerWidget {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: const Text('Equation removed'),
+        content: Text(tr('Equation removed')),
         persist: false,
         action: SnackBarAction(
-          label: 'Undo',
+          label: tr('Undo'),
           onPressed: () async {
             try {
               await api.addFavorite(latex: f.latex, display: f.display, skill: f.skill, context: f.context,
@@ -265,7 +266,7 @@ class _Equations extends ConsumerWidget {
                     Icon(Icons.star_outline_rounded, color: cs.onSurfaceVariant),
                     const SizedBox(height: 8),
                     Text(
-                      'Long-press any equation in a tutor answer, an exam review or a post to save it here.',
+                      tr('Long-press any equation in a tutor answer, an exam review or a post to save it here.'),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: cs.onSurfaceVariant),
                     ),
@@ -308,13 +309,13 @@ class _Equations extends ConsumerWidget {
                           ),
                           if (equationLocation(f) case final loc?)
                             IconButton(
-                              tooltip: 'Open where you saved it',
+                              tooltip: tr('Open where you saved it'),
                               icon: const Icon(Icons.open_in_new_rounded, size: 20),
                               color: cs.onSurfaceVariant,
                               onPressed: () => context.push(loc),
                             ),
                           IconButton(
-                            tooltip: 'Copy LaTeX',
+                            tooltip: tr('Copy LaTeX'),
                             icon: const Icon(Icons.copy_rounded, size: 20),
                             color: cs.onSurfaceVariant,
                             onPressed: () {
@@ -322,12 +323,12 @@ class _Equations extends ConsumerWidget {
                               if (!systemConfirmsCopy) {
                                 ScaffoldMessenger.of(context)
                                   ..hideCurrentSnackBar()
-                                  ..showSnackBar(const SnackBar(content: Text('LaTeX copied')));
+                                  ..showSnackBar(SnackBar(content: Text(tr('LaTeX copied'))));
                               }
                             },
                           ),
                           IconButton(
-                            tooltip: 'Remove',
+                            tooltip: tr('Remove'),
                             icon: const Icon(Icons.delete_outline_rounded, size: 20),
                             color: cs.onSurfaceVariant,
                             onPressed: () => _remove(context, ref, f),
