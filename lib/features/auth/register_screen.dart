@@ -40,7 +40,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       firstDate: DateTime(1920),
       lastDate: now,
       initialEntryMode: DatePickerEntryMode.calendarOnly,
-      helpText: 'Date of birth',
+      helpText: tr('Date of birth'),
     );
     if (picked != null) setState(() => _dob = picked);
   }

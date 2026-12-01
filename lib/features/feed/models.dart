@@ -1,3 +1,5 @@
+import '../../core/l10n/tr.dart';
+
 /// outsie post categories: the API takes the label ("Exam Result") or the slug ("exam_result").
 enum PostCategory {
   academic('Academic', '📚'),
@@ -12,6 +14,20 @@ enum PostCategory {
   business('Business', '💼');
 
   const PostCategory(this.label, this.emoji);
+
+  /// The label in the app's language ([label] stays English: the API takes it).
+  String get display => switch (this) {
+    academic => tr('Academic'),
+    achievement => tr('Achievement'),
+    examResult => tr('Exam Result'),
+    studyGroup => tr('Study Group'),
+    project => tr('Project'),
+    tech => tr('Technology'),
+    lifestyle => tr('Lifestyle'),
+    vlog => tr('Vlog'),
+    entertainment => tr('Entertainment'),
+    business => tr('Business'),
+  };
 
   final String label;
   final String emoji;

@@ -63,6 +63,7 @@ class _FirstRunLanguageGateState extends ConsumerState<FirstRunLanguageGate> {
   Widget build(BuildContext context) {
     if (_chosen == null) return const Scaffold(body: SizedBox.shrink());
     if (_chosen!) return widget.child;
+    final loading = ref.watch(languagesProvider).isLoading;
     final all = ref.watch(languagesProvider).value ?? const [english];
     final suggested = ref.watch(languageSuggestionsProvider).value ?? const [];
     final cs = Theme.of(context).colorScheme;
@@ -104,6 +105,11 @@ class _FirstRunLanguageGateState extends ConsumerState<FirstRunLanguageGate> {
                 child: ListView(
                   children: [
                     for (final l in first) tile(l),
+                    if (loading)
+                      const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
                     if (rest.isNotEmpty) ...[
                       const Divider(),
                       Padding(

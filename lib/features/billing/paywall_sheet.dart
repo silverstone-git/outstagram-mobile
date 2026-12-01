@@ -195,16 +195,16 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
     String perk(PlanInfo p, String free, String pro, String contributor) =>
         switch (p.id) { 'free' => free, 'contributor' => contributor, _ => pro };
     final rows = <(String, String Function(PlanInfo))>[
-      ('Posts', (p) => fmtLimit(p.limits.posts)),
-      ('Photos/videos per post', (p) => fmtLimit(p.limits.mediaPerPost)),
-      ('Photo size', (p) => fmtBytes(p.limits.mediaBytes)),
-      ('Video size', (p) => videos(p.limits)),
+      (tr('Posts'), (p) => fmtLimit(p.limits.posts)),
+      (tr('Photos/videos per post'), (p) => fmtLimit(p.limits.mediaPerPost)),
+      (tr('Photo size'), (p) => fmtBytes(p.limits.mediaBytes)),
+      (tr('Video size'), (p) => videos(p.limits)),
       ('AI tutor messages / hour', (p) => fmtLimit(p.limits.aiPromptsPerHour)),
-      ('Saved tutor chats', (p) => fmtLimit(p.limits.tutorThreads)),
-      ('Tutor model', (p) => perk(p, 'Default', 'Choose', '+ Heavy')),
-      ('Thinking level', (p) => perk(p, '—', '✓', '✓')),
-      ('Your own API key', (p) => perk(p, '—', '✓', '✓')),
-      ('Book passages per answer', (p) => perk(p, '8', '12', '16')),
+      (tr('Saved tutor chats'), (p) => fmtLimit(p.limits.tutorThreads)),
+      (tr('Tutor model'), (p) => perk(p, 'Default', 'Choose', '+ Heavy')),
+      (tr('Thinking level'), (p) => perk(p, '—', '✓', '✓')),
+      (tr('Your own API key'), (p) => perk(p, '—', '✓', '✓')),
+      (tr('Book passages per answer'), (p) => perk(p, '8', '12', '16')),
     ];
     final highlight = widget.needs ?? (s.upgrades.isEmpty ? s.plan : s.upgrades.first.id);
     final until = s.validUntil == null ? '' : ' until ${DateFormat.yMMMd().format(s.validUntil!)}';
@@ -267,15 +267,15 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
           ),
         ),
         const SizedBox(height: 12),
-        const _Check("Tutor answers grounded in every subject's books"),
-        _Check('One payment, no auto-renewal: ${s.price.days} days per pass. Upgrading to Contributor starts it now.'),
+        _Check(tr('Tutor answers grounded in every subject\'s books')),
+        _Check(tr('One payment, no auto-renewal: {p0} days per pass. Upgrading to Contributor starts it now.', {'p0': s.price.days})),
         const SizedBox(height: 12),
         if (s.upgrades.isEmpty)
           const SizedBox.shrink()
         else if (!Env.razorpayAllowed)
-          const _Note("Passes can't be bought in this version of the app yet.")
+          _Note(tr('Passes can\'t be bought in this version of the app yet.'))
         else if (!s.paymentsEnabled)
-          const _Note("Payments aren't set up on this server yet.")
+          _Note(tr('Payments aren\'t set up on this server yet.'))
         else ...[
           for (final p in s.upgrades) ...[
             p.id == highlight
@@ -296,11 +296,11 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
             TextSpan(
               style: small,
               children: [
-                const TextSpan(text: 'By paying you agree to the '),
+                TextSpan(text: tr('By paying you agree to the ')),
                 _link('Terms', 'terms'),
-                const TextSpan(text: ' and '),
+                TextSpan(text: tr(' and ')),
                 _link('Refund policy', 'refunds'),
-                const TextSpan(text: ' (full refund within 7 days).'),
+                TextSpan(text: tr(' (full refund within 7 days).')),
               ],
             ),
           ),

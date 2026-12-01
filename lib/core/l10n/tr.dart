@@ -21,6 +21,20 @@ final _arg = RegExp(r'\{(\w+)\}');
 /// The language the app text is in now.
 String get currentUiLang => _lang;
 
+/// The `intl` locale for dates and weekday names in the app's language (Hinglish: English).
+String? get intlLocale => switch (_lang) {
+  'hi-Latn' || 'en' => null, // intl's built-in default (English), no locale data to load
+  'zh-Hans' => 'zh',
+  _ => _lang,
+};
+
+/// Wide letter spacing for small-caps style labels, only where the script has separate letters: in Devanagari,
+/// Tamil, Bengali... it breaks up conjuncts, and Chinese has no letters to space.
+double spacing(double v) => latinUi ? v : 0;
+
+/// The app text is in a Latin-script language (other scripts run wider or need different typography).
+bool get latinUi => const {'en', 'hi-Latn', 'es', 'fr'}.contains(_lang);
+
 /// [en] in the app's language, with `{name}` placeholders filled from [args].
 String tr(String en, [Map<String, Object?> args = const {}]) {
   final s = _strings[en] ?? en;

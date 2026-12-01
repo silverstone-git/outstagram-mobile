@@ -31,7 +31,7 @@ class FollowListScreen extends ConsumerWidget {
       child: Scaffold(
         appBar: AppBar(
           title: Text('@$username'),
-          bottom: const TabBar(tabs: [Tab(text: 'Followers'), Tab(text: 'Following')]),
+          bottom: TabBar(tabs: [Tab(text: tr('Followers')), Tab(text: tr('Following'))]),
         ),
         body: TabBarView(children: [
           _FollowList(username: username, which: 'followers'),

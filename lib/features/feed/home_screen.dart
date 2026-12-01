@@ -46,9 +46,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 TabBar(
                   dividerColor: Colors.transparent,
                   labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                  tabs: const [
-                    Tab(text: 'Following'),
-                    Tab(text: 'Explore'),
+                  tabs: [
+                    Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Following')))),
+                    Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Explore')))),
                   ],
                 ),
                 SizedBox(
@@ -58,7 +58,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     children: [
                       _chip('All', null),
-                      for (final c in PostCategory.values) _chip('${c.emoji} ${c.label}', c),
+                      for (final c in PostCategory.values) _chip('${c.emoji} ${c.display}', c),
                     ],
                   ),
                 ),

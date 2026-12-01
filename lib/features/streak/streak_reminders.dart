@@ -8,6 +8,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../../app/theme.dart';
 import 'streak_api.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// Local streak reminders (no push server: everything is planned on the phone).
 ///
@@ -277,7 +278,7 @@ abstract final class StreakCopy {
     }
     final left = s.reward.unlocked ? 0 : (s.reward.goal - n).clamp(0, s.reward.goal);
     final options = <StreakNudge>[
-      StreakNudge('🔥 Your $n-day streak is waiting', 'One 5-question pop quiz keeps it alive. About 3 minutes.'),
+      StreakNudge('🔥 Your $n-day streak is waiting', tr('One 5-question pop quiz keeps it alive. About 3 minutes.')),
       StreakNudge(
         "Don't let $n days go to waste",
         "You've shown up $n days in a row. Today counts too: 5 quick questions.",
@@ -287,7 +288,7 @@ abstract final class StreakCopy {
         'Your future self is grateful. Five questions, three minutes.',
       ),
       if (left > 0)
-        StreakNudge('🔥 $n → ${n + 1}?', 'Only $left days to unlock 60 AI messages an hour and 1000 saved chats.')
+        StreakNudge('🔥 $n → ${n + 1}?', tr('Only {left} days to unlock 60 AI messages an hour and 1000 saved chats.', {'left': left}))
       else
         StreakNudge('Legend status: $n days 👑', "Keep the flame you've built. One quick quiz today."),
     ];

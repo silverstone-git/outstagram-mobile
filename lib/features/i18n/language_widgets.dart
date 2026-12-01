@@ -58,7 +58,7 @@ void offerMakeDefault(BuildContext context, WidgetRef ref, LangSurface surface, 
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(tr('{what} in {p0}', {'what': what, 'p0': l.name})),
+        content: Text(tr('{what} in {p0}', {'what': what, 'p0': l.nativeShort})),
         // A SnackBar with an action stays until dismissed by default (Flutter 3.29+); this is a hint, let it go.
         persist: false,
         duration: const Duration(seconds: 6),

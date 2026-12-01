@@ -393,7 +393,7 @@ class WeekStrip extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    DateFormat.E().format(day).substring(0, 1),
+                    DateFormat('EEEEE', intlLocale).format(day),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: isToday ? FontWeight.w900 : FontWeight.w600,
@@ -504,7 +504,7 @@ class StreakCalendar extends StatelessWidget {
               Expanded(
                 child: Center(
                   child: Text(
-                    DateFormat.E().format(start.add(Duration(days: i))).substring(0, 2),
+                    (latinUi ? DateFormat.E(intlLocale).format(start.add(Duration(days: i))).characters.take(2).string : DateFormat('EEEEE', intlLocale).format(start.add(Duration(days: i)))),
                     style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
                   ),
                 ),
