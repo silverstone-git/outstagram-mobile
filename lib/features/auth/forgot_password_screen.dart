@@ -52,7 +52,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   Future<void> _send() async {
     if (!emailRegex.hasMatch(_email.text.trim())) {
-      showError(context, ApiException('Enter the email address of your account'));
+      showError(context, ApiException(tr('Enter the email address of your account')));
       return;
     }
     FocusScope.of(context).unfocus();
@@ -69,11 +69,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   Future<void> _reset() async {
     if (_code.text.length != _length) {
-      showError(context, ApiException('Enter the $_length-digit code from the email'));
+      showError(context, ApiException(tr('Enter the {_length}-digit code from the email', {'_length': _length})));
       return;
     }
     if (_password.text.length < 8) {
-      showError(context, ApiException('Use at least 8 characters for the new password'));
+      showError(context, ApiException(tr('Use at least 8 characters for the new password')));
       return;
     }
     FocusScope.of(context).unfocus();
@@ -106,15 +106,15 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               Icon(Icons.lock_reset_rounded, size: 56, color: cs.primary),
               const SizedBox(height: 16),
               Text(
-                _sent ? 'Enter the code and a new password' : 'We\'ll email you a code',
+                _sent ? tr('Enter the code and a new password') : tr('We\'ll email you a code'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 8),
               Text(
                 _sent
-                    ? 'If ${_email.text.trim()} belongs to an account, a $_length-digit code is on its way.'
-                    : 'Use the email address of your Outstagram account.',
+                    ? tr('If {p0} belongs to an account, a {_length}-digit code is on its way.', {'p0': _email.text.trim(), '_length': _length})
+                    : tr('Use the email address of your Outstagram account.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: cs.onSurfaceVariant),
               ),

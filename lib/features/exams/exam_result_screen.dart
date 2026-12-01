@@ -156,7 +156,7 @@ Future<ExamConfig> retakeConfig(ExamApi api, Attempt a) async {
   final id = a.summary.examId;
   if (id != null && id.isNotEmpty) return api.communityExam(id);
   final qs = a.result.originalQuestions;
-  if (qs.isEmpty) throw StateError('This attempt has no questions to retake');
+  if (qs.isEmpty) throw StateError(tr('This attempt has no questions to retake'));
   return ExamConfig(
     name: a.result.examName,
     questions: qs,
@@ -355,7 +355,7 @@ class _ResultViewState extends ConsumerState<ResultView> {
             ),
           ),
           if (topics.length > 1) ...[
-            _H(tr('By topic'), hint: 'weakest first'),
+            _H(tr('By topic'), hint: tr('weakest first')),
             Card(
               margin: EdgeInsets.zero,
               child: Padding(

@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import '../../core/l10n/tr.dart';
 
 /// outsie post categories: the API takes the label ("Exam Result") or the slug ("exam_result").
@@ -211,11 +212,10 @@ String _asUtc(String s) => RegExp(r'(Z|[+-]\d\d:?\d\d)$').hasMatch(s) ? s : '${s
 /// "now", "5m", "3h", "2d", then a date.
 String timeAgo(DateTime t) {
   final d = DateTime.now().difference(t);
-  if (d.inMinutes < 1) return 'now';
-  if (d.inHours < 1) return '${d.inMinutes}m';
-  if (d.inDays < 1) return '${d.inHours}h';
-  if (d.inDays < 7) return '${d.inDays}d';
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  if (d.inMinutes < 1) return tr('now');
+  if (d.inHours < 1) return tr('{n}m', {'n': d.inMinutes});
+  if (d.inDays < 1) return tr('{n}h', {'n': d.inHours});
+  if (d.inDays < 7) return tr('{n}d', {'n': d.inDays});
   final sameYear = t.year == DateTime.now().year;
-  return '${t.day} ${months[t.month - 1]}${sameYear ? '' : ' ${t.year}'}';
+  return DateFormat(sameYear ? 'd MMM' : 'd MMM y', intlLocale).format(t);
 }

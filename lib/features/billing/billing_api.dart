@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/auth/auth_controller.dart';
 import '../../core/net/api_client.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// Plan limits (`lib/plans.py` on the server). null = unlimited; [videoBytes] 0 = no videos.
 class Limits {
@@ -88,7 +89,7 @@ class PlanInfo {
   final Limits limits;
 
   /// "Pro", "Contributor".
-  String get short => id == 'free' ? 'Free' : name.split(' ').last;
+  String get short => id == 'free' ? tr('Free') : name.split(' ').last;
 }
 
 const planRank = {'free': 0, 'pro': 1, 'contributor': 2};
@@ -125,7 +126,7 @@ class BillingStatus {
       plans: j['plans'] is List
           ? [for (final p in j['plans'] as List) PlanInfo.fromJson(Map<String, dynamic>.from(p as Map))]
           : [ // older server: free + pro only
-              PlanInfo(id: 'free', name: 'Free', price: Price(amount: 0, currency: price.currency, days: 0), limits: free),
+              PlanInfo(id: 'free', name: tr('Free'), price: Price(amount: 0, currency: price.currency, days: 0), limits: free),
               PlanInfo(id: 'pro', name: 'Outstagram Pro', price: price, limits: pro),
             ],
       posts: (j['posts'] as num?)?.toInt(),
@@ -236,4 +237,4 @@ final billingStatusProvider = FutureProvider<BillingStatus>((ref) {
 String fmtBytes(int b) => b >= 1000000 ? '${(b / 1000000).round()} MB' : '${(b / 1000).round()} kB';
 
 /// A limit for display: "Unlimited" for null, else [fmt] of it.
-String fmtLimit(int? v, [String Function(int)? fmt]) => v == null ? 'Unlimited' : (fmt ?? (n) => '$n')(v);
+String fmtLimit(int? v, [String Function(int)? fmt]) => v == null ? tr('Unlimited') : (fmt ?? (n) => '$n')(v);

@@ -152,8 +152,8 @@ class TutorPrefs {
     final c = choice(o);
     if (c == null) return null;
     final who = c['byok'] != null
-        ? 'Your key · $byokModel'
-        : (o!.models.where((x) => x.id == c['model']).firstOrNull?.short ?? 'Default model');
+        ? tr('Your key · {byokModel}', {'byokModel': byokModel})
+        : (o!.models.where((x) => x.id == c['model']).firstOrNull?.short ?? tr('Default model'));
     return c['effort'] != null ? '$who · ${c['effort']} thinking' : who;
   }
 }
@@ -298,7 +298,7 @@ class _TutorSettingsSheetState extends ConsumerState<_TutorSettingsSheet> {
                       leading: const Icon(Icons.lock_outline_rounded),
                       title: Text(tr('Pro and Contributor')),
                       subtitle: Text(o.upgradeMessage ??
-                          'Pick the model, the thinking level and use your own API key. Paid answers also read more textbook passages.'),
+                          tr('Pick the model, the thinking level and use your own API key. Paid answers also read more textbook passages.')),
                       onTap: () => showPaywall(context),
                     ),
                   ),

@@ -37,7 +37,7 @@ class PostDetailScreen extends ConsumerWidget {
                   Icon(Icons.image_not_supported_outlined, size: 56, color: cs.onSurfaceVariant),
                   const SizedBox(height: 12),
                   Text(
-                    err.status == 404 ? 'This post was deleted' : err.message,
+                    err.status == 404 ? tr('This post was deleted') : err.message,
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                   ),

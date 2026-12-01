@@ -52,7 +52,7 @@ class _EmailLinkScreenState extends ConsumerState<EmailLinkScreen> {
     if (widget.tokenHash.isEmpty) {
       setState(() {
         _step = _Step.failed;
-        _error = 'This sign-in link is incomplete.';
+        _error = tr('This sign-in link is incomplete.');
       });
       return;
     }
@@ -78,14 +78,14 @@ class _EmailLinkScreenState extends ConsumerState<EmailLinkScreen> {
       if (!mounted) return;
       setState(() {
         _step = _Step.failed;
-        _error = e is ApiException ? e.message : 'Something went wrong. Please try again.';
+        _error = e is ApiException ? e.message : tr('Something went wrong. Please try again.');
       });
     }
   }
 
   Future<void> _setPassword() async {
     if (_password.text.length < 8) {
-      showError(context, ApiException('Use at least 8 characters for the new password'));
+      showError(context, ApiException(tr('Use at least 8 characters for the new password')));
       return;
     }
     setState(() => _busy = true);
@@ -124,14 +124,14 @@ class _EmailLinkScreenState extends ConsumerState<EmailLinkScreen> {
         const SizedBox(height: 80),
         const Center(child: CircularProgressIndicator()),
         const SizedBox(height: 20),
-        body('Signing you in…'),
+        body(tr('Signing you in…')),
       ],
       _Step.password => [
         Icon(Icons.lock_reset_rounded, size: 56, color: cs.primary),
         const SizedBox(height: 16),
-        title('Set a new password'),
+        title(tr('Set a new password')),
         const SizedBox(height: 8),
-        body("You're signed in. Choose a new password to finish."),
+        body(tr('You\'re signed in. Choose a new password to finish.')),
         const SizedBox(height: 28),
         AutofillGroup(
           child: TextField(
@@ -164,20 +164,20 @@ class _EmailLinkScreenState extends ConsumerState<EmailLinkScreen> {
       _Step.changed => [
         Icon(Icons.mark_email_read_rounded, size: 56, color: cs.primary),
         const SizedBox(height: 16),
-        title('Email changed'),
+        title(tr('Email changed')),
         const SizedBox(height: 8),
-        body("Your account's email is now $_changedEmail."),
+        body(tr('Your account\'s email is now {_changedEmail}.', {'_changedEmail': _changedEmail})),
         const SizedBox(height: 28),
         FilledButton(onPressed: _leave, child: Text(tr('Continue'))),
       ],
       _Step.failed => [
         Icon(Icons.link_off_rounded, size: 56, color: cs.error),
         const SizedBox(height: 16),
-        title("This link didn't work"),
+        title(tr('This link didn\'t work')),
         const SizedBox(height: 8),
         body(_error),
         const SizedBox(height: 8),
-        body("If the email also has a code you haven't used, you can type it in. Otherwise ask for a new email."),
+        body(tr('If the email also has a code you haven\'t used, you can type it in. Otherwise ask for a new email.')),
         const SizedBox(height: 28),
         FilledButton(onPressed: _leave, child: Text(tr('OK'))),
       ],

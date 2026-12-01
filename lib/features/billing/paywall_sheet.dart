@@ -14,13 +14,13 @@ import 'package:outstagram/core/l10n/tr.dart';
 
 /// Why the sheet opened: a server paywall code (`ai_quota`, `tutor_threads`, `tutor_storage`,
 /// `media_too_large`, `video_not_allowed`, `posts_limit`) or `manual` (opened from the profile menu).
-const _headline = {
-  'ai_quota': "You've used this hour's AI prompts",
-  'tutor_threads': 'Your tutor history is full',
-  'tutor_storage': 'Your tutor history is full',
-  'media_too_large': 'That file is too big for your plan',
-  'video_not_allowed': 'Videos come with Pro',
-  'posts_limit': "You've reached your post limit",
+Map<String, String> get _headline => {
+  'ai_quota': tr('You\'ve used this hour\'s AI prompts'),
+  'tutor_threads': tr('Your tutor history is full'),
+  'tutor_storage': tr('Your tutor history is full'),
+  'media_too_large': tr('That file is too big for your plan'),
+  'video_not_allowed': tr('Videos come with Pro'),
+  'posts_limit': tr('You\'ve reached your post limit'),
   'manual': 'Outstagram plans',
 };
 
@@ -107,7 +107,7 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
         Navigator.pop(context, true);
         messenger.showSnackBar(SnackBar(content: Text(tr('Welcome to {p0}! Your limits are raised.', {'p0': plan.short}))));
       } else {
-        setState(() => _error = "The payment went through but ${plan.short} isn't active yet. Try again in a minute.");
+        setState(() => _error = tr('The payment went through but {p0} isn\'t active yet. Try again in a minute.', {'p0': plan.short}));
       }
     } catch (e) {
       if (mounted) setState(() => _error = ApiException.from(e).message);
@@ -143,8 +143,8 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
             Text(
               widget.message ??
                   (s == null || !s.isPro
-                      ? 'More posts, bigger photos, videos and more AI help.'
-                      : 'Your ${s.current?.short ?? 'paid'} pass is active.'),
+                      ? tr('More posts, bigger photos, videos and more AI help.')
+                      : tr('Your {p0} pass is active.', {'p0': s.current?.short ?? 'paid'})),
               style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: 16),
@@ -199,9 +199,9 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
       (tr('Photos/videos per post'), (p) => fmtLimit(p.limits.mediaPerPost)),
       (tr('Photo size'), (p) => fmtBytes(p.limits.mediaBytes)),
       (tr('Video size'), (p) => videos(p.limits)),
-      ('AI tutor messages / hour', (p) => fmtLimit(p.limits.aiPromptsPerHour)),
+      (tr('AI tutor messages / hour'), (p) => fmtLimit(p.limits.aiPromptsPerHour)),
       (tr('Saved tutor chats'), (p) => fmtLimit(p.limits.tutorThreads)),
-      (tr('Tutor model'), (p) => perk(p, 'Default', 'Choose', '+ Heavy')),
+      (tr('Tutor model'), (p) => perk(p, tr('Default'), tr('Choose'), '+ Heavy')),
       (tr('Thinking level'), (p) => perk(p, '—', '✓', '✓')),
       (tr('Your own API key'), (p) => perk(p, '—', '✓', '✓')),
       (tr('Book passages per answer'), (p) => perk(p, '8', '12', '16')),
@@ -214,8 +214,8 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
         if (s.isPro) ...[
           _Note(
             s.upgrades.isEmpty
-                ? "You're on ${s.current?.short ?? 'Contributor'}$until, the top plan. Thanks for supporting Outstagram!"
-                : "You're on ${s.current?.short ?? 'Pro'}$until.",
+                ? tr('You\'re on {p0}{until}, the top plan. Thanks for supporting Outstagram!', {'p0': s.current?.short ?? 'Contributor', 'until': until})
+                : tr('You\'re on {p0}{until}.', {'p0': s.current?.short ?? 'Pro', 'until': until}),
             highlight: true,
           ),
           const SizedBox(height: 12),
@@ -297,9 +297,9 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
               style: small,
               children: [
                 TextSpan(text: tr('By paying you agree to the ')),
-                _link('Terms', 'terms'),
+                _link(tr('Terms'), 'terms'),
                 TextSpan(text: tr(' and ')),
-                _link('Refund policy', 'refunds'),
+                _link(tr('Refund policy'), 'refunds'),
                 TextSpan(text: tr(' (full refund within 7 days).')),
               ],
             ),

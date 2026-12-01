@@ -11,6 +11,7 @@ import '../../core/net/api_error.dart';
 import '../streak/streak_api.dart';
 import 'engine/engine.dart';
 import 'exam_api.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// Offline exam packs: a subject's question-bank topics saved on the phone, so quick practice, pop
 /// quizzes and mocks (when all their subjects are saved) work without a connection. Attempts made
@@ -66,7 +67,7 @@ class OfflinePacks {
   /// Downloads every topic of [subject] ([packQuestionsPerTopic] each). [onProgress] gets 0..1.
   Future<PackInfo> download(ExamApi api, String subject, {void Function(double)? onProgress}) async {
     final topics = subjectGroups[subject] ?? const [];
-    if (topics.isEmpty) throw ApiException('Unknown subject $subject');
+    if (topics.isEmpty) throw ApiException(tr('Unknown subject {subject}', {'subject': subject}));
     final out = <String, List<Map<String, dynamic>>>{};
     var done = 0;
     for (final t in topics) {
@@ -75,7 +76,7 @@ class OfflinePacks {
       out[slug] = [for (final q in qs) q.toJson()];
       onProgress?.call(++done / topics.length);
     }
-    if (out.values.every((l) => l.isEmpty)) throw ApiException('No questions found for $subject');
+    if (out.values.every((l) => l.isEmpty)) throw ApiException(tr('No questions found for {subject}', {'subject': subject}));
     final f = await _file(subject);
     await f.writeAsString(jsonEncode({'subject': subject, 'saved_at': DateTime.now().toUtc().toIso8601String(), 'topics': out}));
     _cache.remove(subject);

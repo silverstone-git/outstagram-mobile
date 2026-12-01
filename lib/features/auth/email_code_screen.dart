@@ -47,7 +47,7 @@ class _EmailCodeScreenState extends ConsumerState<EmailCodeScreen> {
   Future<void> _send() async {
     final email = _email.text.trim();
     if (!emailRegex.hasMatch(email)) {
-      showError(context, ApiException('Enter a valid email address'));
+      showError(context, ApiException(tr('Enter a valid email address')));
       return;
     }
     FocusScope.of(context).unfocus();
@@ -95,15 +95,15 @@ class _EmailCodeScreenState extends ConsumerState<EmailCodeScreen> {
             Icon(_sent ? Icons.mark_email_unread_rounded : Icons.alternate_email_rounded, size: 56, color: cs.primary),
             const SizedBox(height: 16),
             Text(
-              _sent ? 'Check your inbox' : 'No password needed',
+              _sent ? tr('Check your inbox') : tr('No password needed'),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             Text(
               _sent
-                  ? 'We sent a $_length-digit code to ${_email.text.trim()}. It expires in a few minutes.'
-                  : "We'll email you a $_length-digit code. New here? The code creates your account.",
+                  ? tr('We sent a {_length}-digit code to {p0}. It expires in a few minutes.', {'_length': _length, 'p0': _email.text.trim()})
+                  : tr('We\'ll email you a {_length}-digit code. New here? The code creates your account.', {'_length': _length}),
               textAlign: TextAlign.center,
               style: TextStyle(color: cs.onSurfaceVariant),
             ),

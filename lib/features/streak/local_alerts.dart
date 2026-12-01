@@ -20,7 +20,7 @@ abstract final class ExamAlerts {
         _soonId,
         end.subtract(const Duration(minutes: 5)),
         title: tr('⏳ About 5 minutes left: {name}', {'name': name}),
-        body: "The clock kept running while you were away. You've answered $left of ${s.questions.length}.",
+        body: tr('The clock kept running while you were away. You\'ve answered {left} of {p0}.', {'left': left, 'p0': s.questions.length}),
         route: route,
         exactOnly: true, // inexact alarms came up to ~20 min late in QA (2026-11-25)
       );
@@ -29,7 +29,7 @@ abstract final class ExamAlerts {
       _upId,
       end,
       title: tr('⏰ Time\'s up: {name}', {'name': name}),
-      body: 'Open the app to submit it and see your score.',
+      body: tr('Open the app to submit it and see your score.'),
       route: route,
     );
   }
@@ -55,7 +55,7 @@ abstract final class TutorAlerts {
       _id,
       at,
       title: tr('✨ Your AI tutor is back'),
-      body: 'Your AI messages for this hour are ready again. Pick up where you left off.',
+      body: tr('Your AI messages for this hour are ready again. Pick up where you left off.'),
       route: route,
     );
   }

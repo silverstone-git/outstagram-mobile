@@ -26,7 +26,7 @@ class Language {
   final Map<String, String> disclaimer;
 
   /// Short label for chips: "EN", "Hinglish".
-  String get short => code == 'en' ? 'EN' : name;
+  String get short => code == 'en' ? 'EN' : nativeShort;
 
   /// The native name without its explanation: "Hinglish (Hindi in English letters)" -> "Hinglish".
   String get nativeShort => native.split(' (').first;

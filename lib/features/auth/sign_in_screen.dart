@@ -133,7 +133,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         hintText: tr('Username or email'),
                         prefixIcon: Icon(Icons.alternate_email),
                       ),
-                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter your username or email' : null,
+                      validator: (v) => (v == null || v.trim().isEmpty) ? tr('Enter your username or email') : null,
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
@@ -152,7 +152,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                           onPressed: () => setState(() => _showPassword = !_showPassword),
                         ),
                       ),
-                      validator: (v) => (v == null || v.isEmpty) ? 'Enter your password' : null,
+                      validator: (v) => (v == null || v.isEmpty) ? tr('Enter your password') : null,
                     ),
                     Align(
                       alignment: Alignment.centerRight,

@@ -39,7 +39,7 @@ class _YourDataCardState extends ConsumerState<YourDataCard> {
       await file.writeAsString(json);
       Future<void> share() => SharePlus.instance.share(ShareParams(
         files: [XFile(file.path, mimeType: 'application/json')],
-        subject: 'My Outstagram data',
+        subject: tr('My Outstagram data'),
       ));
       // Save it (QA 2026-11-27: the share sheet put WhatsApp groups one tap away from a full data dump).
       final saved = await saveToDownloads(name, utf8.encode(json), 'application/json');

@@ -170,7 +170,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
       ),
       const SizedBox(height: 8),
       Text(
-        _sending && !_sent ? 'Sending a code to $email…' : 'Enter the $_length-digit code we sent to $email.',
+        _sending && !_sent ? tr('Sending a code to {email}…', {'email': email}) : tr('Enter the {_length}-digit code we sent to {email}.', {'_length': _length, 'email': email}),
         textAlign: TextAlign.center,
         style: TextStyle(color: cs.onSurfaceVariant),
       ),

@@ -40,7 +40,7 @@ Future<void> launchExam(
   try {
     final config = await load();
     final n = normalizeExamConfig(config).sections!.fold(0, (a, s) => a + s.questions.length);
-    if (n == 0) throw ApiException('No questions could be loaded for this exam. Try again in a moment.');
+    if (n == 0) throw ApiException(tr('No questions could be loaded for this exam. Try again in a moment.'));
     ref.read(examSessionProvider.notifier).start(config, examId: examId);
     HapticFeedback.mediumImpact();
     onLoading?.call(false);

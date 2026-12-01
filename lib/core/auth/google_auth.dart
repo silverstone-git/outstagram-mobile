@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../config/env.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// The user closed the Google sheet / browser: not an error worth showing.
 class SignInCancelled implements Exception {
@@ -37,12 +38,12 @@ class GoogleAuth {
     );
     await _init;
     if (!GoogleSignIn.instance.supportsAuthenticate()) {
-      throw UnsupportedError('Native Google sign-in is not available on this device');
+      throw UnsupportedError(tr('Native Google sign-in is not available on this device'));
     }
     try {
       final account = await GoogleSignIn.instance.authenticate(scopeHint: const ['email', 'profile']);
       final token = account.authentication.idToken;
-      if (token == null) throw StateError('Google returned no ID token');
+      if (token == null) throw StateError(tr('Google returned no ID token'));
       return token;
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled) throw const SignInCancelled();

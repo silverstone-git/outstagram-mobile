@@ -42,7 +42,7 @@ class AccountScreen extends ConsumerWidget {
                             leading: const Icon(Icons.mail_outline_rounded),
                             title: Text(m.email),
                             subtitle: Text(
-                              m.emailVerified ? 'Confirmed' : 'Not confirmed yet',
+                              m.emailVerified ? tr('Confirmed') : tr('Not confirmed yet'),
                               style: TextStyle(color: m.emailVerified ? cs.primary : cs.error),
                             ),
                             trailing: Icon(
@@ -91,9 +91,9 @@ class AccountScreen extends ConsumerWidget {
 
 /// Amber card: "Confirm your email to post…". Used on the profile, account screen and composer.
 class VerifyEmailBanner extends ConsumerWidget {
-  const VerifyEmailBanner({super.key, this.reason = 'post, change your profile photo and use the AI tutor'});
+  const VerifyEmailBanner({super.key, this.reason});
 
-  final String reason;
+  final String? reason; // in the app's language; null: the default below
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -119,7 +119,7 @@ class VerifyEmailBanner extends ConsumerWidget {
                   children: [
                     Text(tr('Confirm your email'), style: TextStyle(fontWeight: FontWeight.w800)),
                     const SizedBox(height: 2),
-                    Text(tr('You need it to {reason}.', {'reason': reason}), style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+                    Text(tr('You need it to {reason}.', {'reason': reason ?? tr('post, change your profile photo and use the AI tutor')}), style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
                   ],
                 ),
               ),
@@ -172,7 +172,7 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
 
   Future<void> _send() async {
     if (!emailRegex.hasMatch(_email.text.trim())) {
-      showError(context, ApiException('Enter a valid email address'));
+      showError(context, ApiException(tr('Enter a valid email address')));
       return;
     }
     FocusScope.of(context).unfocus();

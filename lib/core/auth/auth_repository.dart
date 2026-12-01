@@ -9,6 +9,7 @@ import '../config/env.dart';
 import '../net/api_error.dart';
 import 'google_auth.dart';
 import 'session.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// Sign-in calls. Uses a bare Dio (no auth interceptor) so refreshing can never recurse.
 class AuthRepository {
@@ -67,7 +68,7 @@ class AuthRepository {
   Future<Session> googleBrowser() async {
     final providers = await _call(() => _dio.get('/auth/providers'));
     final supabaseUrl = (providers.data as Map)['supabase_url'] as String?;
-    if (supabaseUrl == null) throw ApiException('Google sign-in is not available right now');
+    if (supabaseUrl == null) throw ApiException(tr('Google sign-in is not available right now'));
 
     final verifier = randomUrlSafe(32);
     final challenge = base64Url.encode(sha256.convert(utf8.encode(verifier)).bytes).replaceAll('=', '');
@@ -93,7 +94,7 @@ class AuthRepository {
     final error = params['error_description'] ?? params['error'];
     if (error != null) throw ApiException(error);
     final code = params['code'];
-    if (code == null) throw ApiException('Sign-in did not complete, please try again');
+    if (code == null) throw ApiException(tr('Sign-in did not complete, please try again'));
     return _session(_dio.post('/auth/supabase', data: {'auth_code': code, 'code_verifier': verifier}));
   }
 

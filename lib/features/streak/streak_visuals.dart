@@ -607,7 +607,7 @@ class FreezeCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    s.freezes == 0 ? 'No streak freezes' : s.freezes == 1 ? '1 streak freeze' : '${s.freezes} streak freezes',
+                    s.freezes == 0 ? tr('No streak freezes') : s.freezes == 1 ? tr('1 streak freeze') : tr('{p0} streak freezes', {'p0': s.freezes}),
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 2),
@@ -660,7 +660,7 @@ class RewardCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    r.unlocked ? '${r.goal}-day reward unlocked' : 'The ${r.goal}-day reward',
+                    r.unlocked ? tr('{p0}-day reward unlocked', {'p0': r.goal}) : tr('The {p0}-day reward', {'p0': r.goal}),
                     style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
                   ),
                 ),
@@ -672,8 +672,8 @@ class RewardCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            _perk(cs, Icons.bolt_rounded, '${r.aiPromptsPerHour} AI tutor messages every hour'),
-            _perk(cs, Icons.forum_rounded, '${r.tutorThreads} saved tutor chats'),
+            _perk(cs, Icons.bolt_rounded, tr('{p0} AI tutor messages every hour', {'p0': r.aiPromptsPerHour})),
+            _perk(cs, Icons.forum_rounded, tr('{p0} saved tutor chats', {'p0': r.tutorThreads})),
             const SizedBox(height: 12),
             LayoutBuilder(
               builder: (_, c) => Stack(
@@ -707,8 +707,8 @@ class RewardCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               r.unlocked
-                  ? 'Earned for good. Keep the flame going anyway 🔥'
-                  : '${status.current} / ${r.goal} days · ${r.daysLeft} to go',
+                  ? tr('Earned for good. Keep the flame going anyway 🔥')
+                  : tr('{p0} / {p1} days · {p2} to go', {'p0': status.current, 'p1': r.goal, 'p2': r.daysLeft}),
               style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13, fontWeight: FontWeight.w600),
             ),
           ],

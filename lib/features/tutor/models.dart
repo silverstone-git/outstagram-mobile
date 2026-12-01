@@ -101,7 +101,7 @@ class Quota {
 
   /// "7/10 AI prompts left this hour · Pro" or "Unlimited AI prompts · Contributor".
   String get pill {
-    if (unlimited) return 'Unlimited AI prompts · Contributor';
+    if (unlimited) return tr('Unlimited AI prompts · Contributor');
     final tag = plan == 'pro' ? ' · Pro' : '';
     return '$remaining/$limit AI prompts left this hour$tag${isOut ? '.$resetHint' : ''}';
   }
@@ -111,7 +111,7 @@ class Quota {
     final r = resetsAt;
     if (r == null) return '';
     final mins = (r.difference(DateTime.now()).inSeconds / 60).ceil().clamp(1, 1 << 20);
-    return ' Next prompt in ~$mins min.';
+    return tr(' Next prompt in ~{mins} min.', {'mins': mins});
   }
 }
 
@@ -248,12 +248,12 @@ class FavoriteEquation {
   final String? source;
 
   String get from => switch (source) {
-    'tutor' => 'AI tutor',
-    'explanation' => 'Explanation',
-    'question' => 'Question',
+    'tutor' => tr('AI tutor'),
+    'explanation' => tr('Explanation'),
+    'question' => tr('Question'),
     'option' => tr('Answer option'),
-    'post' => 'Post',
-    _ => attemptId != null ? 'AI tutor' : '',
+    'post' => tr('Post'),
+    _ => attemptId != null ? tr('AI tutor') : '',
   };
 }
 
@@ -298,8 +298,8 @@ TutorEvent? tutorEventFrom(String event, Map<String, dynamic> data) => switch (e
   'error' => throw TutorStreamError(
     data['status'] == 502
         ? ('${data['detail'] ?? ''}'.startsWith('Your API provider')
-            ? '${data['detail']}. Your prompt was not counted.'
-            : 'The AI tutor is unavailable right now. Your prompt was not counted.')
+            ? tr('{p0}. Your prompt was not counted.', {'p0': data['detail']})
+            : tr('The AI tutor is unavailable right now. Your prompt was not counted.'))
         : '${data['detail'] ?? 'Something went wrong'}',
   ),
   _ => null,

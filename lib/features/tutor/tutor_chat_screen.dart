@@ -22,11 +22,11 @@ import 'tutor_api.dart';
 import 'tutor_markdown.dart';
 import 'package:outstagram/core/l10n/tr.dart';
 
-const _suggestions = [
-  'Why is my answer wrong?',
-  'Walk me through the solution',
-  'What concept is this testing?',
-  'Give me a similar practice question',
+List<String> get _suggestions => [
+  tr('Why is my answer wrong?'),
+  tr('Walk me through the solution'),
+  tr('What concept is this testing?'),
+  tr('Give me a similar practice question'),
 ];
 
 /// What the chat header shows; passed as the route's `extra` when the caller already has it.
@@ -96,7 +96,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
 
   @override
   void dispose() {
-    _cancel?.cancel('left the chat');
+    _cancel?.cancel(tr('left the chat'));
     _paint?.cancel();
     if (_listening) _stt.stop();
     _draft.dispose();
@@ -148,7 +148,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
     if (msg.isEmpty || _busy) return;
     final quota = ref.read(tutorQuotaProvider);
     if (quota != null && quota.isOut) {
-      setState(() => _error = "You've used all ${quota.limit} AI prompts for this hour.${quota.resetHint}");
+      setState(() => _error = tr('You\'ve used all {p0} AI prompts for this hour.{p1}', {'p0': quota.limit, 'p1': quota.resetHint}));
       if (quota.upgradeTo != null) {
         showPaywall(context, code: 'ai_quota', message: tr('You\'ve used all your AI prompts for this hour.'),
             needs: quota.upgradeTo);
@@ -223,7 +223,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
         _messages.removeRange(_messages.length - 2, _messages.length);
         _draft.text = msg;
         _error = byokOut
-            ? 'Your own-key prompts for this hour are used up.'
+            ? tr('Your own-key prompts for this hour are used up.')
             : err.code == 'ai_quota'
             ? '${err.message}${q?.resetHint ?? ''}'
             : err.message;
@@ -441,7 +441,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
                             children: [
                               const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
                               const SizedBox(width: 10),
-                              Text(_status ?? 'Thinking…', style: TextStyle(color: cs.onSurfaceVariant)),
+                              Text(_status ?? tr('Thinking…'), style: TextStyle(color: cs.onSurfaceVariant)),
                             ],
                           ),
                         ),

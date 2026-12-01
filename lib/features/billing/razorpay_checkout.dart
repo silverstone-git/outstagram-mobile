@@ -4,6 +4,7 @@ import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 import '../../core/net/api_error.dart';
 import 'billing_api.dart';
+import 'package:outstagram/core/l10n/tr.dart';
 
 /// Opens Razorpay's native Checkout for [order]. Resolves with the signed result, or null when the
 /// user backs out. Throws [ApiException] when the payment fails.
@@ -18,7 +19,9 @@ Future<RazorpayResult?> openRazorpay(RazorpayOrder order, {required String theme
     if (done.isCompleted) return;
     final (oid, pid, sig) = (r.orderId, r.paymentId, r.signature);
     if (pid == null || sig == null) {
-      done.completeError(ApiException('Razorpay returned an incomplete payment. If you were charged, it will be refunded.'));
+      done.completeError(
+        ApiException(tr('Razorpay returned an incomplete payment. If you were charged, it will be refunded.')),
+      );
     } else {
       done.complete(RazorpayResult(orderId: oid ?? order.orderId, paymentId: pid, signature: sig));
     }
@@ -33,7 +36,13 @@ Future<RazorpayResult?> openRazorpay(RazorpayOrder order, {required String theme
   });
   rzp.on(Razorpay.EVENT_EXTERNAL_WALLET, (ExternalWalletResponse r) {
     if (done.isCompleted) return;
-    done.completeError(ApiException("${r.walletName ?? 'That wallet'} isn't supported here. Pick UPI or a card."));
+    done.completeError(
+      ApiException(
+        r.walletName == null
+            ? tr('That wallet isn\'t supported here. Pick UPI or a card.')
+            : tr('{p0} isn\'t supported here. Pick UPI or a card.', {'p0': r.walletName}),
+      ),
+    );
   });
 
   rzp.open({
@@ -54,7 +63,7 @@ Future<RazorpayResult?> openRazorpay(RazorpayOrder order, {required String theme
 
 String _failure(PaymentFailureResponse r) {
   final msg = r.message;
-  if (r.code == Razorpay.NETWORK_ERROR) return 'No connection. Check your internet and try again.';
-  if (msg == null || msg.isEmpty || msg.startsWith('{')) return 'The payment failed. You were not charged.';
+  if (r.code == Razorpay.NETWORK_ERROR) return tr('No connection. Check your internet and try again.');
+  if (msg == null || msg.isEmpty || msg.startsWith('{')) return tr('The payment failed. You were not charged.');
   return msg;
 }

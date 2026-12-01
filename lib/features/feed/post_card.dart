@@ -250,7 +250,7 @@ class _PostCardState extends ConsumerState<PostCard> with SingleTickerProviderSt
           child: GestureDetector(
             onTap: _openComments,
             child: Text(
-              p.commentCount == 1 ? 'View 1 comment' : 'View all ${p.commentCount} comments',
+              p.commentCount == 1 ? tr('View 1 comment') : tr('View all {p0} comments', {'p0': p.commentCount}),
               style: TextStyle(color: cs.onSurfaceVariant),
             ),
           ),
@@ -379,5 +379,5 @@ String profileLink(String username) => '${Env.webBase}/u/?name=${Uri.encodeQuery
 
 Future<void> sharePost(Post p) => SharePlus.instance.share(ShareParams(
       text: [if (p.caption.isNotEmpty) p.caption.split('\n').first, postLink(p)].join('\n'),
-      subject: 'Post by @${p.author} on Outstagram',
+      subject: tr('Post by @{p0} on Outstagram', {'p0': p.author}),
     ));
