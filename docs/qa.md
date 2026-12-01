@@ -29,6 +29,8 @@ How to test a build on the user's phone, and what past QA sessions taught us. He
 - **Password managers** (Keepass) pop "save?" sheets after text fields; dismiss with "No, thanks".
 - **BACK twice** can leave the app and land in another (it did: staging → prod app). Use one BACK and look.
 - Samsung blanks screenshots while a secure keyboard or Google's account sheet is up (AGENTS.md gotcha 13).
+- **Wireless adb may list the phone twice** (mDNS name and `ip:port`): `export ANDROID_SERIAL=<one>` before
+  `qa.sh`, or every call fails with "more than one device" (AGENTS.md gotcha 45).
 
 ## 3. What can't be tested from here
 
@@ -41,7 +43,16 @@ How to test a build on the user's phone, and what past QA sessions taught us. He
 - To test features behind a confirmed email on the QA account, set `email_verified_at` on the QA account (`../LOCAL.md`) with SQL
   (it's an `@example.com` address). Only with the user's DB permission.
 
-## 4. Lessons from past sessions
+## 4. What has been verified on the phone
+
+| Date | Who | What |
+|---|---|---|
+| 2026-11-24/25 | Claude (adb) | Exams, tutor, paywall up to Checkout, streak, gate, profile photo, offline packs, alerts, App Links, widget |
+| 2026-12-01 | the user | Email codes (register, sign-in, reset, change email), magic links open the app, streak reminders fire, feed / likes / comments, follow → approve / decline, edit profile, search, post + delete, paywall on big media, live Razorpay payment, comment avatars |
+
+Not yet seen: the paywall from a real tutor 429 (10 prompts in an hour on a free account).
+
+## 5. Lessons from past sessions
 
 | Found by QA (2026-11-25) | Why tests missed it | Now |
 |---|---|---|

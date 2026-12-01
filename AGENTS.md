@@ -8,13 +8,15 @@ status, the repository map and the commands. Deep dives live in `docs/`:
 | `docs/auth.md` | Every sign-in flow, sessions and refresh, Google Cloud + Supabase setup, troubleshooting |
 | `docs/api.md` | The outsie endpoints the app uses, their exact shapes and quirks |
 | `docs/environments.md` | Staging vs prod, flavors, configs, deploys, databases, devices, release signing |
-| `docs/TODO.md` | Roadmap and open work |
+| `docs/TODO.md` | Open work for the app (most important first) + a short done log |
+| `docs/i18n.md` | **Next big feature:** languages (Hinglish first): registry, translation jobs, phases 0–3 |
+| `docs/next-plan.md` | Video compression plan (track B; track A web parity is done) |
 | `docs/qa.md` | On-device QA loop, rules (the phone is the user's), what can't be tested, lessons (helpers: `tool/qa/qa.sh`) |
 | `PLAN.md` | The original product/architecture plan (phases P0–P7, mobile-only extras). Background, not status |
+| `../outstagram-web/TODO.md` | **Cross-project roadmap** (server, web, pariksha, agentcyto, content) |
+| `../LOCAL.md` | Private host/cloud details (device ids, project ids, QA account). Not in git |
 
-Last updated: 2026-11-26 (equation menu everywhere + jump-back, tutor model/thinking/BYOK, follow-request badge and
-notifications, account export/delete, cached first pages and stable image cache keys; social basics, App Links, streak freezes/friends/widget, offline packs, local alerts, videos,
-Free/Pro/Contributor plans, friends' APK link).
+Last updated: 2026-12-01 (user's on-device QA passed; languages plan; docs cleanup).
 
 ---
 
@@ -34,8 +36,21 @@ Free/Pro/Contributor plans, friends' APK link).
 - Don't print or paste secrets: the workspace root holds `env.supabase.txt`, `.env.outstagram*` and `env.razorpay.txt` with real DB passwords and keys. Read them inside scripts only, never `cat` them.
 - Don't push to `silverstone-git/outstagram-app`. It's the user's **old public** Kotlin/Compose app (Feb 2025). This app lives in **`silverstone-git/outstagram-mobile`** (private).
 - Don't use the Desktop OAuth client (the `client_secret_*.json` / `.env` value) anywhere. The app's `serverClientId` is the **Web** client (`docs/auth.md`).
-- Don't add a Razorpay checkout to a Play Store build. Razorpay **test mode** is fine for sideloaded test APKs; Google Play Billing must replace it before a Play release (user decision, `docs/TODO.md`).
+- Don't add a Razorpay checkout to a Play Store build. Sideloaded APKs use Razorpay (prod = **live** keys since
+  2026-11-27, staging = test keys); Google Play Billing must replace it before a Play release (user decision).
 - Don't add iOS work. It's out of scope until the user has an Apple device.
+
+**Working rules the user set** (keep following them; don't re-ask)
+- **Bold changes are welcome.** The app isn't on the Play Store yet; prefer fixing things properly over cautious patches.
+- **Merging is allowed** in outstagram-server, outstagram-web, pariksha and outstagram-mobile (PR → merge, no need
+  to ask). outstagram-server `main` auto-deploys prod; say what you deploy. Prod server and prod DB changes are allowed.
+- **agentcyto: no PRs.** Commit straight to `main` there (that's what the box runs).
+- **Direct Postgres** (prod + staging) is allowed: "play it safe" = full backup first (`db_backup.py` → `../db_backups/`)
+  before deleting anything, and commit/backup before risky changes. Read-only probes print aggregates, never rows.
+- **Ask before setting GitHub repo secrets** (the user stopped one such call).
+- **Testing happens on prod** (friends use the prod APK); clean test data before release.
+- **Not now:** the Flutter 3.47 migration and deleting the unused platform folders (a port may come).
+- No Firebase (notifications are local). Buckets: `pariksha` public, `outstagram` private (gotcha 36).
 
 ---
 
@@ -50,13 +65,14 @@ advantages (see `PLAN.md` §5).
 |---|---|---|
 | P0 Foundation | Flavors, configs, theme, router shell, Dio client, CI | ✅ done |
 | P1 Auth | Password + register, native Google, PKCE browser fallback, refresh tokens | ✅ done (Google sign-in verified on device 2026-11-24: Web client as `serverClientId` + Android client with the debug SHA-1) |
-| P1b Email | 6-digit email codes: sign-in, forgot/change password, confirm email (onboarding step with "Do it later"), change email; posting/uploads/tutor need a confirmed email | ✅ built 2026-11-25 (unit/widget tested; needs the Supabase email templates with `{{ .Token }}`, `docs/auth.md` §6; on-device QA pending) |
-| P2 Social | Feed/Explore, post card, likes, comments, search, profiles, follow requests, composer; unfollow, decline, follower lists, edit profile, delete comment, post page, zoom, video (2026-11-25) | ✅ done (needs on-device QA) |
-| P3 Exams | Dart port of the Pariksha engine, presets, practice, community exams, runner, results, history | ✅ done 2026-11-24 (verified on device; leftovers in `docs/TODO.md` §3) |
-| P4 AI tutor | SSE streaming, Markdown + LaTeX, skills, quota, library, saved equations, voice input | ✅ built 2026-11-24 (unit/widget tested; on-device QA pending, `docs/TODO.md` §4) |
-| P5 Paywall | 429/402/403/413 → upgrade sheet, Razorpay test; Free / Pro ₹99 / Contributor ₹499 | ✅ built 2026-11-24, three tiers 2026-11-25 (limits table in `docs/TODO.md` §5; prod on Razorpay test keys) |
-| P6 Mobile extras | Push, share-target, result cards, App Links, offline packs | ✅ built 2026-11-25: result cards, share-target (photos, text, videos), shortcuts, streak + freezes + friends + home widget, local alerts (exam time left, tutor back), offline packs, App Links (needs `assetlinks.json` uploaded, `docs/TODO.md` §7); push dropped (no Firebase). On-device QA pending |
-| P7 Release | Upload key, Play Billing, account deletion, Play listing | ⏳ (account deletion + data export built 2026-11-26) |
+| P1b Email | 6-digit email codes + magic links: sign-in, forgot/change password, confirm email (onboarding step with "Do it later"), change email; posting/uploads/tutor need a confirmed email | ✅ done (user QA on device 2026-12-01: codes arrive, links open the app) |
+| P2 Social | Feed/Explore, post card, likes, comments, search, profiles, follow requests, composer; unfollow, decline, follower lists, edit profile, delete comment, post page, zoom, video | ✅ done (user QA 2026-12-01). Missing: report/block, "liked by" (`docs/TODO.md` §2) |
+| P3 Exams | Dart port of the Pariksha engine, presets, practice, community exams (paged), runner, results, history, retake, daily review, figures | ✅ done (server presets not listed yet) |
+| P4 AI tutor | SSE streaming, Markdown + LaTeX, skills, quota, library, saved equations, voice input, model/thinking/BYOK | ✅ done |
+| P5 Paywall | 429/402/403/413 → upgrade sheet; Free / Pro ₹99 / Contributor ₹499; Razorpay | ✅ done (prod on **live** keys; user paid through it 2026-12-01) |
+| P6 Mobile extras | Share-target, result cards, App Links, offline packs, streak widget, local alerts, shortcuts | ✅ done; push dropped (no Firebase) |
+| P7 Release | Upload key, Play Billing, Play listing, test-data cleanup | ⏳ (account deletion + data export built 2026-11-26; checklist in `docs/TODO.md` §3) |
+| P8 Languages | Hinglish explanations/hints → language dropdown → admin translation queue → app text + onboarding | ⏳ planned, next (`docs/i18n.md`) |
 
 **Testing setup decided by the user (2026-11-24):** the *prod* flavor talks to the **production** outsie +
 database, and friends test on prod. Test posts and accounts get cleaned up by hand before the public release.
@@ -162,7 +178,8 @@ android/                         Flutter-generated; flavors in app/build.gradle.
 .github/workflows/ci.yml         analyze, test, staging APK artifact; publish-apk (main: prod APK → one fixed R2 object)
 ```
 
-Platform folders `ios/ linux/ macos/ windows/ web/` are the untouched scaffold. They're unused and can be deleted.
+Platform folders `ios/ linux/ macos/ windows/ web/` are the untouched scaffold. They're unused but **kept** (user,
+2026-12-01: a port may come). `pub get` rewrites their generated plugin registrants; don't commit that churn.
 
 ---
 
@@ -276,8 +293,7 @@ Host specifics (Windows): device ids, tool paths, cloud project ids and the QA a
     New columns → `main._add_missing_columns`; enum labels → `main._add_missing_enum_values`. Check prod logs
     (`tool/qa/qa.sh errors`) after every deploy.
 30. **Editing files from scripts:** shell heredocs break on apostrophes inside `bash -c`; write the Python edit script
-    to a file first. Files with CRLF endings don't match `
-`-joined patterns, so use the Edit tool for them. A
+    to a file first. Files with CRLF endings don't match `\n`-joined patterns, so use the Edit tool for them. A
     multi-file edit script should check every pattern before writing any file (one run left `App.tsx` edited and
     `Login.tsx` not).
 31. **`gh` prints hints on stderr.** In PowerShell, `2>$null` plus the non-zero exit made a successful
@@ -308,14 +324,22 @@ Host specifics (Windows): device ids, tool paths, cloud project ids and the QA a
     Tests draw text with no family in a box font, so the theme takes `debugFontFamily` / `debugFontFamilyFallback`
     (null in the app). Package fonts (KaTeX) and plugins (share intent, home widget, wakelock) are stubbed in the
     harness. Never use real users' posts or photos there.
+42. **Question-bank LaTeX doubles every backslash.** `cleanLatex` collapses `\\` before letters and the spacing commands
+    (`\\,` `\\;` `\\:` `\\!`), the same as the web's `Latex.tsx`. A leftover `\\,` reads as a row break and made
+    `texBreak` throw (now caught in `MathText`).
 43. **Presigned media URLs change on every fetch** (the server re-signs them), so `CachedNetworkImage` must use
     `cacheKey: Avatar.cacheKey(url)` (the object path) or every image is downloaded again on each refresh.
 44. **Jumping to a saved equation** needs the target built: screens that pulse one (`EquationPulse`) set a huge
     `cacheExtent` on their ListView while focusing, because ListView only builds what's near the viewport.
+45. **Two adb entries for one phone.** Wireless debugging can list the S22 twice (the mDNS name and `ip:port`), and
+    then every `adb`/`qa.sh` call fails with "more than one device". `export ANDROID_SERIAL=<one of them>` first.
+46. **LaTeX in Python string literals** (DB fix scripts, replace plans): `"\approx"` and `"\times"` become control
+    characters (`\a`, `\t`) and silently corrupt the question (it happened to two approved questions). Use raw
+    strings or a JSON file.
+47. **Running Python on Windows with `-I`** ignores `PYTHONIOENCODING`, so printing `−` or `→` crashes on cp1252;
+    add `-X utf8`. `-I` also hides user site-packages (psycopg2): run your own scripts without it.
 
-42. **Question-bank LaTeX doubles every backslash.** `cleanLatex` collapses `\\` before letters and the spacing commands
-    (`\\,` `\\;` `\\:` `\\!`), the same as the web's `Latex.tsx`. A leftover `\\,` reads as a row break and made
-    `texBreak` throw (now caught in `MathText`).
+Server-side quirks (forge figures, past-paper import, TIFR keys) are in `../outstagram-server/forge/README.md` → Gotchas.
 
 ---
 
