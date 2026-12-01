@@ -219,7 +219,7 @@ class _ExamRunnerScreenState extends ConsumerState<ExamRunnerScreen> with Widget
               current: examLangOf(ref, s),
               onSelected: (code) {
                 ref.read(examSessionProvider.notifier).setLang(code);
-                offerMakeDefault(context, ref, LangSurface.exam, code, 'Exams');
+                offerMakeDefault(context, ref, LangSurface.exam, code, tr('Exams'));
               },
             ),
             TextButton(onPressed: () => _confirmSubmit(s), child: Text(tr('Finish'))),
@@ -376,7 +376,7 @@ class _QuestionPageState extends ConsumerState<_QuestionPage> {
                 icon: const Icon(Icons.translate_rounded, size: 18),
                 label: Text(
                   lang == 'en'
-                      ? tr('Show in {lang}', {'lang': languageOf(ref.watch(languagesProvider).value, examLang).native})
+                      ? tr('Show in {lang}', {'lang': languageOf(ref.watch(languagesProvider).value, examLang).nativeShort})
                       : tr('Show in English'),
                 ),
               ),

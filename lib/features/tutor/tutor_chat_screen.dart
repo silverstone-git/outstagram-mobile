@@ -353,7 +353,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
             tooltip: tr('Language of the conversation'),
             onSelected: (code) {
               setState(() => _lang = code);
-              offerMakeDefault(context, ref, LangSurface.tutor, code, 'The tutor answers');
+              offerMakeDefault(context, ref, LangSurface.tutor, code, tr('The tutor answers'));
             },
           ),
           IconButton(

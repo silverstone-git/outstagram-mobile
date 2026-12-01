@@ -347,7 +347,10 @@ Host specifics (Windows): device ids, tool paths, cloud project ids and the QA a
     covered the tutor's input and queued error messages behind it. Pass `persist: false` for hints.
 49. **User-visible text goes through `tr('English text')`** (`lib/core/l10n/tr.dart`); values as `{name}`
     placeholders, never string concatenation around tr. After adding text run `python tool/l10n_codemod.py
-    --catalog`, then translate it (`docs/i18n.md` → Phase 3). `tr()` can't be inside a `const` expression.
+    --catalog`, then translate it (`docs/i18n.md` → Phase 3). `tr()` can't be inside a `const` expression,
+    and never in a top-level/`static final` (it runs once and keeps that language: use a getter). No wide
+    `letterSpacing` on translated text (use `spacing(v)`: it splits Devanagari/Tamil), and give labels room to
+    scale (`FittedBox`/`Flexible`): Tamil and Malayalam run much wider than English. Device QA 2026-12-02.
 
 Server-side quirks (forge figures, past-paper import, TIFR keys) are in `../outstagram-server/forge/README.md` → Gotchas.
 

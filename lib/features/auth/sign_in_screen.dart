@@ -83,7 +83,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     Text(
                       tr('STUDY SMARTER WITH AI'),
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13, letterSpacing: 3),
+                      style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13, letterSpacing: spacing(3)),
                     ),
                     if (Env.isStaging) ...[
                       const SizedBox(height: 8),

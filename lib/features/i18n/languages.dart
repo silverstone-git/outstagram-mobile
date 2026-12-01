@@ -27,6 +27,9 @@ class Language {
 
   /// Short label for chips: "EN", "Hinglish".
   String get short => code == 'en' ? 'EN' : name;
+
+  /// The native name without its explanation: "Hinglish (Hindi in English letters)" -> "Hinglish".
+  String get nativeShort => native.split(' (').first;
 }
 
 const english = Language(

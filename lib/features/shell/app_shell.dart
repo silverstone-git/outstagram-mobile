@@ -11,12 +11,12 @@ class AppShell extends ConsumerStatefulWidget {
 
   final StatefulNavigationShell shell;
 
-  static const _tabs = [
-    (Icons.home_outlined, Icons.home_rounded, 'Home'),
-    (Icons.school_outlined, Icons.school_rounded, 'Exams'),
-    (Icons.add_box_outlined, Icons.add_box_rounded, 'Create'),
-    (Icons.favorite_outline_rounded, Icons.favorite_rounded, 'Activity'),
-    (Icons.person_outline_rounded, Icons.person_rounded, 'Profile'),
+  static List<(IconData, IconData, String)> get _tabs => [
+    (Icons.home_outlined, Icons.home_rounded, tr('Home')),
+    (Icons.school_outlined, Icons.school_rounded, tr('Exams')),
+    (Icons.add_box_outlined, Icons.add_box_rounded, tr('Create')),
+    (Icons.favorite_outline_rounded, Icons.favorite_rounded, tr('Activity')),
+    (Icons.person_outline_rounded, Icons.person_rounded, tr('Profile')),
   ];
   static const _activity = 3;
 
@@ -51,11 +51,14 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(uiLangProvider); // nav labels follow the app language
     final shell = widget.shell;
     final pending = ref.watch(pendingFollowRequestsProvider);
     return Scaffold(
       body: shell,
       bottomNavigationBar: NavigationBar(
+        // other scripts run wider: a smaller label keeps "Profile" in Tamil on one line
+        labelTextStyle: latinUi ? null : const WidgetStatePropertyAll(TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600)),
         selectedIndex: shell.currentIndex,
         onDestinationSelected: (i) {
           HapticFeedback.selectionClick();

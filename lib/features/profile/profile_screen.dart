@@ -77,7 +77,7 @@ class UserProfileScreen extends ConsumerWidget {
         IconButton(
           tooltip: tr('Share profile'),
           icon: const Icon(Icons.share_outlined),
-          onPressed: () => SharePlus.instance.share(ShareParams(text: '@$username on Outstagram\n${profileLink(username)}')),
+          onPressed: () => SharePlus.instance.share(ShareParams(text: tr('@{username} on Outstagram\n{p0}', {'username': username, 'p0': profileLink(username)}))),
         ),
       ]),
       body: ProfileView(username: username, isMe: me == username),

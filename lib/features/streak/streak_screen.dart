@@ -185,13 +185,13 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
                     const SizedBox(height: 16),
                     RewardCard(status: s),
                     const SizedBox(height: 24),
-                    const _Title('Friends'),
+                    _Title(tr('Friends')),
                     const _FriendsStreaks(),
                     const SizedBox(height: 24),
-                    const _Title('Milestones'),
+                    _Title(tr('Milestones')),
                     MilestoneRow(status: s),
                     const SizedBox(height: 16),
-                    const _Title('Last six weeks'),
+                    _Title(tr('Last six weeks')),
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(12),
@@ -199,7 +199,7 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
-                    const _Title('Settings'),
+                    _Title(tr('Settings')),
                     Card(
                       clipBehavior: Clip.antiAlias,
                       child: Column(
@@ -327,12 +327,12 @@ class _Hero extends StatelessWidget {
     final (headline, sub) = s.freezesUsed > 0 && !s.todayDone
         ? ('A freeze saved your streak ❄️', '${s.freezesUsed == 1 ? 'Yesterday was' : '${s.freezesUsed} missed days were'} covered, so all ${s.current} days are safe. Do today\'s quiz to keep going.')
         : s.todayDone
-        ? ('You\'re on fire!', 'Today is done. Come back tomorrow to make it ${s.current + 1}.')
+        ? (tr('You\'re on fire!'), tr('Today is done. Come back tomorrow to make it {p0}.', {'p0': s.current + 1}))
         : s.atRisk
-        ? ('Your streak is at risk', '${_timeLeft(s.dayEndsAt)}. One 5-question quiz keeps all ${s.current} days.')
+        ? (tr('Your streak is at risk'), '${_timeLeft(s.dayEndsAt)}. One 5-question quiz keeps all ${s.current} days.')
         : s.broken && s.lost > 1
-        ? ('Your ${s.lost}-day streak ended', 'Start again today. Your best is ${s.longest} days.')
-        : ('Light your flame', 'Finish one 5-question pop quiz a day to build a streak.');
+        ? (tr('Your {p0}-day streak ended', {'p0': s.lost}), tr('Start again today. Your best is {p0} days.', {'p0': s.longest}))
+        : (tr('Light your flame'), tr('Finish one 5-question pop quiz a day to build a streak.'));
     return Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
@@ -497,15 +497,15 @@ class _StreakHomeCardState extends ConsumerState<StreakHomeCard> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          lit ? '${s.current}-day streak' : 'Daily pop quiz',
+                          lit ? tr('{n}-day streak', {'n': s.current}) : tr('Daily pop quiz'),
                           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
                         ),
                         Text(
                           s.todayDone
-                              ? 'Done for today ✓'
+                              ? tr('Done for today ✓')
                               : s.atRisk
-                              ? 'At risk · ${_timeLeft(s.dayEndsAt)}'
-                              : '5 questions a day builds a streak',
+                              ? tr('At risk · {left}', {'left': _timeLeft(s.dayEndsAt)})
+                              : tr('5 questions a day builds a streak'),
                           style: TextStyle(
                             color: s.atRisk ? Brand.flameRed : cs.onSurfaceVariant,
                             fontWeight: s.atRisk ? FontWeight.w700 : FontWeight.w500,

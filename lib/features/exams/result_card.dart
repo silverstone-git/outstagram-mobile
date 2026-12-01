@@ -63,7 +63,7 @@ class ResultCard extends StatelessWidget {
 
   final ResultSummary s;
 
-  static const _dim = TextStyle(color: Brand.lavender, fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.w600);
+  static TextStyle get _dim => TextStyle(color: Brand.lavender, fontSize: 11, letterSpacing: spacing(1.4), fontWeight: FontWeight.w600);
 
   @override
   Widget build(BuildContext context) {
@@ -208,7 +208,7 @@ class ResultCard extends StatelessWidget {
                             alignment: Alignment.centerRight,
                             child: Text(
                               tr('STUDY SMARTER WITH AI'),
-                              style: TextStyle(color: Brand.lavender, fontSize: 9.5, letterSpacing: 2),
+                              style: TextStyle(color: Brand.lavender, fontSize: 9.5, letterSpacing: spacing(2)),
                             ),
                           ),
                         ),

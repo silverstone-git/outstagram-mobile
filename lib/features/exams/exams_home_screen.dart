@@ -192,7 +192,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    for (final e in [const MapEntry('', 'All'), ...exams.entries])
+                    for (final e in [MapEntry('', tr('All')), ...exams.entries])
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: ChoiceChip(
@@ -483,8 +483,8 @@ class _DailyReviewCard extends ConsumerWidget {
         : due > 0
         ? '$due concept${due == 1 ? '' : 's'} due now \u00b7 10 questions'
         : st.nextDueAt != null
-        ? 'All caught up \u00b7 next due ${DateFormat.MMMd().format(st.nextDueAt!.toLocal())}'
-        : 'All caught up \u00b7 practise new verified questions';
+        ? tr('All caught up · next due {date}', {'date': DateFormat.MMMd(intlLocale).format(st.nextDueAt!.toLocal())})
+        : tr('All caught up · practise new verified questions');
     return Card(
       key: const Key('daily-review'),
       margin: EdgeInsets.zero,

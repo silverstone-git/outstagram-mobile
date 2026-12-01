@@ -33,10 +33,10 @@ class TutorLibraryScreen extends StatelessWidget {
               ? null
               : IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.go('/exams')),
           title: Text(tr('Tutor library')),
-          bottom: const TabBar(
+          bottom: TabBar(
             tabs: [
-              Tab(text: 'Chats'),
-              Tab(text: 'Equations'),
+              Tab(text: tr('Chats')),
+              Tab(text: tr('Equations')),
             ],
           ),
         ),

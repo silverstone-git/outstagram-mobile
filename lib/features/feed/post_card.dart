@@ -130,7 +130,7 @@ class _PostCardState extends ConsumerState<PostCard> with SingleTickerProviderSt
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(p.author, style: const TextStyle(fontWeight: FontWeight.w700)),
                 Text(
-                  [if (p.category != null) '${p.category!.emoji} ${p.category!.label}', timeAgo(p.postedAt)].join(' · '),
+                  [if (p.category != null) '${p.category!.emoji} ${p.category!.display}', timeAgo(p.postedAt)].join(' · '),
                   style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
                 ),
               ]),

@@ -21,13 +21,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LIB = ROOT / "lib"
 CATALOG = ROOT / "i18n" / "strings.json"
-SKIP = {"core/l10n/tr.dart"}
+SKIP = {"core/l10n/tr.dart", "features/auth/brand_mark.dart"}  # the brand name is never translated
 IMPORT = "import 'package:outstagram/core/l10n/tr.dart';"
 QUOTES = "'\""
 
 KEYS = ["tooltip", "label", "title", "subtitle", "hintText", "labelText", "helperText", "errorText", "message",
-        "content", "semanticLabel", "semanticsLabel", "counterText", "prefixText", "suffixText"]
-HEAD = re.compile(r"(?<![\w.])(?:(?:const\s+)?Text\(\s*|(?:" + "|".join(KEYS) + r"):\s*|=>\s*)(?=['\"])")
+        "content", "semanticLabel", "semanticsLabel", "counterText", "prefixText", "suffixText", "text", "helpText",
+        "confirmText", "cancelText", "fieldLabelText"]
+HEAD = re.compile(r"(?<![\w.])(?:(?:const\s+)?Text\(\s*|(?:const\s+)?_[A-Z]\w*\(\s*|(?:" + "|".join(KEYS)
+                  + r"):\s*|=>\s*)(?=['\"])")
+# label tuples in lists: ('Avg accuracy', value, icon) / (icon, icon, 'Home'); never a call like academic('Academic')
+TUPLE = re.compile(r"(?:(?<![\w>?])\(\s*(?='[A-Z][a-z'])|,\s*(?='[A-Z][a-z'][^'\n]*'\s*\)))")
 ESC = {"n": "\n", "t": "\t", "'": "'", '"': '"', "\\": "\\", "$": "$"}
 
 
@@ -221,6 +225,29 @@ def rewrite_ternaries(src: str, keys: set) -> tuple[str, int]:
     return "\n".join(out), n
 
 
+def rewrite_tuples(src: str, keys: set) -> tuple[str, int]:
+    """Capitalised UI labels at the start or end of a tuple/record literal."""
+    out, i, n = [], 0, 0
+    for m in TUPLE.finditer(src):
+        if m.start() < i:
+            continue
+        lit = parse_literals(src, m.end())
+        if not lit:
+            continue
+        end, bodies = lit
+        t = template(bodies, [src[m.end()]] * len(bodies))
+        if not t or not re.match(r"[A-Z][a-z']", t[0]):
+            continue
+        key, dart_lit, args = t
+        call = "tr(" + dart_lit + (", {" + ", ".join(f"'{k}': {v}" for k, v in args.items()) + "}" if args else "") + ")"
+        out.append(src[i:m.end()] + call)
+        i = end
+        keys.add(key)
+        n += 1
+    out.append(src[i:])
+    return "".join(out), n
+
+
 def add_import(src: str) -> str:
     if re.search(r"^import '[^']*core/l10n/tr\.dart';", src, re.M):
         return src
@@ -259,7 +286,8 @@ def main() -> None:
             src = f.read_text(encoding="utf-8")
             new, n = rewrite(src, set())
             new, n2 = rewrite_ternaries(new, set())
-            n += n2
+            new, n3 = rewrite_tuples(new, set())
+            n += n2 + n3
             if n:
                 total += n
                 if not check:

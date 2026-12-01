@@ -121,42 +121,55 @@ class PostListState extends State<PostList> with AutomaticKeepAliveClientMixin {
     final extra = header == null ? 0 : 1;
     return RefreshIndicator(
       onRefresh: refresh,
-      child: Stack(children: [
-      ListView.builder(
-        physics: const AlwaysScrollableScrollPhysics(),
-        itemCount: extra + (_posts.isEmpty ? 1 : _posts.length + 1),
-        itemBuilder: (context, i) {
-          if (header != null && i == 0) return header;
-          final idx = i - extra;
-          if (_posts.isEmpty) {
-            if (_error != null) return _ErrorBox(error: _error!, onRetry: _more);
-            if (_loading || !_done) {
-              return const Padding(padding: EdgeInsets.all(48), child: Center(child: CircularProgressIndicator()));
-            }
-            return widget.empty ?? const SizedBox.shrink();
-          }
-          if (idx == _posts.length) {
-            if (_error != null) return _ErrorBox(error: _error!, onRetry: _more);
-            if (_done) {
-              return Padding(
-                padding: const EdgeInsets.fromLTRB(0, 8, 0, 40),
-                child: Center(child: Text(tr('You\'re all caught up'), style: TextStyle(color: cs.onSurfaceVariant))),
-              );
-            }
-            WidgetsBinding.instance.addPostFrameCallback((_) => _more());
-            return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
-          }
-          final p = _posts[idx];
-          return PostCard(
-            key: ValueKey(p.id),
-            post: p,
-            onDeleted: () => setState(() => _posts.remove(p)),
-          );
-        },
+      child: Stack(
+        children: [
+          ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            itemCount: extra + (_posts.isEmpty ? 1 : _posts.length + 1),
+            itemBuilder: (context, i) {
+              if (header != null && i == 0) return header;
+              final idx = i - extra;
+              if (_posts.isEmpty) {
+                if (_error != null) return _ErrorBox(error: _error!, onRetry: _more);
+                if (_loading || !_done) {
+                  return const Padding(
+                    padding: EdgeInsets.all(48),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                return widget.empty ?? const SizedBox.shrink();
+              }
+              if (idx == _posts.length) {
+                if (_error != null) return _ErrorBox(error: _error!, onRetry: _more);
+                if (_done) {
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(0, 8, 0, 40),
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Text(
+                          tr('You\'re all caught up'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: cs.onSurfaceVariant),
+                        ),
+                      ),
+                    ),
+                  );
+                }
+                WidgetsBinding.instance.addPostFrameCallback((_) => _more());
+                return const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              final p = _posts[idx];
+              return PostCard(key: ValueKey(p.id), post: p, onDeleted: () => setState(() => _posts.remove(p)));
+            },
+          ),
+          if (_stale && _loading)
+            const Positioned(top: 0, left: 0, right: 0, child: LinearProgressIndicator(minHeight: 2)),
+        ],
       ),
-        if (_stale && _loading)
-          const Positioned(top: 0, left: 0, right: 0, child: LinearProgressIndicator(minHeight: 2)),
-      ]),
     );
   }
 }
@@ -169,11 +182,13 @@ class _ErrorBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(children: [
-          Text(error.message, textAlign: TextAlign.center),
-          const SizedBox(height: 8),
-          TextButton(onPressed: onRetry, child: Text(tr('Retry'))),
-        ]),
-      );
+    padding: const EdgeInsets.all(32),
+    child: Column(
+      children: [
+        Text(error.message, textAlign: TextAlign.center),
+        const SizedBox(height: 8),
+        TextButton(onPressed: onRetry, child: Text(tr('Retry'))),
+      ],
+    ),
+  );
 }

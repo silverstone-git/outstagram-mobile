@@ -415,7 +415,7 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
             children: [
               for (final c in PostCategory.values)
                 ChoiceChip(
-                  label: Text('${c.emoji} ${c.label}'),
+                  label: Text('${c.emoji} ${c.display}'),
                   selected: _category == c,
                   onSelected: (_) => setState(() => _category = c),
                 ),

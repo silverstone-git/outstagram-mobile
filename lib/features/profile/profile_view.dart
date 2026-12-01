@@ -96,11 +96,15 @@ class _Header extends ConsumerWidget {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _Count('${p.posts}', 'posts'),
-                      _Count('${p.followers}', 'followers',
-                          onTap: () => context.push('/u/${p.username}/followers')),
-                      _Count('${p.following}', 'following',
-                          onTap: () => context.push('/u/${p.username}/following')),
+                      Flexible(child: _Count('${p.posts}', tr('posts'))),
+                      Flexible(
+                        child: _Count('${p.followers}', tr('followers'),
+                            onTap: () => context.push('/u/${p.username}/followers')),
+                      ),
+                      Flexible(
+                        child: _Count('${p.following}', tr('following'),
+                            onTap: () => context.push('/u/${p.username}/following')),
+                      ),
                     ],
                   ),
                 ),
@@ -207,7 +211,10 @@ class _Count extends StatelessWidget {
       child: Column(
         children: [
           Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
-          Text(label, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label, maxLines: 1, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          ),
         ],
       ),
     ),
@@ -283,9 +290,9 @@ class _MyStats extends ConsumerWidget {
       orElse: () => const SizedBox.shrink(),
       data: (s) {
         final items = [
-          ('Exams', '${s['exams_taken'] ?? 0}', Icons.school_rounded),
-          ('Avg accuracy', s['avg_accuracy'] == null ? '—' : '${s['avg_accuracy']}%', Icons.track_changes_rounded),
-          ('Best score', s['best_score_pct'] == null ? '—' : '${s['best_score_pct']}%', Icons.emoji_events_rounded),
+          (tr('Exams'), '${s['exams_taken'] ?? 0}', Icons.school_rounded),
+          (tr('Avg accuracy'), s['avg_accuracy'] == null ? '—' : '${s['avg_accuracy']}%', Icons.track_changes_rounded),
+          (tr('Best score'), s['best_score_pct'] == null ? '—' : '${s['best_score_pct']}%', Icons.emoji_events_rounded),
         ];
         return Row(
           children: [

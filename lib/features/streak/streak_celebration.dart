@@ -84,7 +84,7 @@ class _CelebrationState extends State<_Celebration> with SingleTickerProviderSta
     }
     if (n == 1) {
       return (
-        'Day 1. The flame is lit!',
+        tr('Day 1. The flame is lit!'),
         s.lost > 1
             ? 'Fresh start. Your best is ${s.longest} days. Come back tomorrow and beat it.'
             : 'Come back tomorrow for day 2. Every day you finish one quiz, the flame grows.',
@@ -150,7 +150,7 @@ class _CelebrationState extends State<_Celebration> with SingleTickerProviderSta
                     ),
                     Text(
                       tr('DAY STREAK'),
-                      style: const TextStyle(color: Brand.flameYellow, letterSpacing: 4, fontWeight: FontWeight.w800),
+                      style: TextStyle(color: Brand.flameYellow, letterSpacing: spacing(4), fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 22),
                     Text(

@@ -189,13 +189,13 @@ class _EquationMenuState extends ConsumerState<_EquationMenu> {
                       ListTile(
                         leading: const Icon(Icons.copy_rounded),
                         title: Text(tr('Copy LaTeX')),
-                        onTap: () => _copy(widget.latex, 'LaTeX'),
+                        onTap: () => _copy(widget.latex, tr('LaTeX')),
                       ),
                       const Divider(height: 1),
                       ListTile(
                         leading: const Icon(Icons.data_object_rounded),
                         title: const Text(r'Copy for Markdown ($…$)'),
-                        onTap: () => _copy(widget.display ? '\$\$${widget.latex}\$\$' : '\$${widget.latex}\$', 'Markdown'),
+                        onTap: () => _copy(widget.display ? '\$\$${widget.latex}\$\$' : '\$${widget.latex}\$', tr('Markdown')),
                       ),
                       const Divider(height: 1),
                       ListTile(

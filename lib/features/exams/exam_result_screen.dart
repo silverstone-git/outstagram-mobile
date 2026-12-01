@@ -128,17 +128,16 @@ class _FreshResultScreenState extends ConsumerState<FreshResultScreen> {
       attemptId: _attemptId,
       leftApp: f.leftApp,
       banner: switch (_save) {
-        _Save.saving => const _Banner(icon: Icons.cloud_upload_outlined, text: 'Saving to your attempts…'),
+        _Save.saving => _Banner(icon: Icons.cloud_upload_outlined, text: tr('Saving to your attempts…')),
         _Save.saved => null,
-        _Save.queued => const _Banner(
+        _Save.queued => _Banner(
           icon: Icons.cloud_queue_rounded,
           text:
-              "You're offline. This attempt is saved on your phone and uploads (and counts for your streak) "
-              "when you're back online.",
+              tr('You\'re offline. This attempt is saved on your phone and uploads (and counts for your streak) when you\'re back online.'),
         ),
         _Save.failed => _Banner(
           icon: Icons.cloud_off_rounded,
-          text: "Couldn't save this attempt. The review below still works.",
+          text: tr('Couldn\'t save this attempt. The review below still works.'),
           color: cs.error,
           action: TextButton(onPressed: _persist, child: Text(tr('Retry'))),
         ),
@@ -269,7 +268,7 @@ class _ResultViewState extends ConsumerState<ResultView> {
                 _lang = code;
                 _original.clear();
               });
-              offerMakeDefault(context, ref, LangSurface.explain, code, 'Explanations and hints');
+              offerMakeDefault(context, ref, LangSurface.explain, code, tr('Explanations and hints'));
             },
           ),
           if (widget.onRetake != null)
@@ -356,7 +355,7 @@ class _ResultViewState extends ConsumerState<ResultView> {
             ),
           ),
           if (topics.length > 1) ...[
-            const _H('By topic', hint: 'weakest first'),
+            _H(tr('By topic'), hint: 'weakest first'),
             Card(
               margin: EdgeInsets.zero,
               child: Padding(
@@ -407,7 +406,7 @@ class _ResultViewState extends ConsumerState<ResultView> {
             ),
           ],
           if (r.swot.strengths.isNotEmpty) ...[
-            const _H('Analysis'),
+            _H(tr('Analysis')),
             Card(
               margin: EdgeInsets.zero,
               clipBehavior: Clip.antiAlias,
@@ -417,10 +416,10 @@ class _ResultViewState extends ConsumerState<ResultView> {
                 expandedCrossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   for (final (title, list, color) in [
-                    ('Strengths', r.swot.strengths, cs.primary),
-                    ('Weaknesses', r.swot.weaknesses, cs.error),
-                    ('Opportunities', r.swot.opportunities, cs.tertiary),
-                    ('Threats', r.swot.threats, cs.onSurfaceVariant),
+                    (tr('Strengths'), r.swot.strengths, cs.primary),
+                    (tr('Weaknesses'), r.swot.weaknesses, cs.error),
+                    (tr('Opportunities'), r.swot.opportunities, cs.tertiary),
+                    (tr('Threats'), r.swot.threats, cs.onSurfaceVariant),
                   ]) ...[
                     Padding(
                       padding: const EdgeInsets.only(top: 10, bottom: 4),
@@ -436,7 +435,7 @@ class _ResultViewState extends ConsumerState<ResultView> {
             ),
           ],
           _H(
-            'Review',
+            tr('Review'),
             trailing: widget.onRetake == null
                 ? null
                 : TextButton.icon(
@@ -450,10 +449,10 @@ class _ResultViewState extends ConsumerState<ResultView> {
             child: Row(
               children: [
                 for (final (f, label) in [
-                  (_Filter.all, 'All'),
-                  (_Filter.wrong, 'Wrong ($wrong)'),
-                  (_Filter.skipped, 'Skipped ($skipped)'),
-                  (_Filter.flagged, 'Flagged'),
+                  (_Filter.all, tr('All')),
+                  (_Filter.wrong, tr('Wrong ({wrong})', {'wrong': wrong})),
+                  (_Filter.skipped, tr('Skipped ({skipped})', {'skipped': skipped})),
+                  (_Filter.flagged, tr('Flagged')),
                 ])
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
@@ -615,7 +614,7 @@ class _ReviewCard extends StatelessWidget {
                         style: const TextStyle(fontSize: 13),
                         children: [
                           TextSpan(
-                            text: 'Answer: ',
+                            text: tr('Answer: '),
                             style: TextStyle(color: cs.onSurfaceVariant),
                           ),
                           TextSpan(
@@ -625,7 +624,7 @@ class _ReviewCard extends StatelessWidget {
                             style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700),
                           ),
                           TextSpan(
-                            text: '   Yours: ',
+                            text: tr('   Yours: '),
                             style: TextStyle(color: cs.onSurfaceVariant),
                           ),
                           TextSpan(text: (a?.enteredAnswer ?? '').isEmpty ? '—' : a!.enteredAnswer),
@@ -692,7 +691,7 @@ class _ReviewCard extends StatelessWidget {
                                 if (mine)
                                   Text(
                                     tr('YOURS'),
-                                    style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant, letterSpacing: 0.8),
+                                    style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant, letterSpacing: spacing(0.8)),
                                   ),
                               ],
                             ),

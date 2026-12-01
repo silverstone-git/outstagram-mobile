@@ -29,15 +29,24 @@ class LanguagesCard extends ConsumerWidget {
       return ListTile(
         title: Text(title),
         subtitle: Text(subtitle, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
-        trailing: DropdownButton<String?>(
-          key: Key('lang-$key'),
-          value: main ? (value ?? 'en') : value,
-          underline: const SizedBox.shrink(),
-          onChanged: (v) => save({key: v}),
-          items: [
-            if (!main) DropdownMenuItem<String?>(value: null, child: Text(tr('Same as main'))),
-            for (final l in all) DropdownMenuItem<String?>(value: l.code, child: Text(l.native)),
-          ],
+        trailing: SizedBox(
+          width: 132,
+          child: DropdownButton<String?>(
+            key: Key('lang-$key'),
+            isExpanded: true,
+            value: main ? (value ?? 'en') : value,
+            underline: const SizedBox.shrink(),
+            onChanged: (v) => save({key: v}),
+            // the closed button shows the short native name; the open menu has room for the full one
+            selectedItemBuilder: (_) => [
+              if (!main) Text(tr('Same as main'), overflow: TextOverflow.ellipsis),
+              for (final l in all) Text(l.nativeShort, overflow: TextOverflow.ellipsis),
+            ],
+            items: [
+              if (!main) DropdownMenuItem<String?>(value: null, child: Text(tr('Same as main'))),
+              for (final l in all) DropdownMenuItem<String?>(value: l.code, child: Text(l.native)),
+            ],
+          ),
         ),
       );
     }
