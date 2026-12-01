@@ -78,5 +78,6 @@ class Api {
   Future<T> post<T>(String path, {Object? data, Map<String, dynamic>? query}) =>
       _wrap(dio.post(path, data: data, queryParameters: query));
   Future<T> put<T>(String path, {Object? data}) => _wrap(dio.put(path, data: data));
+  Future<T> patch<T>(String path, {Object? data}) => _wrap(dio.patch(path, data: data));
   Future<T> delete<T>(String path, {Map<String, dynamic>? query}) => _wrap(dio.delete(path, queryParameters: query));
 }

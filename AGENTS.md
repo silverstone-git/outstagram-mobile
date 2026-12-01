@@ -153,6 +153,10 @@ lib/
       billing_api.dart           BillingStatus/Limits/Price, /billing/status|razorpay/order|razorpay/verify, billingStatusProvider
       razorpay_checkout.dart     openRazorpay(order): native Checkout → RazorpayResult | null (cancelled) | ApiException
       paywall_sheet.dart         showPaywall / showPaywallFor: Free vs Pro table, pay button, "delete old chats" for history limits
+    i18n/                        languages (plan: docs/i18n.md): languages.dart (GET /languages, prefsProvider = synced
+                                 GET /me prefs + PATCH /me/preferences, LangSurface), question_texts.dart (POST
+                                 /i18n/questions, report), language_widgets.dart (LanguageButton, offerMakeDefault,
+                                 AiTranslatedBadge + disclaimer sheet, report dialog), languages_card.dart (Account)
     tutor/
       models.dart                ChatMessage, Citation, Quota, Skill(List), ChatThread, ThreadUsage, FavoriteEquation, TutorEvent
       sse.dart                   decodeSse: byte stream → SSE events (chunk-boundary/CRLF/UTF-8 safe)
@@ -170,6 +174,7 @@ test/tutor_test.dart             SSE decoding, stream errors (429/402/404 bodies
 test/avatar_test.dart            avatar_url parsing in every model, cache key, Avatar widget
 test/email_streak_test.dart      email-code/reset sign-in, register → confirm step, /me + 403 email_unverified, CodeField,
                                  streak parsing, reminder copy, streak widgets
+test/i18n_test.dart               prefs sync (theme too), Hinglish review texts, badge + disclaimer, report, make-default
 test/social_basics_test.dart     follow/unfollow/reject/lists/PUT /me/comment delete/post endpoints, edit form, Activity decline
 tool/exam_golden.ts              regenerates the golden fixtures with bun from ../outstagram-web (run after engine.ts changes)
 assets/brand/                    mark.svg (the logo symbol, from ../assets/01-icon-gradient.svg) + the logo kit README

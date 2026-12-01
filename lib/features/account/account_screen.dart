@@ -1,3 +1,4 @@
+import '../i18n/languages_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -76,6 +77,8 @@ class AccountScreen extends ConsumerWidget {
                         style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
                       ),
                     ),
+                    const SizedBox(height: 20),
+                    const LanguagesCard(),
                     const SizedBox(height: 20),
                     YourDataCard(username: m.username),
                   ],

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../features/i18n/languages.dart';
+
 /// Brand tokens ported from outstagram-web `src/index.css` (dark is the default, as on the web).
 abstract final class Brand {
   // dark
@@ -154,7 +156,7 @@ final lightTheme = _base(
   ),
 );
 
-/// Dark by default; remembered on the device (like the web's localStorage toggle).
+/// Dark by default; remembered on the device and synced to the account (`prefs.theme`).
 final themeModeProvider = NotifierProvider<ThemeModeController, ThemeMode>(ThemeModeController.new);
 
 class ThemeModeController extends Notifier<ThemeMode> {
@@ -169,7 +171,19 @@ class ThemeModeController extends Notifier<ThemeMode> {
     return ThemeMode.dark;
   }
 
+  /// The user's choice: kept on the device and synced to the account (the web reads it too).
   Future<void> set(ThemeMode mode) async {
+    await apply(mode);
+    try {
+      await ref.read(prefsProvider.notifier).save({'theme': mode.name});
+    } catch (_) {
+      // offline: the device keeps it; it syncs the next time the theme changes
+    }
+  }
+
+  /// Applies a theme without syncing it (used when the server's preference arrives).
+  Future<void> apply(ThemeMode mode) async {
+    if (state == mode) return;
     state = mode;
     (await SharedPreferences.getInstance()).setString(_key, mode.name);
   }

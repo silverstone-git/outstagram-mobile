@@ -14,6 +14,8 @@ import '../billing/paywall_sheet.dart';
 import '../../core/ui/math_text.dart';
 import '../exams/exam_api.dart';
 import '../../core/ui/equation_menu.dart';
+import '../i18n/language_widgets.dart';
+import '../i18n/languages.dart';
 import 'ai_options.dart';
 import 'models.dart';
 import 'tutor_api.dart';
@@ -69,6 +71,11 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
 
   bool _loading = true;
   bool _busy = false;
+
+  /// Conversation language picked here (null: the user's default tutor language).
+  String? _lang;
+
+  String get _tutorLang => _lang ?? ref.read(prefsProvider.notifier).langFor(LangSurface.tutor);
   String? _status;
   String? _error;
   List<String> _chosen = const [];
@@ -173,6 +180,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
             msg,
             skills: _chosen,
             choice: ref.read(tutorPrefsProvider).choice(ref.read(aiOptionsProvider).value),
+            lang: _tutorLang,
             cancel: cancel,
           );
       await for (final ev in stream) {
@@ -284,6 +292,8 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
         partialResults: true,
         listenMode: ListenMode.dictation,
         pauseFor: const Duration(seconds: 4),
+        // Hindi-family conversation: recognise Hindi speech (the tutor still writes Hinglish in Latin letters)
+        localeId: _tutorLang.startsWith('hi') ? 'hi_IN' : null,
       ),
     );
   }
@@ -311,6 +321,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final question = widget.question ?? _questionFromAttempt();
+    ref.watch(prefsProvider); // the default tutor language can change on another screen
     final skills = ref.watch(tutorSkillsProvider).value;
     if (skills != null && !_skillsPicked && _chosen.isEmpty) {
       _chosen = [skills.guess(question?.topic)];
@@ -336,6 +347,14 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
           ],
         ),
         actions: [
+          LanguageButton(
+            current: _tutorLang,
+            tooltip: 'Language of the conversation',
+            onSelected: (code) {
+              setState(() => _lang = code);
+              offerMakeDefault(context, ref, LangSurface.tutor, code, 'The tutor answers');
+            },
+          ),
           IconButton(
             tooltip: 'Model, thinking, your own API key',
             icon: const Icon(Icons.tune_rounded),

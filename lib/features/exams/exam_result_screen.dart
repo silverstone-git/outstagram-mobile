@@ -6,6 +6,9 @@ import '../../core/net/api_error.dart';
 import '../../core/ui/equation_menu.dart';
 import '../../core/ui/math_text.dart';
 import 'engine/engine.dart';
+import '../i18n/language_widgets.dart';
+import '../i18n/languages.dart';
+import '../i18n/question_texts.dart';
 import '../tutor/tutor_chat_screen.dart';
 import 'exam_api.dart';
 import 'exam_launcher.dart';
@@ -199,6 +202,12 @@ class _ResultViewState extends ConsumerState<ResultView> {
   _Filter _filter = _Filter.all;
   final _open = <String>{};
 
+  /// Explanations/hints language picked on this page (null: the user's default for explanations).
+  String? _lang;
+
+  /// Questions switched back to the English original ("Show original" on a translation).
+  final _original = <String>{};
+
   @override
   void initState() {
     super.initState();
@@ -227,6 +236,11 @@ class _ResultViewState extends ConsumerState<ResultView> {
     final skipped = r.originalQuestions.where((q) => !(byId[q.id]?.isAttempted ?? false)).length;
     final wrong = r.originalQuestions.length - r.correctAnswers - skipped;
     final topics = r.accuracyPerTopic.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
+    ref.watch(prefsProvider);
+    final lang = _lang ?? ref.read(prefsProvider.notifier).langFor(LangSurface.explain);
+    final texts =
+        ref.watch(questionTextsProvider(questionTextsKey(r.originalQuestions.map((q) => q.id), lang))).value ??
+        const <String, QuestionText>{};
     final pct = widget.maxScore > 0 ? (r.score / widget.maxScore).clamp(0.0, 1.0) : r.accuracy / 100;
     final items =
         [
@@ -246,6 +260,17 @@ class _ResultViewState extends ConsumerState<ResultView> {
       appBar: AppBar(
         title: Text(r.examName, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
+          LanguageButton(
+            current: lang,
+            tooltip: 'Language of explanations and hints',
+            onSelected: (code) {
+              setState(() {
+                _lang = code;
+                _original.clear();
+              });
+              offerMakeDefault(context, ref, LangSurface.explain, code, 'Explanations and hints');
+            },
+          ),
           if (widget.onRetake != null)
             IconButton(
               key: const Key('retake'),
@@ -463,6 +488,9 @@ class _ResultViewState extends ConsumerState<ResultView> {
               onToggle: () => setState(() => _open.contains(q.id) ? _open.remove(q.id) : _open.add(q.id)),
               onPick: (source, latex, display) => _equation(q, source, latex, display),
               highlight: q.id == widget.focusQuestionId ? widget.focusLatex : null,
+              text: _original.contains(q.id) ? null : texts[q.id],
+              onShowOriginal: () => setState(() => _original.add(q.id)),
+              onReport: (field) => showReportTranslation(context, ref, entityId: q.id, lang: lang, field: field),
             ),
         ],
       ),
@@ -480,7 +508,15 @@ class _ReviewCard extends StatelessWidget {
     this.onAskTutor,
     this.onPick,
     this.highlight,
+    this.text,
+    this.onShowOriginal,
+    this.onReport,
   });
+
+  /// The question's explanation/hints in the chosen language (null: English as stored).
+  final QuestionText? text;
+  final VoidCallback? onShowOriginal;
+  final void Function(String field)? onReport;
 
   /// (source: question | option | explanation, latex, display)
   final void Function(String source, String latex, bool display)? onPick;
@@ -497,6 +533,26 @@ class _ReviewCard extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final q = question, a = answer;
     final attempted = a?.isAttempted ?? false;
+    final t = text;
+    final hints = t != null && t.isTranslated('hints') ? t.hints : q.hints;
+    final explanation = t != null && t.isTranslated('explanation') ? t.explanation ?? q.explanation : q.explanation;
+    final translated = t != null && (t.isTranslated('hints') || t.isTranslated('explanation'));
+    Widget? marker(String field) => t == null || !t.isTranslated(field)
+        ? null
+        : t.aiTranslated
+        ? AiTranslatedBadge(
+            lang: t.lang,
+            onShowOriginal: onShowOriginal ?? () {},
+            onReport: () => onReport?.call(field),
+          )
+        : IconButton(
+            key: Key('report-$field'),
+            tooltip: 'Report translation',
+            visualDensity: VisualDensity.compact,
+            iconSize: 16,
+            icon: Icon(Icons.outlined_flag_rounded, color: cs.onSurfaceVariant),
+            onPressed: () => onReport?.call(field),
+          );
     final (badgeBg, badgeFg) = !attempted
         ? (cs.surfaceContainerHighest, cs.onSurfaceVariant)
         : a!.isCorrect
@@ -674,31 +730,37 @@ class _ReviewCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                  if (q.hints.isNotEmpty)
+                  if (hints.isNotEmpty)
                     Theme(
                       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
                       child: ExpansionTile(
                         tilePadding: EdgeInsets.zero,
-                        title: Text(
-                          'Hints (${q.hints.length})',
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant),
+                        title: Row(
+                          children: [
+                            Text(
+                              'Hints (${hints.length})',
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant),
+                            ),
+                            const SizedBox(width: 8),
+                            ?marker('hints'),
+                          ],
                         ),
                         children: [
-                          for (var i = 0; i < q.hints.length; i++)
+                          for (var i = 0; i < hints.length; i++)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 6),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text('${i + 1}. ', style: TextStyle(color: cs.onSurfaceVariant)),
-                                  Expanded(child: MathText(q.hints[i], style: const TextStyle(fontSize: 14))),
+                                  Expanded(child: MathText(hints[i], style: const TextStyle(fontSize: 14))),
                                 ],
                               ),
                             ),
                         ],
                       ),
                     ),
-                  if (q.explanation.trim().isNotEmpty)
+                  if (explanation.trim().isNotEmpty)
                     Container(
                       margin: const EdgeInsets.only(top: 8),
                       padding: const EdgeInsets.all(12),
@@ -709,18 +771,33 @@ class _ReviewCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Explanation',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.onSurfaceVariant),
+                          Row(
+                            children: [
+                              Text(
+                                'Explanation',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.onSurfaceVariant),
+                              ),
+                              const Spacer(),
+                              ?marker('explanation'),
+                            ],
                           ),
                           const SizedBox(height: 4),
                           MathText(
-                            q.explanation,
+                            explanation,
                             style: const TextStyle(fontSize: 14, height: 1.4),
                             onPickEquation: onPick == null ? null : (l, d) => onPick!('explanation', l, d),
                             highlight: highlight,
                           ),
                         ],
+                      ),
+                    ),
+                  if (translated && !t.aiTranslated)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        key: const Key('show-original'),
+                        onPressed: onShowOriginal,
+                        child: const Text('Show original (English)'),
                       ),
                     ),
                   if (onAskTutor != null)
