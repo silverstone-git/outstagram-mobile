@@ -12,6 +12,7 @@ class Me {
     required this.emailVerified,
     this.verificationRequired = true,
     this.avatar,
+    this.prefs = const {},
   });
 
   factory Me.fromJson(Map<String, dynamic> j) => Me(
@@ -21,6 +22,7 @@ class Me {
     emailVerified: j['email_verified'] == true,
     verificationRequired: j['verification_required'] != false,
     avatar: j['avatar_url'] as String?,
+    prefs: j['prefs'] is Map ? Map<String, dynamic>.from(j['prefs'] as Map) : const {},
   );
 
   final int userId;
@@ -28,6 +30,9 @@ class Me {
   final String email;
   final bool emailVerified;
   final String? avatar;
+
+  /// Synced preferences (`lang`, `explain_lang`, `tutor_lang`, `theme`, ...): see features/i18n/prefs.dart.
+  final Map<String, dynamic> prefs;
 
   /// The server refuses posting / uploads / the tutor until the email is confirmed.
   final bool verificationRequired;
