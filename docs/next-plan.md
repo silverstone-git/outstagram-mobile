@@ -1,5 +1,9 @@
 # Next plan: web parity + video compression (written 2026-11-25)
 
+> **Status 2026-12-01:** track A is **done** (the web has decline, edit profile, comment delete and user search;
+> the user checked them). Track B (video compression) is still open. The next big feature is languages:
+> `docs/i18n.md`. Track A is kept below for reference.
+
 Two independent tracks. The server already has every endpoint the web needs (outstagram-server PRs #9–#14),
 so track A is web-only. Track B is app-only (plus one optional server tweak). Each step lists files,
 the approach, how to test, and how it ships. Rough sizes assume one focused session per track.
@@ -97,5 +101,5 @@ typical 30–60 s phone clip fits Pro, and Contributor uploads are fast.
 ---
 
 ## Order
-1. A (quick, visible to web users) → deploy.
+1. ~~A (quick, visible to web users) → deploy.~~ Done.
 2. B1–B3 behind a debug flag → on-device QA → B4/B5 → release APK.
