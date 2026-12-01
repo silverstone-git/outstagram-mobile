@@ -7,6 +7,9 @@ import 'package:go_router/go_router.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../core/ui/math_text.dart';
+import '../i18n/language_widgets.dart';
+import '../i18n/languages.dart';
+import '../i18n/question_texts.dart';
 import 'engine/engine.dart';
 import 'exam_figure.dart';
 import 'exam_session.dart';
@@ -210,6 +213,14 @@ class _ExamRunnerScreenState extends ConsumerState<ExamRunnerScreen> with Widget
                 ),
               ),
             ),
+            LanguageButton(
+              tooltip: 'Exam language',
+              current: examLangOf(ref, s),
+              onSelected: (code) {
+                ref.read(examSessionProvider.notifier).setLang(code);
+                offerMakeDefault(context, ref, LangSurface.exam, code, 'Exams');
+              },
+            ),
             TextButton(onPressed: () => _confirmSubmit(s), child: const Text('Finish')),
           ],
           bottom: PreferredSize(
@@ -305,6 +316,14 @@ class _QuestionPageState extends ConsumerState<_QuestionPage> {
     final a = s.answerFor(q.id);
     final section = sectionOf(s.config, q.id);
     final isCurrent = s.index == widget.index;
+    final examLang = examLangOf(ref, s);
+    final lang = s.questionLangs[q.id] ?? examLang;
+    // English answers without a call; a failed fetch (offline) falls back to English too.
+    final texts = examLang == 'en' ? null : ref.watch(questionTextsProvider(examTextsKey(s, examLang))).value;
+    final t = lang == 'en' ? null : texts?[q.id];
+    final stem = t != null && t.isTranslated('question') ? t.question! : q.question;
+    final shown = t != null && t.translated.isNotEmpty;
+    final canSwitch = examLang != 'en' && (texts?[q.id]?.translated.isNotEmpty ?? false);
 
     // Inputs only act on the page that is showing (the controller edits the current question).
     void guard(VoidCallback f) {
@@ -347,17 +366,38 @@ class _QuestionPageState extends ConsumerState<_QuestionPage> {
           ],
         ),
         const SizedBox(height: 4),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
-            onPressed: () => guard(() {
-              HapticFeedback.lightImpact();
-              c.toggleFlag();
-            }),
-            style: TextButton.styleFrom(foregroundColor: a.isFlagged ? cs.tertiary : cs.onSurfaceVariant),
-            icon: Icon(a.isFlagged ? Icons.flag_rounded : Icons.outlined_flag_rounded, size: 20),
-            label: Text(a.isFlagged ? 'Flagged' : 'Flag for review'),
-          ),
+        Row(
+          children: [
+            if (canSwitch)
+              TextButton.icon(
+                key: const Key('question-language'),
+                onPressed: () => c.setQuestionLang(q.id, lang == 'en' ? null : 'en'),
+                icon: const Icon(Icons.translate_rounded, size: 18),
+                label: Text(
+                  lang == 'en'
+                      ? 'Show in ${languageOf(ref.watch(languagesProvider).value, examLang).name}'
+                      : 'Show in English',
+                ),
+              ),
+            if (shown && t.aiTranslated) ...[
+              const SizedBox(width: 4),
+              AiTranslatedBadge(
+                lang: lang,
+                onShowOriginal: () => c.setQuestionLang(q.id, 'en'),
+                onReport: () => showReportTranslation(context, ref, entityId: q.id, lang: lang, field: 'question'),
+              ),
+            ],
+            const Spacer(),
+            TextButton.icon(
+              onPressed: () => guard(() {
+                HapticFeedback.lightImpact();
+                c.toggleFlag();
+              }),
+              style: TextButton.styleFrom(foregroundColor: a.isFlagged ? cs.tertiary : cs.onSurfaceVariant),
+              icon: Icon(a.isFlagged ? Icons.flag_rounded : Icons.outlined_flag_rounded, size: 20),
+              label: Text(a.isFlagged ? 'Flagged' : 'Flag for review'),
+            ),
+          ],
         ),
         Card(
           margin: EdgeInsets.zero,
@@ -366,7 +406,7 @@ class _QuestionPageState extends ConsumerState<_QuestionPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                MathText(q.question, style: const TextStyle(fontSize: 16, height: 1.45)),
+                MathText(stem, style: const TextStyle(fontSize: 16, height: 1.45)),
                 for (final img in q.stemImages) ...[const SizedBox(height: 12), ExamFigure(img)],
               ],
             ),
@@ -387,6 +427,7 @@ class _QuestionPageState extends ConsumerState<_QuestionPage> {
             _OptionTile(
               letter: i < _letters.length ? _letters[i] : '${i + 1}',
               option: q.shuffledOptions[i],
+              text: t?.optionText(q.shuffledOptions[i].label),
               multi: q.type == QuestionType.msq,
               selected: q.type == QuestionType.msq
                   ? (a.labels ?? const []).contains(q.shuffledOptions[i].label)
@@ -424,6 +465,7 @@ class _OptionTile extends StatelessWidget {
   const _OptionTile({
     required this.letter,
     required this.option,
+    this.text,
     required this.multi,
     required this.selected,
     required this.onTap,
@@ -431,6 +473,7 @@ class _OptionTile extends StatelessWidget {
 
   final String letter;
   final Option option;
+  final String? text; // the option in the question's language (null: English)
   final bool multi;
   final bool selected;
   final VoidCallback onTap;
@@ -484,7 +527,7 @@ class _OptionTile extends StatelessWidget {
                           children: [
                             if (!option.figureOnly)
                               MathText(
-                                option.value,
+                                text ?? option.value,
                                 style: const TextStyle(fontSize: 15, height: 1.35),
                                 displayInline: true,
                               ),
@@ -642,3 +685,11 @@ class _Palette extends ConsumerWidget {
     );
   }
 }
+
+/// The language the whole exam is shown in: what the student picked in this exam, else their exam default.
+String examLangOf(WidgetRef ref, ExamSession s) =>
+    s.lang ?? ref.watch(prefsProvider.notifier).langFor(LangSurface.exam);
+
+/// Stems and options of every question of the running exam in one language (one call, cached while it's watched).
+QuestionTextsKey examTextsKey(ExamSession s, String lang) =>
+    questionTextsKey([for (final q in s.questions) q.id], lang, fields: const ['question', 'options']);

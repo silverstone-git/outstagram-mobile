@@ -10,6 +10,7 @@ import 'package:outstagram/core/net/api_client.dart';
 import 'package:outstagram/features/account/account_api.dart';
 import 'package:outstagram/features/exams/engine/engine.dart';
 import 'package:outstagram/features/exams/exam_result_screen.dart';
+import 'package:outstagram/features/exams/exam_session.dart';
 import 'package:outstagram/features/i18n/languages.dart';
 import 'package:outstagram/features/i18n/question_texts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -63,30 +64,36 @@ const languagesJson = {
 
 Router serverWith({Map<String, dynamic> prefs = const {'lang': 'hi-Latn'}}) => Router({
   'GET /languages': (200, languagesJson),
-  'PATCH /me/preferences': (200, {
-    'prefs': {...prefs, 'explain_lang': 'en'},
-  }),
+  'PATCH /me/preferences': (
+    200,
+    {
+      'prefs': {...prefs, 'explain_lang': 'en'},
+    },
+  ),
   'POST /translations/report': (200, {'reported': true, 'reports': 1, 'hidden': false}),
-  'POST /i18n/questions': (200, {
-    'lang': 'hi-Latn',
-    'questions': {
-      'q1': {
-        'lang': 'hi-Latn',
-        'fields': {
-          'explanation': r'Gravity $m$ par lagti hai.',
-          'hints': ['Weight socho.'],
+  'POST /i18n/questions': (
+    200,
+    {
+      'lang': 'hi-Latn',
+      'questions': {
+        'q1': {
+          'lang': 'hi-Latn',
+          'fields': {
+            'explanation': r'Gravity $m$ par lagti hai.',
+            'hints': ['Weight socho.'],
+          },
+          'translated': ['explanation', 'hints'],
+          'ai_translated': false,
         },
-        'translated': ['explanation', 'hints'],
-        'ai_translated': false,
-      },
-      'p1': {
-        'lang': 'hi-Latn',
-        'fields': {'explanation': 'Field zero hai.'},
-        'translated': ['explanation'],
-        'ai_translated': true,
+        'p1': {
+          'lang': 'hi-Latn',
+          'fields': {'explanation': 'Field zero hai.'},
+          'translated': ['explanation'],
+          'ai_translated': true,
+        },
       },
     },
-  }),
+  ),
 });
 
 ExamResult result() => ExamResult.fromJson({
@@ -178,8 +185,13 @@ void main() {
       overrides: [
         apiProvider.overrideWithValue(apiWith(r)),
         meProvider.overrideWith(
-          (ref) async =>
-              Me(userId: 1, username: 'a', email: 'a@x', emailVerified: true, prefs: {'lang': 'hi-Latn', 'tutor_lang': 'en'}),
+          (ref) async => Me(
+            userId: 1,
+            username: 'a',
+            email: 'a@x',
+            emailVerified: true,
+            prefs: {'lang': 'hi-Latn', 'tutor_lang': 'en'},
+          ),
         ),
       ],
     );
@@ -286,5 +298,51 @@ void main() {
     await t.pumpWidget(app(r, prefs: {'lang': 'en'}));
     await settle(t);
     expect(r.bodies['POST /i18n/questions'], isNull);
+  });
+
+  test('exam runner: translated options are matched to shuffled options by label', () {
+    final t = QuestionText.fromJson({
+      'lang': 'hi-Latn',
+      'translated': ['question', 'options'],
+      'option_labels': [3, 1, 2],
+      'fields': {
+        'question': 'Kaunsa?',
+        'options': ['teen', 'ek', 'do'],
+      },
+    });
+    expect(t.optionText(1), 'ek');
+    expect(t.optionText(3), 'teen');
+    expect(t.optionText(9), isNull);
+    final untranslated = QuestionText.fromJson({
+      'lang': 'en',
+      'translated': <String>[],
+      'option_labels': [1, 2],
+      'fields': {
+        'options': ['a', 'b'],
+      },
+    });
+    expect(untranslated.optionText(1), isNull);
+  });
+
+  test('exam session keeps the exam language and per-question overrides across a restart', () {
+    final s = ExamSession(
+      config: ExamConfig.fromJson({'name': 'x', 'questions': <Object>[]}),
+      examId: null,
+      questions: const [],
+      answers: const {},
+      timers: const {},
+      index: 0,
+      startedAtMs: 0,
+      leftApp: 0,
+      lang: 'hi-Latn',
+      questionLangs: const {'q1': 'en'},
+    );
+    final back = ExamSession.fromJson(jsonDecode(jsonEncode(s.toJson())) as Map<String, dynamic>);
+    expect(back.lang, 'hi-Latn');
+    expect(back.questionLangs, {'q1': 'en'});
+    final plain = ExamSession.fromJson(
+      jsonDecode(jsonEncode(s.copyWith(lang: 'en', questionLangs: const {}).toJson())) as Map<String, dynamic>,
+    );
+    expect(plain.questionLangs, isEmpty);
   });
 }
