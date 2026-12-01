@@ -227,6 +227,7 @@ class _Equations extends ConsumerWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         content: const Text('Equation removed'),
+        persist: false,
         action: SnackBarAction(
           label: 'Undo',
           onPressed: () async {

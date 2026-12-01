@@ -58,6 +58,9 @@ void offerMakeDefault(BuildContext context, WidgetRef ref, LangSurface surface, 
     ..showSnackBar(
       SnackBar(
         content: Text('$what in ${l.name}'),
+        // A SnackBar with an action stays until dismissed by default (Flutter 3.29+); this is a hint, let it go.
+        persist: false,
+        duration: const Duration(seconds: 6),
         action: SnackBarAction(
           label: 'Make this my default',
           onPressed: () async {

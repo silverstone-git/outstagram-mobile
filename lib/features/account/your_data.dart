@@ -47,6 +47,7 @@ class _YourDataCardState extends ConsumerState<YourDataCard> {
         HapticFeedback.mediumImpact();
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text('Saved to Downloads/$name'),
+          persist: false,
           action: SnackBarAction(label: 'Share', onPressed: share),
         ));
       } else {
