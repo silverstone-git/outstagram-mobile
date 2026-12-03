@@ -18,6 +18,14 @@ void main() {
     expect(pgTrack.school, isFalse);
   });
 
+  test('Class 12 humanities and commerce subjects', () {
+    final cuet = trackById('cuet_ug');
+    expect(cuet.subjects, contains('cuet_ug_political_science'));
+    expect(cuet.subjectName('cuet_ug_political_science'), 'Political Science');
+    expect(trackById('cbse_board_exam_12').subjects, contains('cbse_board_exam_12_accountancy'));
+    expect(trackOfGroup('cuet_ug_sociology')?.id, 'cuet_ug');
+  });
+
   test('subject names', () {
     final t = trackById('cbse_board_exam_10');
     expect(t.subjects.map(t.subjectName).toList(), ['Science', 'Maths', 'Social Science']);
