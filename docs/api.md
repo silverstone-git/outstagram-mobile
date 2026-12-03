@@ -116,6 +116,8 @@ Quirks:
 | Call | Notes |
 |---|---|
 | `GET /api/question_bank/sample?topic=<slug>&count=n` | no auth needed; slug = topic name lower-cased, spaces → `_` |
+| `GET /api/question_bank/group_sample?group=<group>&count=n&types=MCQ,NAT` | no auth; questions spread over a whole topic group (`neet_ug_biology`); school subject practice |
+| `GET /api/exam_presets` → `GET /api/exam_presets/{id}/build` | published admin presets; `build` returns `{sections: [{id, name, marking, maxAttempts, allowedTypes, questions, short}]}` sampled by the server |
 | `GET /pariksha?page=n` | community exams, 10 per page: `{exam_id, exam_title, datetime_uploaded}` |
 | `GET /pariksha/{id}` | `sections` (newer) or `exam_json_str` (a question list or a full config) |
 | `POST /exam-attempts` | `{exam_id?, exam_title, score, max_score, accuracy, total_questions, total_time_seconds, result}`; `result` is the web's `ExamResult` JSON (≤ 2 MB). The app writes the same shape, so attempts open on both clients |

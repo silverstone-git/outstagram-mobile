@@ -15,6 +15,8 @@ import '../streak/streak_visuals.dart';
 
 export 'exam_launcher.dart' show compactButton;
 import 'exam_session.dart';
+import 'tracks.dart';
+import '../i18n/languages.dart' show prefsProvider;
 import 'package:outstagram/core/l10n/tr.dart';
 
 final attemptsProvider = FutureProvider.autoDispose<List<AttemptSummary>>(
@@ -30,6 +32,12 @@ final misconceptionsProvider = FutureProvider.autoDispose<MisconceptionReport>(
   (ref) => ref.watch(examApiProvider).myMisconceptions(),
 );
 final pyqPapersProvider = FutureProvider.autoDispose<List<PyqPaper>>((ref) => ref.watch(examApiProvider).pyqPapers());
+final serverPresetsProvider = FutureProvider.autoDispose<List<ServerPreset>>(
+  (ref) => ref.watch(examApiProvider).serverPresets(),
+);
+
+/// The exam the student prepares for (synced preference `exam_track`; PG physics until they pick one).
+final examTrackProvider = Provider<ExamTrack>((ref) => trackById(ref.watch(prefsProvider)['exam_track'] as String?));
 
 /// Where the Exams tab draws questions from: AI-generated practice (default) or real past papers.
 enum ExamsMode { ai, pyq }
@@ -151,6 +159,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
     ref.invalidate(savedSessionProvider);
     ref.invalidate(misconceptionsProvider);
     ref.invalidate(reviewStatusProvider);
+    ref.invalidate(serverPresetsProvider);
     ref.read(streakProvider.notifier).reload();
     try {
       await Future.wait([ref.refresh(attemptsProvider.future), ref.refresh(communityExamsProvider.future)]);
@@ -229,6 +238,125 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
     ];
   }
 
+  Future<void> _pickTrack(ExamTrack t) async {
+    try {
+      await ref.read(prefsProvider.notifier).save({'exam_track': t.id});
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
+  /// AI practice for the chosen exam: PG physics keeps its subject lists and built-in mocks; school exams
+  /// (NEET, JEE, CUET, CBSE) practise whole subjects and take the admin-made full and mini mocks.
+  List<Widget> _aiPractice(ExamApi api, ColorScheme cs) {
+    final track = ref.watch(examTrackProvider);
+    final presets = ref.watch(serverPresetsProvider);
+    final mine = (presets.value ?? const <ServerPreset>[]).where((p) => trackOfGroup(p.group)?.id == track.id).toList();
+    Widget presetCard(ServerPreset p) => Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(p.description.isNotEmpty ? p.description : tr('{n} min', {'n': p.durationMinutes})),
+        trailing: _busy == 'server:${p.id}' ? const _Spinner() : const Icon(Icons.chevron_right_rounded),
+        enabled: _busy == null,
+        onTap: () => _start('server:${p.id}', () => api.buildPreset(p)),
+      ),
+    );
+    return [
+      const SizedBox(height: 16),
+      Text(tr('Preparing for'), style: TextStyle(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 8),
+      SizedBox(
+        height: 40,
+        child: ListView(
+          key: const Key('exam-tracks'),
+          scrollDirection: Axis.horizontal,
+          children: [
+            for (final t in examTracks)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(t.title),
+                  selected: t.id == track.id,
+                  onSelected: _busy != null || t.id == track.id ? null : (_) => _pickTrack(t),
+                ),
+              ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 4),
+      Text(track.blurb, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+      const SizedBox(height: 16),
+      _DailyReviewCard(
+        busy: _busy == 'review',
+        onTap: _busy != null ? null : () => _start('review', () => api.reviewSession()),
+      ),
+      if (!track.school) ...[
+        _Section(icon: Icons.bolt_rounded, title: tr('Quick practice'), hint: tr('10 questions · 30 min')),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final s in subjects)
+              ActionChip(
+                avatar: _busy == 'practice:$s' ? const _Spinner() : null,
+                label: Text(s),
+                onPressed: _busy != null ? null : () => _start('practice:$s', () => api.practice(s)),
+              ),
+          ],
+        ),
+        _Section(icon: Icons.timer_outlined, title: tr('Full mock tests')),
+        for (final p in ExamPreset.values)
+          Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ListTile(
+              title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text('${p.blurb} · ${p.minutes ~/ 60}h'),
+              trailing: _busy == 'preset:${p.id}' ? const _Spinner() : const Icon(Icons.chevron_right_rounded),
+              enabled: _busy == null,
+              onTap: () => _start('preset:${p.id}', () => api.preset(p)),
+            ),
+          ),
+        ...mine.map(presetCard),
+      ] else ...[
+        _Section(
+          icon: Icons.bolt_rounded,
+          title: tr('Practise a subject'),
+          hint: tr('10 questions · 15 min · no minus marks'),
+        ),
+        Text(
+          tr('Every question comes with a step-by-step explanation, and the AI tutor can help with any you get wrong.'),
+          style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final g in track.subjects)
+              ActionChip(
+                avatar: _busy == 'group:$g' ? const _Spinner() : null,
+                label: Text(track.subjectName(g)),
+                onPressed: _busy != null
+                    ? null
+                    : () => _start('group:$g', () => api.groupPractice(g, track.subjectName(g))),
+              ),
+          ],
+        ),
+        _Section(icon: Icons.timer_outlined, title: tr('Mock tests')),
+        if (presets.isLoading)
+          const Padding(padding: EdgeInsets.all(16), child: Center(child: _Spinner()))
+        else if (mine.isEmpty)
+          Text(
+            tr('Mock tests for {exam} are on their way. Practise subjects meanwhile!', {'exam': track.title}),
+            style: TextStyle(color: cs.onSurfaceVariant),
+          )
+        else
+          ...mine.map(presetCard),
+      ],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final api = ref.watch(examApiProvider);
@@ -275,38 +403,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
               onSelectionChanged: (s) => _setMode(s.first),
             ),
             if (_mode == ExamsMode.pyq) ..._pastPapers(api, cs),
-            if (_mode == ExamsMode.ai) ...[
-              const SizedBox(height: 16),
-              _DailyReviewCard(
-                busy: _busy == 'review',
-                onTap: _busy != null ? null : () => _start('review', () => api.reviewSession()),
-              ),
-              _Section(icon: Icons.bolt_rounded, title: tr('Quick practice'), hint: tr('10 questions · 30 min')),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final s in subjects)
-                    ActionChip(
-                      avatar: _busy == 'practice:$s' ? const _Spinner() : null,
-                      label: Text(s),
-                      onPressed: _busy != null ? null : () => _start('practice:$s', () => api.practice(s)),
-                    ),
-                ],
-              ),
-              _Section(icon: Icons.timer_outlined, title: tr('Full mock tests')),
-              for (final p in ExamPreset.values)
-                Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text('${p.blurb} · ${p.minutes ~/ 60}h'),
-                    trailing: _busy == 'preset:${p.id}' ? const _Spinner() : const Icon(Icons.chevron_right_rounded),
-                    enabled: _busy == null,
-                    onTap: () => _start('preset:${p.id}', () => api.preset(p)),
-                  ),
-                ),
-            ],
+            if (_mode == ExamsMode.ai) ..._aiPractice(api, cs),
             _Section(icon: Icons.history_rounded, title: tr('Your attempts')),
             _AsyncList(
               value: ref.watch(attemptsProvider),
