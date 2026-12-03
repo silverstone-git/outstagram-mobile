@@ -156,6 +156,26 @@ class Attempt {
   final ExamResult result;
 }
 
+/// An admin-made exam pattern (outsie `exampreset`), built into a paper by the server.
+class ServerPreset {
+  const ServerPreset({required this.id, required this.name, required this.description, required this.group,
+      required this.durationMinutes});
+
+  factory ServerPreset.fromJson(Map<String, dynamic> j) => ServerPreset(
+    id: '${j['preset_id']}',
+    name: '${j['name'] ?? ''}',
+    description: '${j['description'] ?? ''}',
+    group: '${j['group'] ?? ''}',
+    durationMinutes: (j['duration_minutes'] as num?)?.toInt() ?? 60,
+  );
+
+  final String id;
+  final String name;
+  final String description;
+  final String group;
+  final int durationMinutes;
+}
+
 class ExamApi {
   ExamApi(this._api);
 
@@ -173,6 +193,48 @@ class ExamApi {
   Future<ExamConfig> preset(ExamPreset p) => generatePresetExam(p, _sampler);
 
   Future<ExamConfig> practice(String subject) => generatePracticeExam(subject, _sampler);
+
+  /// Published admin presets (`GET /api/exam_presets`): JEE / NEET / CUET / CBSE full papers and mini mocks.
+  Future<List<ServerPreset>> serverPresets() async => [
+    for (final e in await _api.get<List<dynamic>>('/api/exam_presets'))
+      ServerPreset.fromJson(Map<String, dynamic>.from(e as Map)),
+  ];
+
+  /// A preset's paper, sampled by the server (sections may span several subject groups).
+  Future<ExamConfig> buildPreset(ServerPreset p) async {
+    final d = await _api.get<Map<String, dynamic>>('/api/exam_presets/${Uri.encodeComponent(p.id)}/build');
+    final sections = d['sections'] as List? ?? const [];
+    final n = sections.fold<int>(0, (a, s) => a + (((s as Map)['questions'] as List?)?.length ?? 0));
+    if (n == 0) throw StateError(tr('Questions for this test are still being added. Try a subject practice instead.'));
+    return normalizeExamConfig(ExamConfig.fromJson({
+      'name': p.name,
+      'sections': sections,
+      'settings': {
+        'timerHours': p.durationMinutes ~/ 60,
+        'timerMinutes': p.durationMinutes % 60,
+        'shuffleQuestions': true,
+        'shuffleOptions': true,
+      },
+    }));
+  }
+
+  /// Quick practice from a whole topic group (`neet_ug_biology`): [count] questions, no negative marking.
+  Future<ExamConfig> groupPractice(String group, String title, {int count = 10, int minutes = 15}) async {
+    final qs = await _api.get<List<dynamic>>('/api/question_bank/group_sample', query: {'group': group, 'count': count});
+    if (qs.isEmpty) throw StateError(tr('Questions for {subject} are still being added. Check back soon!', {'subject': title}));
+    return normalizeExamConfig(ExamConfig.fromJson({
+      'name': tr('{subject} practice', {'subject': title}),
+      'sections': [
+        {
+          'id': 'practice-$group',
+          'name': title,
+          'questions': qs,
+          'marking': {'positive': 1, 'negative': 0},
+        },
+      ],
+      'settings': {'timerMinutes': minutes, 'shuffleQuestions': true, 'shuffleOptions': true},
+    }));
+  }
 
   /// The daily streak quiz: 5 questions from the user's subject, 5 minutes, no negative marking.
   Future<ExamConfig> popQuiz(String subject) async {

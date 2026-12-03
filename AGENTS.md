@@ -67,7 +67,7 @@ advantages (see `PLAN.md` §5).
 | P1 Auth | Password + register, native Google, PKCE browser fallback, refresh tokens | ✅ done (Google sign-in verified on device 2026-11-24: Web client as `serverClientId` + Android client with the debug SHA-1) |
 | P1b Email | 6-digit email codes + magic links: sign-in, forgot/change password, confirm email (onboarding step with "Do it later"), change email; posting/uploads/tutor need a confirmed email | ✅ done (user QA on device 2026-12-01: codes arrive, links open the app) |
 | P2 Social | Feed/Explore, post card, likes, comments, search, profiles, follow requests, composer; unfollow, decline, follower lists, edit profile, delete comment, post page, zoom, video | ✅ done (user QA 2026-12-01). Missing: report/block, "liked by" (`docs/TODO.md` §2) |
-| P3 Exams | Dart port of the Pariksha engine, presets, practice, community exams (paged), runner, results, history, retake, daily review, figures | ✅ done (server presets not listed yet) |
+| P3 Exams | Dart port of the Pariksha engine, presets, practice, community exams (paged), runner, results, history, retake, daily review, figures | ✅ done. School exams (2026-12-04): exam track picker (synced `exam_track`), subject practice (`group_sample`), server presets built by outsie (`tracks.dart`) |
 | P4 AI tutor | SSE streaming, Markdown + LaTeX, skills, quota, library, saved equations, voice input, model/thinking/BYOK | ✅ done |
 | P5 Paywall | 429/402/403/413 → upgrade sheet; Free / Pro ₹99 / Contributor ₹499; Razorpay | ✅ done (prod on **live** keys; user paid through it 2026-12-01) |
 | P6 Mobile extras | Share-target, result cards, App Links, offline packs, streak widget, local alerts, shortcuts | ✅ done; push dropped (no Firebase) |
@@ -142,6 +142,7 @@ lib/
       exam_api.dart              question bank sampling, community exams, /exam-attempts
       exam_session.dart          running exam (Notifier) autosaved to shared_preferences (exam_session_v1); resume
       exams_home_screen.dart     streak card, resume card, quick practice, mocks, attempts, community
+      tracks.dart                exam tracks (PG physics, NEET, JEE, CUET, CBSE 12/10) ↔ topic groups `<track>_<subject>`
       exam_launcher.dart         launchExam(): discard-unfinished dialog → load → runner (Exams tab and pop quiz); compactButton
       offline_packs.dart         OfflinePacks (saved subjects), offlineAwareSampler, PendingAttempts (upload later, taken_at)
       offline_packs_screen.dart  /exams/offline: save/refresh/remove packs, pending uploads
