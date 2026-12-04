@@ -329,6 +329,9 @@ class ExamApi {
       AttemptSummary.fromJson(Map<String, dynamic>.from(a as Map)),
   ];
 
+  /// Removes one attempt from the history (its review chat and saved answers go with it).
+  Future<void> deleteAttempt(String id) => _api.delete<dynamic>('/exam-attempts/$id');
+
   Future<Attempt> attempt(String id) async {
     final d = await _api.get<Map<String, dynamic>>('/exam-attempts/$id');
     return Attempt(AttemptSummary.fromJson(d), ExamResult.fromJson(Map<String, dynamic>.from(d['result'] as Map)));

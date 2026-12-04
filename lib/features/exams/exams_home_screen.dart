@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -79,6 +80,29 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
   String _pyqExam = '';
   final _moreAttempts = _More<AttemptSummary>();
   final _moreCommunity = _More<CommunityExam>();
+  String? _revealed; // attempt whose delete button is showing (long press)
+  final _deleted = <String>{}; // hidden right away, before the list reloads
+
+  Future<void> _deleteAttempt(ExamApi api, AttemptSummary a) async {
+    setState(() {
+      _revealed = null;
+      _deleted.add(a.id);
+    });
+    try {
+      await api.deleteAttempt(a.id);
+      if (!mounted) return;
+      _moreAttempts.items.removeWhere((x) => x.id == a.id);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(tr('Attempt deleted')), persist: false));
+      ref.invalidate(attemptsProvider);
+      ref.invalidate(misconceptionsProvider);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _deleted.remove(a.id));
+      showError(context, e);
+    }
+  }
 
   Future<void> _loadMore<T>(
     _More<T> m,
@@ -155,6 +179,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
     setState(() {
       _moreAttempts.reset();
       _moreCommunity.reset();
+      _revealed = null;
     });
     ref.invalidate(savedSessionProvider);
     ref.invalidate(misconceptionsProvider);
@@ -417,28 +442,58 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
               value: ref.watch(attemptsProvider),
               empty: tr('No attempts yet. Finished exams show up here for review.'),
               builder: (first) => [
-                for (final a in [...first, ..._moreAttempts.items])
+                for (final a in [...first, ..._moreAttempts.items].where((a) => !_deleted.contains(a.id)))
                   ListTile(
+                    key: ValueKey('attempt-${a.id}'),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                    selected: _revealed == a.id,
                     title: Text(a.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                     subtitle: Text(
                       tr('{p0} · {p1} Qs · {p2}% accuracy', {'p0': DateFormat.yMMMd().format(a.takenAt), 'p1': a.totalQuestions, 'p2': a.accuracy.round()}),
                     ),
-                    trailing: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: fmtScore(a.score),
-                            style: const TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          TextSpan(
-                            text: '/${fmtScore(a.maxScore)}',
-                            style: TextStyle(color: cs.onSurfaceVariant),
-                          ),
-                        ],
+                    trailing: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      transitionBuilder: (child, anim) => ClipRect(
+                        child: SlideTransition(
+                          position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(anim),
+                          child: FadeTransition(opacity: anim, child: child),
+                        ),
                       ),
+                      child: _revealed == a.id
+                          ? FilledButton.icon(
+                              key: const ValueKey('delete'),
+                              style: FilledButton.styleFrom(backgroundColor: cs.error, foregroundColor: cs.onError),
+                              onPressed: () => _deleteAttempt(api, a),
+                              icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                              label: Text(tr('Delete')),
+                            )
+                          : Text.rich(
+                              key: const ValueKey('score'),
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: fmtScore(a.score),
+                                    style: const TextStyle(fontWeight: FontWeight.w800),
+                                  ),
+                                  TextSpan(
+                                    text: '/${fmtScore(a.maxScore)}',
+                                    style: TextStyle(color: cs.onSurfaceVariant),
+                                  ),
+                                ],
+                              ),
+                            ),
                     ),
-                    onTap: () => context.push('/exam/attempt/${a.id}'),
+                    onLongPress: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _revealed = _revealed == a.id ? null : a.id);
+                    },
+                    onTap: () {
+                      if (_revealed != null) {
+                        setState(() => _revealed = null); // tap away hides the delete button
+                        return;
+                      }
+                      context.push('/exam/attempt/${a.id}');
+                    },
                   ),
                 ?_moreTile(
                   _moreAttempts,
