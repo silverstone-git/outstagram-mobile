@@ -192,31 +192,42 @@ class _ExamRunnerScreenState extends ConsumerState<ExamRunnerScreen> with Widget
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(s.config.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15)),
-              Text(
-                tr('{p0}/{p1} answered', {'p0': s.answeredCount, 'p1': s.questions.length}),
-                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant, fontWeight: FontWeight.w500),
+              // The timer lives on this second line (not in the actions) so the exam name keeps its width.
+              Row(
+                children: [
+                  Semantics(
+                    label: tr('Time remaining'),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: low ? cs.error.withValues(alpha: 0.18) : cs.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        formatTime(left),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          fontWeight: FontWeight.w700,
+                          color: low ? cs.error : null,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      tr('{p0}/{p1} answered', {'p0': s.answeredCount, 'p1': s.questions.length}),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant, fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
           actions: [
-            Semantics(
-              label: tr('Time remaining'),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: low ? cs.error.withValues(alpha: 0.18) : cs.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  formatTime(left),
-                  style: TextStyle(
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                    fontWeight: FontWeight.w700,
-                    color: low ? cs.error : null,
-                  ),
-                ),
-              ),
-            ),
             LanguageButton(
               tooltip: tr('Exam language'),
               current: examLangOf(ref, s),

@@ -837,11 +837,12 @@ class _Stat extends StatelessWidget {
             children: [
               Icon(icon, size: 14, color: color),
               const SizedBox(width: 4),
+              // Labels get long in some languages; shrink them rather than cut them off.
               Flexible(
-                child: Text(
-                  label,
-                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-                  overflow: TextOverflow.ellipsis,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(label, maxLines: 1, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
                 ),
               ),
             ],
