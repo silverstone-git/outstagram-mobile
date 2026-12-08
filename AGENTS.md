@@ -102,6 +102,8 @@ lib/
       api_client.dart            dioProvider + AuthInterceptor (pre-expiry refresh, 401 → refresh → retry once), Api wrapper
       api_error.dart             ApiException (FastAPI detail parsing, isPaywall, isNetwork)
       json_cache.dart            JsonCache: first page of feed/explore/profile posts on disk (stale-while-revalidate), cleared on account change
+    offline/figure_cache.dart    FigureCache: question images/SVG figures (own cache, 1 year); ExamFigure reads from it
+    offline/offline_extras.dart  OfflineExtras.keep(questions): figures + translations (QuestionTextStore) for anything saved
     platform.dart                MainActivity channel `outstagram/platform`: SDK level (systemConfirmsCopy), saveToDownloads (MediaStore)
     ui/
       math_text.dart             MathText: inline/display LaTeX (flutter_math_fork), web-compatible clean-up; onPickEquation, highlight
@@ -149,6 +151,9 @@ lib/
       offline_packs_screen.dart  /exams/offline: PG packs, school subjects, saved mocks/past papers/community exams, pending uploads
       offline_library.dart       OfflineLibrary: school topic-group pools (group_sample ×4, de-duplicated) and whole saved
                                  papers; onlineOr() = server first, saved copy when offline (groupPractice/buildPreset/pyqPaper/communityExam)
+                                 QuizStash: 40 pop-quiz questions per subject (refreshed every 3 days) for an offline streak
+      attempt_store.dart         AttemptStore: last 40 attempts (list + detail) on disk, so history and reviews open offline;
+                                 cleared on account change. Pending (offline) attempts have ids `pending:<micros>`
     schedule/                    scheduled exams + purple streak (server: src/repository/schedules.py):
       schedule_api.dart          ExamPlan, schedulesProvider (GET/POST/PUT/DELETE /me/schedules), PlanReminders (weekly local
                                  notifications, ids 7300–7369 → /exams/schedules?run=<id>), loadPlanExam (what a plan launches)
@@ -362,6 +367,9 @@ Host specifics (Windows): device ids, tool paths, cloud project ids and the QA a
     scale (`FittedBox`/`Flexible`): Tamil and Malayalam run much wider than English. Device QA 2026-12-02.
     A whole sentence is one key (`tr('{n} unanswered.')`), never English glued into a translated one. Before a
     release: `python tool/l10n_sweep.py` should list nothing new.
+50. **Testing offline on the phone:** `adb shell cmd connectivity set-package-networking-enabled false com.cyto.outstagram`
+    cuts only the app (requests hang, adb stays up); `true` restores it. Anything the app reads offline must be
+    cached by something that runs at startup (e.g. /languages was only loaded in an exam, so the badge read EN).
 
 Server-side quirks (forge figures, past-paper import, TIFR keys) are in `../outstagram-server/forge/README.md` → Gotchas.
 

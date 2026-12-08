@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/offline/offline_extras.dart';
 import '../streak/local_alerts.dart';
 import 'engine/engine.dart';
 
@@ -138,11 +140,14 @@ class ExamSessionController extends Notifier<ExamSession?> {
   void start(ExamConfig raw, {String? examId}) {
     final config = normalizeExamConfig(raw);
     _questionStartMs = DateTime.now().millisecondsSinceEpoch;
+    final questions = prepareQuestions(config);
+    // Figures and translations now, while online: the exam keeps working if the connection drops halfway.
+    unawaited(OfflineExtras.keep(questions));
     _set(
       ExamSession(
         config: config,
         examId: examId,
-        questions: prepareQuestions(config),
+        questions: questions,
         answers: const {},
         timers: const {},
         index: 0,

@@ -1,9 +1,23 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/net/api_client.dart';
+import '../../core/offline/offline_extras.dart';
 import '../activity/follow_requests.dart';
+import '../exams/engine/engine.dart' show subjects;
+import '../exams/exam_api.dart';
+import '../exams/exams_home_screen.dart' show attemptsProvider;
+import '../exams/offline_library.dart';
+import '../exams/offline_packs.dart';
+import '../i18n/languages.dart';
+import '../i18n/question_texts.dart';
+import '../schedule/schedule_api.dart';
+import '../streak/streak_api.dart';
 import 'package:outstagram/core/l10n/tr.dart';
 
 class AppShell extends ConsumerStatefulWidget {
@@ -28,6 +42,7 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   late final _poller = FollowRequestsPoller(() => ref.read(followRequestsProvider.notifier).reload());
   late final AppLifecycleListener _life;
+  Timer? _uploads;
 
   @override
   void initState() {
@@ -37,15 +52,90 @@ class _AppShellState extends ConsumerState<AppShell> {
       onResume: () {
         ref.read(followRequestsProvider.notifier).reload();
         _poller.start();
+        _uploadPending();
+        if ((ref.read(languagesProvider).value?.length ?? 0) <= 1) ref.invalidate(languagesProvider); // was offline
       },
       onPause: _poller.stop,
     );
+    // Questions saved for offline use also keep their texts in the user's exam and explanation languages.
+    OfflineExtras.translate = (ids) async {
+      final prefs = ref.read(prefsProvider.notifier);
+      for (final lang in {prefs.langFor(LangSurface.exam), prefs.langFor(LangSurface.explain)}) {
+        await QuestionTextStore.instance.prefetch(ref.read(apiProvider), ids, lang);
+      }
+    };
+    // The language list (names for the exam language button) is cached on the first online start.
+    unawaited(ref.read(languagesProvider.future));
+    // Attempts finished offline (also when the connection dropped mid-exam) upload as soon as it's back.
+    _uploads = Timer.periodic(const Duration(minutes: 2), (_) => _uploadPending());
+    PendingAttempts.instance.uploaded.addListener(_onUploaded);
+    ref.listenManual(streakProvider, (_, next) => _keepQuizOffline(next.value?.subject), fireImmediately: true);
+  }
+
+  bool _uploading = false;
+
+  Future<void> _uploadPending() async {
+    if (_uploading || await PendingAttempts.instance.count == 0) return;
+    _uploading = true;
+    try {
+      await PendingAttempts.instance.flush(ref.read(examApiProvider), streak: ref.read(streakProvider.notifier));
+    } catch (_) {
+      // still offline
+    } finally {
+      _uploading = false;
+    }
+  }
+
+  void _onUploaded() {
+    if (!mounted) return;
+    ref.invalidate(attemptsProvider);
+    ref.read(streakProvider.notifier).reload();
+    ref.read(schedulesProvider.notifier).reload();
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(tr("You're back online. Exams you finished offline are uploaded and count for your streak."))),
+    );
+  }
+
+  /// Keeps a few days of pop-quiz questions on the phone, so the streak survives a day without internet.
+  Future<void> _keepQuizOffline(String? subject) async {
+    if (subject == null || !subjects.contains(subject)) return;
+    final api = ref.read(examApiProvider);
+    try {
+      await QuizStash.instance.refresh(subject, (n) async => OfflineExtras.ofConfig(await api.practice(subject, count: n)));
+      await _backfillOffline();
+    } catch (_) {
+      // offline: try again next launch
+    }
+  }
+
+  /// Once: figures and translations for packs and papers saved before they were kept with them (2026-12-09).
+  static bool _backfilling = false;
+  Future<void> _backfillOffline() async {
+    const flag = 'offline_extras_backfill_v1';
+    final prefs = await SharedPreferences.getInstance();
+    if (_backfilling || prefs.getBool(flag) == true) return;
+    _backfilling = true;
+    try {
+      await ref.read(apiProvider).get<Map<String, dynamic>>('/languages'); // online? (throws if not)
+      await OfflineExtras.keep([
+        ...await OfflinePacks.instance.allQuestions(),
+        ...await OfflineLibrary.instance.allQuestions(),
+      ]);
+      await prefs.setBool(flag, true);
+    } catch (_) {
+      // offline: next launch
+    } finally {
+      _backfilling = false;
+    }
   }
 
   @override
   void dispose() {
     _poller.stop();
+    _uploads?.cancel();
+    PendingAttempts.instance.uploaded.removeListener(_onUploaded);
     _life.dispose();
+    OfflineExtras.translate = null;
     super.dispose();
   }
 

@@ -50,7 +50,7 @@ class AttemptScreen extends ConsumerWidget {
       data: (a) => ResultView(
         result: a.result,
         maxScore: a.summary.maxScore,
-        attemptId: a.summary.id,
+        attemptId: a.summary.id.startsWith('pending:') ? null : a.summary.id, // not on the server yet
         focusQuestionId: focusQuestionId,
         focusLatex: focusLatex,
         onRetake: () =>
@@ -117,6 +117,7 @@ class _FreshResultScreenState extends ConsumerState<FreshResultScreen> {
         if (!_queued) {
           _queued = true;
           await PendingAttempts.instance.add(f.examId, f.result, f.maxScore, DateTime.now());
+          ref.invalidate(attemptsProvider); // shows up in "Your attempts" as waiting to upload
         }
         if (mounted) setState(() => _save = _Save.queued);
         return;

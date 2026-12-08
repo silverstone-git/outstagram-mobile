@@ -9,6 +9,7 @@ import '../features/account/account_api.dart';
 import '../features/activity/follow_requests.dart';
 import '../features/profile/profile_view.dart' show profileProvider, myStatsProvider;
 import '../features/compose/share_intent.dart';
+import '../features/exams/attempt_store.dart';
 import '../features/streak/streak_api.dart';
 import '../features/streak/streak_reminders.dart';
 import 'router.dart';
@@ -61,7 +62,10 @@ class _OutstagramAppState extends ConsumerState<OutstagramApp> {
       if (prev == next) return;
       ref.invalidate(followRequestsProvider);
       ref.invalidate(profileProvider);
-      if (prev != null) JsonCache.clear(); // cached feed/profile pages belong to the previous account
+      if (prev != null) {
+        JsonCache.clear(); // cached feed/profile pages belong to the previous account
+        AttemptStore.instance.clear(); // and so do the saved past attempts
+      }
     });
     // App text language (docs/i18n.md Phase 3): a change rebuilds everything below (KeyedSubtree).
     final uiLang = ref.watch(uiLangProvider);

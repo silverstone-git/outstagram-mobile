@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
+import '../../core/net/json_cache.dart';
 import '../../core/net/api_client.dart';
 import '../account/account_api.dart';
 
@@ -50,7 +51,10 @@ const english = Language(
 /// Enabled languages, English first. Falls back to English only when offline.
 final languagesProvider = FutureProvider<List<Language>>((ref) async {
   try {
-    final j = await ref.read(apiProvider).get<Map<String, dynamic>>('/languages');
+    // Kept for offline: without it the exam language button read "EN" for a Hinglish exam (QA 2026-12-09).
+    final j = Map<String, dynamic>.from(
+        await JsonCache.fetchOrCached('/languages', () => ref.read(apiProvider).get<Map<String, dynamic>>('/languages'))
+            as Map);
     final list = [
       for (final l in (j['languages'] as List? ?? const [])) Language.fromJson(Map<String, dynamic>.from(l as Map)),
     ];
