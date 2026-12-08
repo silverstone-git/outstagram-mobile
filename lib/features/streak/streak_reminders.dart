@@ -147,6 +147,68 @@ class StreakReminders {
     } catch (_) {}
   }
 
+  // --- weekly (scheduled exams) ---------------------------------------------------------------
+
+  /// Asks for the notification permission (Android 13+) without turning the streak reminders on.
+  Future<bool> askPermission() async {
+    if (!_ready) return false;
+    try {
+      return await _plugin
+              .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+              ?.requestNotificationsPermission() ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// A notification every week on [weekday] (DateTime.monday..sunday) at [hour]:[minute], phone time.
+  Future<void> weekly(int id, int weekday, int hour, int minute,
+      {required String title, required String body, required String route}) async {
+    if (!_ready) return;
+    try {
+      final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (!(await android?.areNotificationsEnabled() ?? false)) return;
+      await android?.createNotificationChannel(_alerts);
+      final now = tz.TZDateTime.now(tz.local);
+      var when = tz.TZDateTime(tz.local, now.year, now.month, now.day, hour, minute);
+      while (when.weekday != weekday || !when.isAfter(now)) {
+        when = when.add(const Duration(days: 1));
+      }
+      await _plugin.zonedSchedule(
+        id: id,
+        scheduledDate: when,
+        title: title,
+        body: body,
+        payload: route,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            _alerts.id,
+            _alerts.name,
+            channelDescription: _alerts.description,
+            importance: Importance.high,
+            priority: Priority.high,
+            color: Brand.purple,
+            styleInformation: BigTextStyleInformation(body),
+          ),
+        ),
+      );
+    } catch (e) {
+      debugPrint('weekly $id not scheduled: $e');
+    }
+  }
+
+  Future<void> cancelIds(int first, int count) async {
+    if (!_ready) return;
+    for (var i = 0; i < count; i++) {
+      try {
+        await _plugin.cancel(id: first + i);
+      } catch (_) {}
+    }
+  }
+
   // --- settings -------------------------------------------------------------------------------
 
   Future<bool> get enabled async => (await SharedPreferences.getInstance()).getBool(_prefOn) ?? false;

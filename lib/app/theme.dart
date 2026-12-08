@@ -23,6 +23,9 @@ abstract final class Brand {
   // streak freeze (frozen days in the streak calendar)
   static const ice = Color(0xFF5EC8FF);
   static const iceDeep = Color(0xFF2E7BEA);
+  // purple streak (scheduled exams with > 20 questions)
+  static const purple = Color(0xFFB15CFF);
+  static const purpleDeep = Color(0xFF6A2BD9);
   static const logoGreen = Color(0xFF39F56B);
   static const logoLime = Color(0xFFB7FF39);
   static const logoTeal = Color(0xFF00C98B);

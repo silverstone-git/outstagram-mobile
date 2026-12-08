@@ -19,6 +19,8 @@ import 'exams_home_screen.dart';
 import 'result_card.dart';
 import '../streak/streak_api.dart';
 import '../streak/streak_celebration.dart';
+import '../schedule/schedule_api.dart';
+import '../schedule/schedule_screen.dart' show showPurpleCelebration;
 import 'package:outstagram/core/l10n/tr.dart';
 
 /// A past attempt, loaded from the server (`/exam/attempt/:id`).
@@ -101,6 +103,11 @@ class _FreshResultScreenState extends ConsumerState<FreshResultScreen> {
         if (streak.extended && mounted) {
           await Future<void>.delayed(const Duration(milliseconds: 450)); // let the score land first
           if (mounted) await showStreakCelebration(context, streak);
+        }
+        final purple = streak.purpleUpdate;
+        if (purple != null) {
+          ref.read(schedulesProvider.notifier).reload();
+          if (purple.reached && mounted) await showPurpleCelebration(context, purple);
         }
       }
     } catch (e) {

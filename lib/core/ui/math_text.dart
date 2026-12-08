@@ -105,7 +105,7 @@ class MathSegment {
 }
 
 // letters (\\theta) and the spacing commands (\\, \\; \\: \\!), which would otherwise read as a row break + ","
-final _cmd = RegExp(r'\\\\([a-zA-Z,;:!])');
+final _cmd = RegExp(r'\\\\([a-zA-Z,;:!{}])'); // also \\{ \\} (set braces)
 final _bareCmd = RegExp(r'\\[a-zA-Z]+(?:\{[^{}]*\})*(?:[_^](?:\{[^{}]*\}|\w))*');
 
 /// Repairs the text the way the web does before rendering.

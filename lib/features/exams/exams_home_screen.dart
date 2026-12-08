@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -7,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/net/api_error.dart';
 import '../../core/ui/feedback.dart';
+import 'attempt_menu.dart';
 import 'engine/engine.dart';
 import 'exam_api.dart';
 import 'exam_launcher.dart';
@@ -18,6 +18,9 @@ export 'exam_launcher.dart' show compactButton;
 import 'exam_session.dart';
 import 'tracks.dart';
 import '../i18n/languages.dart' show prefsProvider;
+import '../../app/theme.dart';
+import '../schedule/schedule_api.dart';
+import '../schedule/schedule_screen.dart' show PurpleStreakCard;
 import 'package:outstagram/core/l10n/tr.dart';
 
 final attemptsProvider = FutureProvider.autoDispose<List<AttemptSummary>>(
@@ -80,14 +83,10 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
   String _pyqExam = '';
   final _moreAttempts = _More<AttemptSummary>();
   final _moreCommunity = _More<CommunityExam>();
-  String? _revealed; // attempt whose delete button is showing (long press)
   final _deleted = <String>{}; // hidden right away, before the list reloads
 
   Future<void> _deleteAttempt(ExamApi api, AttemptSummary a) async {
-    setState(() {
-      _revealed = null;
-      _deleted.add(a.id);
-    });
+    setState(() => _deleted.add(a.id));
     try {
       await api.deleteAttempt(a.id);
       if (!mounted) return;
@@ -102,6 +101,42 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
       setState(() => _deleted.remove(a.id));
       showError(context, e);
     }
+  }
+
+  /// One finished attempt: a plain row in the list, or the same row lifted over the blur menu.
+  Widget _attemptTile(AttemptSummary a, {bool lifted = false, VoidCallback? onTap, VoidCallback? onLongPress}) {
+    final cs = Theme.of(context).colorScheme;
+    return ListTile(
+      key: lifted ? null : ValueKey('attempt-${a.id}'),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+      selected: lifted,
+      title: Text(a.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        tr('{p0} · {p1} Qs · {p2}% accuracy', {
+          'p0': DateFormat.yMMMd().format(a.takenAt),
+          'p1': a.totalQuestions,
+          'p2': a.accuracy.round(),
+        }),
+        // ListTile tints the whole tile with selectedColor; keep the date line muted in the lifted card.
+        style: lifted ? TextStyle(color: cs.onSurfaceVariant) : null,
+      ),
+      trailing: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(text: fmtScore(a.score), style: const TextStyle(fontWeight: FontWeight.w800)),
+            TextSpan(text: '/${fmtScore(a.maxScore)}', style: TextStyle(color: cs.onSurfaceVariant)),
+          ],
+        ),
+      ),
+      onTap: onTap,
+      onLongPress: onLongPress,
+    );
+  }
+
+  Future<void> _openAttemptMenu(AttemptSummary a, Rect rect, Rect within) async {
+    final api = ref.read(examApiProvider);
+    final deleted = await showAttemptMenu(context, rect: rect, within: within, tile: _attemptTile(a, lifted: true));
+    if (deleted && mounted) await _deleteAttempt(api, a);
   }
 
   Future<void> _loadMore<T>(
@@ -179,7 +214,6 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
     setState(() {
       _moreAttempts.reset();
       _moreCommunity.reset();
-      _revealed = null;
     });
     ref.invalidate(savedSessionProvider);
     ref.invalidate(misconceptionsProvider);
@@ -423,6 +457,8 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
             ),
             const SizedBox(height: 16),
             const StreakHomeCard(),
+            const SizedBox(height: 12),
+            const _PlanHomeCard(),
             if (saved != null) ...[const SizedBox(height: 16), _ResumeCard(session: saved)],
             const SizedBox(height: 16),
             SegmentedButton<ExamsMode>(
@@ -443,57 +479,20 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
               empty: tr('No attempts yet. Finished exams show up here for review.'),
               builder: (first) => [
                 for (final a in [...first, ..._moreAttempts.items].where((a) => !_deleted.contains(a.id)))
-                  ListTile(
-                    key: ValueKey('attempt-${a.id}'),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                    selected: _revealed == a.id,
-                    title: Text(a.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    subtitle: Text(
-                      tr('{p0} · {p1} Qs · {p2}% accuracy', {'p0': DateFormat.yMMMd().format(a.takenAt), 'p1': a.totalQuestions, 'p2': a.accuracy.round()}),
+                  Builder(
+                    builder: (tileCtx) => _attemptTile(
+                      a,
+                      onTap: () => context.push('/exam/attempt/${a.id}'),
+                      onLongPress: () {
+                        final box = tileCtx.findRenderObject() as RenderBox?;
+                        if (box == null || !box.hasSize) return;
+                        final list = Scrollable.maybeOf(tileCtx)?.context.findRenderObject() as RenderBox?;
+                        final area = list == null
+                            ? Offset.zero & MediaQuery.sizeOf(context)
+                            : list.localToGlobal(Offset.zero) & list.size;
+                        _openAttemptMenu(a, box.localToGlobal(Offset.zero) & box.size, area);
+                      },
                     ),
-                    trailing: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 220),
-                      transitionBuilder: (child, anim) => ClipRect(
-                        child: SlideTransition(
-                          position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(anim),
-                          child: FadeTransition(opacity: anim, child: child),
-                        ),
-                      ),
-                      child: _revealed == a.id
-                          ? FilledButton.icon(
-                              key: const ValueKey('delete'),
-                              style: FilledButton.styleFrom(backgroundColor: cs.error, foregroundColor: cs.onError),
-                              onPressed: () => _deleteAttempt(api, a),
-                              icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                              label: Text(tr('Delete')),
-                            )
-                          : Text.rich(
-                              key: const ValueKey('score'),
-                              TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: fmtScore(a.score),
-                                    style: const TextStyle(fontWeight: FontWeight.w800),
-                                  ),
-                                  TextSpan(
-                                    text: '/${fmtScore(a.maxScore)}',
-                                    style: TextStyle(color: cs.onSurfaceVariant),
-                                  ),
-                                ],
-                              ),
-                            ),
-                    ),
-                    onLongPress: () {
-                      HapticFeedback.selectionClick();
-                      setState(() => _revealed = _revealed == a.id ? null : a.id);
-                    },
-                    onTap: () {
-                      if (_revealed != null) {
-                        setState(() => _revealed = null); // tap away hides the delete button
-                        return;
-                      }
-                      context.push('/exam/attempt/${a.id}');
-                    },
                   ),
                 ?_moreTile(
                   _moreAttempts,
@@ -537,6 +536,42 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
         ),
       ),
     );
+  }
+}
+
+/// The purple streak + today's scheduled exams; opens /exams/schedules.
+class _PlanHomeCard extends ConsumerWidget {
+  const _PlanHomeCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(schedulesProvider).value;
+    final today = [for (final p in s?.plans ?? const <ExamPlan>[]) if (p.active && p.todayScheduled) p];
+    if (s == null || s.plans.isEmpty) {
+      return Card(
+        child: ListTile(
+          leading: const Icon(Icons.add_alarm_rounded, color: Brand.purple),
+          title: Text(tr('Schedule your exams'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text(tr('Pick days and a time · earn a purple streak')),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => context.push('/exams/schedules'),
+        ),
+      );
+    }
+    return Column(children: [
+      PurpleStreakCard(status: s.purple, onTap: () => context.push('/exams/schedules')),
+      for (final p in today.where((p) => p.todayStatus != 'purple'))
+        Card(
+          margin: const EdgeInsets.only(top: 8),
+          child: ListTile(
+            leading: const Icon(Icons.event_available_rounded, color: Brand.purple),
+            title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(tr('Scheduled today at {time}', {'time': TimeOfDay(hour: p.hour, minute: p.minute).format(context)})),
+            trailing: const Icon(Icons.play_arrow_rounded),
+            onTap: () => context.push('/exams/schedules?run=${p.id}'),
+          ),
+        ),
+    ]);
   }
 }
 

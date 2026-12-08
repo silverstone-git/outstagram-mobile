@@ -21,6 +21,7 @@ import '../features/exams/exam_runner_screen.dart';
 import '../features/exams/exam_session.dart';
 import '../features/exams/exams_home_screen.dart';
 import '../features/exams/offline_packs_screen.dart';
+import '../features/schedule/schedule_screen.dart';
 import '../features/feed/home_screen.dart';
 import '../features/feed/post_detail_screen.dart';
 import '../features/profile/edit_profile_screen.dart';
@@ -175,6 +176,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/profile/edit',
         builder: (_, s) => Rooted(location: s.uri.toString(), child: const EditProfileScreen()),
+      ),
+      GoRoute(
+        path: '/exams/schedules',
+        builder: (_, s) => Rooted(
+          location: s.uri.toString(),
+          child: ScheduleScreen(runId: int.tryParse(s.uri.queryParameters['run'] ?? '')),
+        ),
       ),
       GoRoute(
         path: '/exams/offline',
