@@ -173,3 +173,20 @@ Content on prod (2026-11-24): question bank 46 topics / ~1,105 questions (group 
 Web presets (GATE, CSIR NET, TIFR, BARC) and quick practice sample by **topic name → slug**
 (`'Hydrogen Atom'` → `hydrogen_atom`) from the `SUBJECT_GROUPS` map in `engine.ts`. Every topic in it exists on
 prod and staging.
+
+
+## Scheduled exams + purple streak (2026-12-08)
+
+- `GET /me/schedules` → `{schedules: [plan], purple: {current, longest, min_questions, scheduled_today, today_questions,
+  today_purple, freeze_every, has_schedules}}`. Reading it settles finished days first.
+- `POST /me/schedules {title, exam: {kind, ref, title?, count?, minutes?}, weekdays: [0=Mon..6], time: "HH:MM",
+  offline, post_missed (default true), announce (default true)}` → 201 plan (max 10; 422 on bad days/time/kind).
+  `kind`: group | subject | preset | server_preset | pyq | community | review | saved | custom.
+- `PUT /me/schedules/{id}` (any subset, plus `active`), `DELETE /me/schedules/{id}` → 204.
+- A plan: `{id, title, exam, weekdays, time, tz, offline, post_missed, active, announce_post_id, summary, next_day,
+  today_scheduled, today: {status, questions}|null, history: [{day, status, questions, post_id}] (28 days)}`.
+- Day status: purple (> 20 answered that local day, any exams), done, delayed (missed → "Delayed" Academic post if
+  `post_missed`, only the latest miss within 2 days), frozen (a streak freeze covered it). Every 5 purple days earn a
+  freeze (shared pool, purple cap 4). Settled lazily + by a throttled sweep on page 1 of /feed and /explore.
+- `GET /me/streak` gains `purple` (as above); `POST /exam-attempts` → `streak.purple_update {current, today_questions,
+  needed, reached, freeze_earned}` when the attempt lands on a scheduled day.

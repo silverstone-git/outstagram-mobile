@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/net/api_client.dart';
 import '../streak/streak_api.dart';
 import 'engine/engine.dart';
+import 'offline_library.dart';
 import 'offline_packs.dart';
 import 'package:outstagram/core/l10n/tr.dart';
 
@@ -192,7 +193,7 @@ class ExamApi {
 
   Future<ExamConfig> preset(ExamPreset p) => generatePresetExam(p, _sampler);
 
-  Future<ExamConfig> practice(String subject) => generatePracticeExam(subject, _sampler);
+  Future<ExamConfig> practice(String subject, {int count = 10}) => generatePracticeExam(subject, _sampler, count: count);
 
   /// Published admin presets (`GET /api/exam_presets`): JEE / NEET / CUET / CBSE full papers and mini mocks.
   Future<List<ServerPreset>> serverPresets() async => [
@@ -201,7 +202,10 @@ class ExamApi {
   ];
 
   /// A preset's paper, sampled by the server (sections may span several subject groups).
-  Future<ExamConfig> buildPreset(ServerPreset p) async {
+  Future<ExamConfig> buildPreset(ServerPreset p) =>
+      onlineOr(() => _buildPreset(p), () => OfflineLibrary.instance.paper('preset:${p.id}'));
+
+  Future<ExamConfig> _buildPreset(ServerPreset p) async {
     final d = await _api.get<Map<String, dynamic>>('/api/exam_presets/${Uri.encodeComponent(p.id)}/build');
     final sections = d['sections'] as List? ?? const [];
     final n = sections.fold<int>(0, (a, s) => a + (((s as Map)['questions'] as List?)?.length ?? 0));
@@ -220,7 +224,10 @@ class ExamApi {
 
   /// Quick practice from a whole topic group (`neet_ug_biology`): [count] questions, no negative marking.
   Future<ExamConfig> groupPractice(String group, String title, {int count = 10, int minutes = 15}) async {
-    final qs = await _api.get<List<dynamic>>('/api/question_bank/group_sample', query: {'group': group, 'count': count});
+    final qs = [
+      for (final q in await onlineOr(() => groupSample(group, count), () => OfflineLibrary.instance.sampleGroup(group, count)))
+        q.toJson(),
+    ];
     if (qs.isEmpty) throw StateError(tr('Questions for {subject} are still being added. Check back soon!', {'subject': title}));
     return normalizeExamConfig(ExamConfig.fromJson({
       'name': tr('{subject} practice', {'subject': title}),
@@ -267,7 +274,16 @@ class ExamApi {
     return normalizeExamConfig(ExamConfig.fromJson(cfg));
   }
 
-  Future<ExamConfig> pyqPaper(String id) async {
+  /// Up to 100 random questions of a topic group (`neet_ug_biology`).
+  Future<List<Question>> groupSample(String group, int count) async => [
+    for (final q in await _api.get<List<dynamic>>('/api/question_bank/group_sample', query: {'group': group, 'count': count}))
+      Question.fromJson(Map<String, dynamic>.from(q as Map)),
+  ];
+
+  Future<ExamConfig> pyqPaper(String id) =>
+      onlineOr(() => _pyqPaper(id), () => OfflineLibrary.instance.paper('pyq:$id'));
+
+  Future<ExamConfig> _pyqPaper(String id) async {
     final d = await _api.get<Map<String, dynamic>>('/pyq/papers/${Uri.encodeComponent(id)}');
     return normalizeExamConfig(ExamConfig.fromJson(Map<String, dynamic>.from(d['config'] as Map)));
   }
@@ -279,7 +295,10 @@ class ExamApi {
 
   /// A community exam. Newer ones carry `sections`; older ones only `exam_json_str` (a question list
   /// or a full config).
-  Future<ExamConfig> communityExam(String id) async {
+  Future<ExamConfig> communityExam(String id) =>
+      onlineOr(() => _communityExam(id), () => OfflineLibrary.instance.paper('community:$id'));
+
+  Future<ExamConfig> _communityExam(String id) async {
     final d = await _api.get<Map<String, dynamic>>('/pariksha/$id');
     final title = '${d['exam_title'] ?? 'Exam'}';
     final sections = d['sections'];

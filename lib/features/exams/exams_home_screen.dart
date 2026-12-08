@@ -18,6 +18,9 @@ export 'exam_launcher.dart' show compactButton;
 import 'exam_session.dart';
 import 'tracks.dart';
 import '../i18n/languages.dart' show prefsProvider;
+import '../../app/theme.dart';
+import '../schedule/schedule_api.dart';
+import '../schedule/schedule_screen.dart' show PurpleStreakCard;
 import 'package:outstagram/core/l10n/tr.dart';
 
 final attemptsProvider = FutureProvider.autoDispose<List<AttemptSummary>>(
@@ -454,6 +457,8 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
             ),
             const SizedBox(height: 16),
             const StreakHomeCard(),
+            const SizedBox(height: 12),
+            const _PlanHomeCard(),
             if (saved != null) ...[const SizedBox(height: 16), _ResumeCard(session: saved)],
             const SizedBox(height: 16),
             SegmentedButton<ExamsMode>(
@@ -531,6 +536,42 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
         ),
       ),
     );
+  }
+}
+
+/// The purple streak + today's scheduled exams; opens /exams/schedules.
+class _PlanHomeCard extends ConsumerWidget {
+  const _PlanHomeCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(schedulesProvider).value;
+    final today = [for (final p in s?.plans ?? const <ExamPlan>[]) if (p.active && p.todayScheduled) p];
+    if (s == null || s.plans.isEmpty) {
+      return Card(
+        child: ListTile(
+          leading: const Icon(Icons.add_alarm_rounded, color: Brand.purple),
+          title: Text(tr('Schedule your exams'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text(tr('Pick days and a time · earn a purple streak')),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => context.push('/exams/schedules'),
+        ),
+      );
+    }
+    return Column(children: [
+      PurpleStreakCard(status: s.purple, onTap: () => context.push('/exams/schedules')),
+      for (final p in today.where((p) => p.todayStatus != 'purple'))
+        Card(
+          margin: const EdgeInsets.only(top: 8),
+          child: ListTile(
+            leading: const Icon(Icons.event_available_rounded, color: Brand.purple),
+            title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(tr('Scheduled today at {time}', {'time': TimeOfDay(hour: p.hour, minute: p.minute).format(context)})),
+            trailing: const Icon(Icons.play_arrow_rounded),
+            onTap: () => context.push('/exams/schedules?run=${p.id}'),
+          ),
+        ),
+    ]);
   }
 }
 

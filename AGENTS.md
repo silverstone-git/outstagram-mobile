@@ -146,7 +146,14 @@ lib/
       tracks.dart                exam tracks (PG physics, NEET, JEE, CUET, CBSE 12/10) ↔ topic groups `<track>_<subject>`
       exam_launcher.dart         launchExam(): discard-unfinished dialog → load → runner (Exams tab and pop quiz); compactButton
       offline_packs.dart         OfflinePacks (saved subjects), offlineAwareSampler, PendingAttempts (upload later, taken_at)
-      offline_packs_screen.dart  /exams/offline: save/refresh/remove packs, pending uploads
+      offline_packs_screen.dart  /exams/offline: PG packs, school subjects, saved mocks/past papers/community exams, pending uploads
+      offline_library.dart       OfflineLibrary: school topic-group pools (group_sample ×4, de-duplicated) and whole saved
+                                 papers; onlineOr() = server first, saved copy when offline (groupPractice/buildPreset/pyqPaper/communityExam)
+    schedule/                    scheduled exams + purple streak (server: src/repository/schedules.py):
+      schedule_api.dart          ExamPlan, schedulesProvider (GET/POST/PUT/DELETE /me/schedules), PlanReminders (weekly local
+                                 notifications, ids 7300–7369 → /exams/schedules?run=<id>), loadPlanExam (what a plan launches)
+      schedule_screen.dart       /exams/schedules: PurpleStreakCard, plan cards (14-day history, Start, Active, Remind me),
+                                 PlanEditor (exam, count, days, time, offline / "Delayed" post / announce), showPurpleCelebration
       exam_runner_screen.dart    /exam/run full-screen: PageView, palette, timer + auto-submit, wakelock, PopScope
       exam_result_screen.dart    /exam/result (fresh, saves attempt) and /exam/attempt/:id; score, topics, SWOT, review,
                                  "Ask the AI tutor" per question (needs the saved attempt id); share button

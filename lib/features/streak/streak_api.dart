@@ -37,6 +37,8 @@ class StreakStatus {
     this.freezeEarned = false,
     this.lastDay,
     this.tz,
+    this.purple,
+    this.purpleUpdate,
   });
 
   factory StreakStatus.fromJson(Map<String, dynamic> j) {
@@ -76,6 +78,8 @@ class StreakStatus {
       freezeEarned: j['freeze_earned'] == true,
       lastDay: j['last_day'] as String?,
       tz: j['tz'] as String?,
+      purple: j['purple'] is Map ? PurpleStatus.fromJson(Map<String, dynamic>.from(j['purple'] as Map)) : null,
+      purpleUpdate: j['purple_update'] is Map ? PurpleUpdate.fromJson(Map<String, dynamic>.from(j['purple_update'] as Map)) : null,
     );
   }
 
@@ -109,6 +113,12 @@ class StreakStatus {
   final String? lastDay; // last counted day, YYYY-MM-DD in [tz]
   final String? tz;
 
+  /// The purple streak (scheduled exams, schedules.py on the server): on `GET /me/streak`.
+  final PurpleStatus? purple;
+
+  /// Right after an attempt on a scheduled day.
+  final PurpleUpdate? purpleUpdate;
+
   bool done(DateTime day) => days.contains(dayKey(day));
   bool frozen(DateTime day) => frozenDays.contains(dayKey(day));
 
@@ -117,6 +127,56 @@ class StreakStatus {
 
   static String dayKey(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+}
+
+/// Consecutive scheduled days with more than 20 answered questions. Missing a scheduled day uses a
+/// streak freeze if one is held; every [freezeEvery] purple days earn one.
+class PurpleStatus {
+  const PurpleStatus({required this.current, required this.longest, required this.minQuestions,
+      required this.scheduledToday, required this.todayQuestions, required this.todayPurple,
+      required this.freezeEvery, required this.hasSchedules});
+
+  factory PurpleStatus.fromJson(Map<String, dynamic> j) {
+    int i(Object? v) => (v as num?)?.toInt() ?? 0;
+    return PurpleStatus(
+      current: i(j['current']),
+      longest: i(j['longest']),
+      minQuestions: j['min_questions'] == null ? 21 : i(j['min_questions']),
+      scheduledToday: j['scheduled_today'] == true,
+      todayQuestions: i(j['today_questions']),
+      todayPurple: j['today_purple'] == true,
+      freezeEvery: j['freeze_every'] == null ? 5 : i(j['freeze_every']),
+      hasSchedules: j['has_schedules'] == true,
+    );
+  }
+
+  final int current;
+  final int longest;
+  final int minQuestions;
+  final bool scheduledToday;
+  final int todayQuestions;
+  final bool todayPurple;
+  final int freezeEvery;
+  final bool hasSchedules;
+}
+
+class PurpleUpdate {
+  const PurpleUpdate({required this.current, required this.todayQuestions, required this.needed,
+      required this.reached, required this.freezeEarned});
+
+  factory PurpleUpdate.fromJson(Map<String, dynamic> j) => PurpleUpdate(
+        current: (j['current'] as num?)?.toInt() ?? 0,
+        todayQuestions: (j['today_questions'] as num?)?.toInt() ?? 0,
+        needed: (j['needed'] as num?)?.toInt() ?? 21,
+        reached: j['reached'] == true,
+        freezeEarned: j['freeze_earned'] == true,
+      );
+
+  final int current;
+  final int todayQuestions;
+  final int needed;
+  final bool reached; // this attempt made today purple
+  final bool freezeEarned;
 }
 
 class StreakReward {
