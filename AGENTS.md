@@ -336,10 +336,6 @@ Host specifics (Windows): device ids, tool paths, cloud project ids and the QA a
     again, so there's a back arrow and BACK goes to the tabs. Exams and sign-in routes don't use it.
 39. **No `PopScope(canPop: false)` in modal sheets** to return a result: after a dialog opened on top, BACK skipped it
     and closed the app. Pass a `ValueNotifier` instead (`showCommentsSheet`).
-50. **Testing offline on the phone:** `adb shell cmd connectivity set-package-networking-enabled false com.cyto.outstagram`
-    cuts only the app (requests hang, adb stays up); `true` restores it. Anything the app reads offline must be
-    cached by something that runs at startup (e.g. /languages was only loaded in an exam, so the badge read EN).
-
 40. **Exam alerts without the exact-alarm permission** can arrive ~20 min late, so "5 minutes left" is only scheduled
     when exact alarms are allowed (`alertAt(exactOnly: true)`); "Time's up" is always scheduled.
 41. **README screenshots** are the real app rendered in a test on demo data (`test/screenshots/`, skipped unless
@@ -371,6 +367,9 @@ Host specifics (Windows): device ids, tool paths, cloud project ids and the QA a
     scale (`FittedBox`/`Flexible`): Tamil and Malayalam run much wider than English. Device QA 2026-12-02.
     A whole sentence is one key (`tr('{n} unanswered.')`), never English glued into a translated one. Before a
     release: `python tool/l10n_sweep.py` should list nothing new.
+50. **Testing offline on the phone:** `adb shell cmd connectivity set-package-networking-enabled false com.cyto.outstagram`
+    cuts only the app (requests hang, adb stays up); `true` restores it. Anything the app reads offline must be
+    cached by something that runs at startup (e.g. /languages was only loaded in an exam, so the badge read EN).
 
 Server-side quirks (forge figures, past-paper import, TIFR keys) are in `../outstagram-server/forge/README.md` → Gotchas.
 
