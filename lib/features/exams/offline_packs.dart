@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/net/api_error.dart';
+import '../../core/offline/offline_extras.dart';
 import '../streak/streak_api.dart';
 import 'engine/engine.dart';
 import 'exam_api.dart';
@@ -80,6 +81,7 @@ class OfflinePacks {
     final f = await _file(subject);
     await f.writeAsString(jsonEncode({'subject': subject, 'saved_at': DateTime.now().toUtc().toIso8601String(), 'topics': out}));
     _cache.remove(subject);
+    await OfflineExtras.keep([for (final l in out.values) for (final q in l) Question.fromJson(q)]);
     return (await list()).firstWhere((p) => p.subject == subject);
   }
 
@@ -185,6 +187,37 @@ class PendingAttempts {
   }
 
   Future<int> get count async => (await _read()).length;
+
+  static String _idOf(_Pending p) => 'pending:${p.takenAt.microsecondsSinceEpoch}';
+
+  /// Waiting attempts as history rows (newest first); their ids start with `pending:`.
+  Future<List<AttemptSummary>> summaries() async => [
+        for (final p in (await _read()).reversed)
+          AttemptSummary(
+            id: _idOf(p),
+            examId: p.examId,
+            title: p.result.examName,
+            score: p.result.score,
+            maxScore: p.maxScore,
+            accuracy: p.result.accuracy,
+            totalQuestions: p.result.totalQuestions,
+            totalTimeSeconds: p.result.totalTimeTaken.round(),
+            takenAt: p.takenAt.toLocal(),
+          ),
+      ];
+
+  /// A waiting attempt by its `pending:` id, for review before it uploads.
+  Future<Attempt?> find(String id) async {
+    for (final s in await summaries()) {
+      if (s.id != id) continue;
+      final p = (await _read()).firstWhere((p) => _idOf(p) == id);
+      return Attempt(s, p.result);
+    }
+    return null;
+  }
+
+  /// Drops a waiting attempt (deleted before it uploaded).
+  Future<void> remove(String id) async => _write([for (final p in await _read()) if (_idOf(p) != id) p]);
 
   Future<void> add(String? examId, ExamResult result, double maxScore, DateTime takenAt) async =>
       _write([...await _read(), _Pending(examId, result, maxScore, takenAt)]);

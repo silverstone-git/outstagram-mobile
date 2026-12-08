@@ -1,9 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/net/api_client.dart';
+import '../../core/offline/offline_extras.dart';
 import '../activity/follow_requests.dart';
+import '../exams/engine/engine.dart' show subjects;
+import '../exams/exam_api.dart';
+import '../exams/exams_home_screen.dart' show attemptsProvider;
+import '../exams/offline_library.dart';
+import '../exams/offline_packs.dart';
+import '../i18n/languages.dart';
+import '../i18n/question_texts.dart';
+import '../schedule/schedule_api.dart';
+import '../streak/streak_api.dart';
 import 'package:outstagram/core/l10n/tr.dart';
 
 class AppShell extends ConsumerStatefulWidget {
@@ -28,6 +41,7 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   late final _poller = FollowRequestsPoller(() => ref.read(followRequestsProvider.notifier).reload());
   late final AppLifecycleListener _life;
+  Timer? _uploads;
 
   @override
   void initState() {
@@ -37,15 +51,61 @@ class _AppShellState extends ConsumerState<AppShell> {
       onResume: () {
         ref.read(followRequestsProvider.notifier).reload();
         _poller.start();
+        _uploadPending();
       },
       onPause: _poller.stop,
     );
+    // Questions saved for offline use also keep their texts in the user's exam and explanation languages.
+    OfflineExtras.translate = (ids) async {
+      final prefs = ref.read(prefsProvider.notifier);
+      for (final lang in {prefs.langFor(LangSurface.exam), prefs.langFor(LangSurface.explain)}) {
+        await QuestionTextStore.instance.prefetch(ref.read(apiProvider), ids, lang);
+      }
+    };
+    // Attempts finished offline (also when the connection dropped mid-exam) upload as soon as it's back.
+    _uploads = Timer.periodic(const Duration(minutes: 2), (_) => _uploadPending());
+    ref.listenManual(streakProvider, (_, next) => _keepQuizOffline(next.value?.subject), fireImmediately: true);
+  }
+
+  bool _uploading = false;
+
+  Future<void> _uploadPending() async {
+    if (_uploading || await PendingAttempts.instance.count == 0) return;
+    _uploading = true;
+    try {
+      final sent = await PendingAttempts.instance.flush(ref.read(examApiProvider),
+          streak: ref.read(streakProvider.notifier));
+      if (sent == 0 || !mounted) return;
+      ref.invalidate(attemptsProvider);
+      ref.read(streakProvider.notifier).reload();
+      ref.read(schedulesProvider.notifier).reload();
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(tr("You're back online. Exams you finished offline are uploaded and count for your streak."))),
+      );
+    } catch (_) {
+      // still offline
+    } finally {
+      _uploading = false;
+    }
+  }
+
+  /// Keeps a few days of pop-quiz questions on the phone, so the streak survives a day without internet.
+  Future<void> _keepQuizOffline(String? subject) async {
+    if (subject == null || !subjects.contains(subject)) return;
+    final api = ref.read(examApiProvider);
+    try {
+      await QuizStash.instance.refresh(subject, (n) async => OfflineExtras.ofConfig(await api.practice(subject, count: n)));
+    } catch (_) {
+      // offline: try again next launch
+    }
   }
 
   @override
   void dispose() {
     _poller.stop();
+    _uploads?.cancel();
     _life.dispose();
+    OfflineExtras.translate = null;
     super.dispose();
   }
 

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/net/api_error.dart';
+import '../../core/offline/offline_extras.dart';
 import 'engine/engine.dart';
 import 'package:outstagram/core/l10n/tr.dart';
 
@@ -97,10 +98,13 @@ class OfflineLibrary {
     if (pool.isEmpty) throw ApiException(tr('Questions for {subject} are still being added. Check back soon!', {'subject': title}));
     await _write('group', group, title, {'questions': pool});
     _groups.remove(group);
+    await OfflineExtras.keep([for (final q in pool) Question.fromJson(q)]);
   }
 
-  Future<void> savePaper(String ref, String title, ExamConfig config) =>
-      _write('paper', ref, title, {'config': config.toJson()});
+  Future<void> savePaper(String ref, String title, ExamConfig config) async {
+    await _write('paper', ref, title, {'config': config.toJson()});
+    await OfflineExtras.keep(OfflineExtras.ofConfig(config));
+  }
 
   Future<void> _write(String kind, String ref, String title, Map<String, dynamic> body) async {
     final f = await _file(kind, ref);
@@ -158,3 +162,47 @@ Future<T> onlineOr<T>(Future<T> Function() online, Future<T?> Function() offline
 }
 
 final offlineLibraryProvider = FutureProvider.autoDispose<List<SavedItem>>((ref) => OfflineLibrary.instance.list());
+
+/// A small pool of questions for the daily pop quiz in the user's quiz subject, refreshed online every few days,
+/// so the streak can be kept without a connection even when no pack is saved.
+/// File: `<app documents>/exam_packs/quiz/<subject slug>.json` = {subject, saved_at, questions}.
+class QuizStash {
+  QuizStash._();
+  static final instance = QuizStash._();
+  static const size = 40;
+  static const maxAge = Duration(days: 3);
+
+  Future<File> _file(String subject) async {
+    final d = Directory('${(await getApplicationDocumentsDirectory()).path}/exam_packs/quiz');
+    if (!d.existsSync()) d.createSync(recursive: true);
+    return File('${d.path}/${topicSlug(subject)}.json');
+  }
+
+  /// Fetches a fresh pool when there's none or it's older than [maxAge]. [build] samples [size] questions.
+  /// Returns the new questions (null: still fresh), so the caller can save their figures and translations.
+  Future<List<Question>?> refresh(String subject, Future<List<Question>> Function(int count) build) async {
+    final f = await _file(subject);
+    if (f.existsSync() && DateTime.now().difference(f.lastModifiedSync()) < maxAge) return null;
+    final qs = await build(size);
+    if (qs.isEmpty) return null;
+    await f.writeAsString(jsonEncode({
+      'subject': subject,
+      'saved_at': DateTime.now().toUtc().toIso8601String(),
+      'questions': [for (final q in qs) q.toJson()],
+    }));
+    await OfflineExtras.keep(qs);
+    return qs;
+  }
+
+  Future<List<Question>?> sample(String subject, int count, [Random? rng]) async {
+    final f = await _file(subject);
+    if (!f.existsSync()) return null;
+    try {
+      final j = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
+      final qs = [for (final q in j['questions'] as List) Question.fromJson(Map<String, dynamic>.from(q as Map))];
+      return (qs..shuffle(rng ?? Random())).take(count).toList();
+    } catch (_) {
+      return null;
+    }
+  }
+}

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +11,7 @@ import '../../core/ui/feedback.dart';
 import 'attempt_menu.dart';
 import 'engine/engine.dart';
 import 'exam_api.dart';
+import 'offline_packs.dart' show PendingAttempts;
 import 'exam_launcher.dart';
 import '../streak/streak_api.dart';
 import '../streak/streak_screen.dart';
@@ -23,9 +26,14 @@ import '../schedule/schedule_api.dart';
 import '../schedule/schedule_screen.dart' show PurpleStreakCard;
 import 'package:outstagram/core/l10n/tr.dart';
 
-final attemptsProvider = FutureProvider.autoDispose<List<AttemptSummary>>(
-  (ref) => ref.watch(examApiProvider).attempts(),
-);
+/// Attempts finished offline (waiting to upload) first, then the server's first page (the saved copy offline).
+/// The newest reviews are saved on the phone in the background.
+final attemptsProvider = FutureProvider.autoDispose<List<AttemptSummary>>((ref) async {
+  final api = ref.watch(examApiProvider);
+  final server = await api.attempts();
+  unawaited(api.keepRecentOffline(server));
+  return [...await PendingAttempts.instance.summaries(), ...server];
+});
 final communityExamsProvider = FutureProvider.autoDispose<List<CommunityExam>>(
   (ref) => ref.watch(examApiProvider).communityExams(),
 );
@@ -111,6 +119,12 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 12),
       selected: lifted,
       title: Text(a.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      leading: a.id.startsWith('pending:')
+          ? Tooltip(
+              message: tr("Finished offline. Uploads when you're back online."),
+              child: Icon(Icons.cloud_upload_outlined, color: cs.onSurfaceVariant),
+            )
+          : null,
       subtitle: Text(
         tr('{p0} · {p1} Qs · {p2}% accuracy', {
           'p0': DateFormat.yMMMd().format(a.takenAt),

@@ -1,8 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/net/api_client.dart';
+import '../../core/net/api_error.dart';
+import '../../core/offline/offline_extras.dart';
+import 'attempt_store.dart';
 import '../streak/streak_api.dart';
 import 'engine/engine.dart';
 import 'offline_library.dart';
@@ -245,7 +250,15 @@ class ExamApi {
 
   /// The daily streak quiz: 5 questions from the user's subject, 5 minutes, no negative marking.
   Future<ExamConfig> popQuiz(String subject) async {
-    final p = await generatePracticeExam(subject, _sampler, count: 5);
+    final p = await onlineOr(
+      () => generatePracticeExam(subject, _sampler, count: 5),
+      () async {
+        final qs = await QuizStash.instance.sample(subject, 5);
+        return qs == null || qs.isEmpty ? null : ExamConfig(name: subject, sections: [
+          ExamSection(id: 'practice', name: subject, questions: qs, marking: const Marking(positive: 1, negative: 0)),
+        ]);
+      },
+    );
     return ExamConfig(
       name: tr('Pop quiz · {subject}', {'subject': subject}),
       sections: p.sections,
@@ -321,38 +334,86 @@ class ExamApi {
   }
 
   /// [takenAt]: for attempts finished offline and uploaded later (the server keeps up to 7 days back).
-  Future<AttemptSummary> saveAttempt(String? examId, ExamResult result, double maxScore, {DateTime? takenAt}) async =>
-      AttemptSummary.fromJson(
-        await _api.post<Map<String, dynamic>>(
-          '/exam-attempts',
-          data: {
-            'exam_id': examId,
-            'exam_title': result.examName,
-            'score': result.score,
-            'max_score': maxScore,
-            'accuracy': result.accuracy,
-            'total_questions': result.totalQuestions,
-            'total_time_seconds': result.totalTimeTaken.round(),
-            'result': result.toJson(),
-            if (takenAt != null) 'taken_at': takenAt.toUtc().toIso8601String(),
-          },
-        ),
-      );
+  /// The saved attempt is kept on the phone too ([AttemptStore]), so its review opens offline later.
+  Future<AttemptSummary> saveAttempt(String? examId, ExamResult result, double maxScore, {DateTime? takenAt}) async {
+    final raw = await _api.post<Map<String, dynamic>>(
+      '/exam-attempts',
+      data: {
+        'exam_id': examId,
+        'exam_title': result.examName,
+        'score': result.score,
+        'max_score': maxScore,
+        'accuracy': result.accuracy,
+        'total_questions': result.totalQuestions,
+        'total_time_seconds': result.totalTimeTaken.round(),
+        'result': result.toJson(),
+        if (takenAt != null) 'taken_at': takenAt.toUtc().toIso8601String(),
+      },
+    );
+    final saved = AttemptSummary.fromJson(raw);
+    unawaited(AttemptStore.instance.putDetail(saved.id, {...raw..remove('streak')..remove('purple_update'), 'result': result.toJson()}));
+    return saved;
+  }
 
   /// Phase 4: the student's repeated named mistakes and weakest topics (GET /me/misconceptions).
   Future<MisconceptionReport> myMisconceptions({int days = 90}) async =>
       MisconceptionReport.fromJson(await _api.get<Map<String, dynamic>>('/me/misconceptions', query: {'days': days}));
 
-  Future<List<AttemptSummary>> attempts({int page = 1}) async => [
-    for (final a in await _api.get<List<dynamic>>('/exam-attempts', query: {'page': page}))
-      AttemptSummary.fromJson(Map<String, dynamic>.from(a as Map)),
-  ];
+  /// Page 1 is kept on the phone and shown offline (with attempts still waiting to upload on top, see
+  /// [attemptsWithPending]).
+  Future<List<AttemptSummary>> attempts({int page = 1}) async {
+    List<dynamic> raw;
+    if (page == 1) {
+      raw = await onlineOr(() async {
+        final l = await _api.get<List<dynamic>>('/exam-attempts', query: {'page': 1});
+        unawaited(AttemptStore.instance.putList(l));
+        return l;
+      }, AttemptStore.instance.list);
+    } else {
+      raw = await _api.get<List<dynamic>>('/exam-attempts', query: {'page': page});
+    }
+    return [for (final a in raw) AttemptSummary.fromJson(Map<String, dynamic>.from(a as Map))];
+  }
+
+  /// Saves the newest attempts' reviews (with their figures and translations) for offline use.
+  /// Once per app run; only attempts not saved yet are fetched.
+  static bool _synced = false;
+  Future<void> keepRecentOffline(List<AttemptSummary> recent) async {
+    if (_synced) return;
+    _synced = true;
+    try {
+      final qs = <Question>[];
+      for (final a in recent.where((a) => !a.id.startsWith('pending:')).take(20)) {
+        if (await AttemptStore.instance.has(a.id)) continue;
+        qs.addAll((await attempt(a.id)).result.originalQuestions);
+      }
+      await OfflineExtras.keep(qs);
+    } catch (e) {
+      debugPrint('keeping attempts offline: $e');
+      _synced = false; // try again next time
+    }
+  }
 
   /// Removes one attempt from the history (its review chat and saved answers go with it).
-  Future<void> deleteAttempt(String id) => _api.delete<dynamic>('/exam-attempts/$id');
+  Future<void> deleteAttempt(String id) async {
+    if (id.startsWith('pending:')) return PendingAttempts.instance.remove(id);
+    await _api.delete<dynamic>('/exam-attempts/$id');
+    await AttemptStore.instance.remove(id);
+  }
 
+  /// One attempt: from the server (and kept on the phone), else the saved copy; `pending:` ids are attempts
+  /// finished offline that haven't uploaded yet.
   Future<Attempt> attempt(String id) async {
-    final d = await _api.get<Map<String, dynamic>>('/exam-attempts/$id');
+    if (id.startsWith('pending:')) {
+      final p = await PendingAttempts.instance.find(id);
+      if (p == null) throw ApiException(tr('This attempt has been uploaded. Find it in Your attempts.'));
+      return p;
+    }
+    final d = await onlineOr(() async {
+      final d = await _api.get<Map<String, dynamic>>('/exam-attempts/$id');
+      unawaited(AttemptStore.instance.putDetail(id, d));
+      return d;
+    }, () => AttemptStore.instance.detail(id));
     return Attempt(AttemptSummary.fromJson(d), ExamResult.fromJson(Map<String, dynamic>.from(d['result'] as Map)));
   }
 }
