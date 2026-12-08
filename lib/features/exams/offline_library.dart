@@ -136,6 +136,20 @@ class OfflineLibrary {
     return (List<Question>.of(pool)..shuffle(rng ?? Random())).take(count).toList();
   }
 
+  /// Every saved question, groups and papers (see [OfflinePacks.allQuestions]).
+  Future<List<Question>> allQuestions() async {
+    final out = <Question>[];
+    for (final it in await list()) {
+      if (it.kind == 'group') {
+        out.addAll(await sampleGroup(it.ref, 1 << 20) ?? const []);
+      } else {
+        final c = await paper(it.ref);
+        if (c != null) out.addAll(OfflineExtras.ofConfig(c));
+      }
+    }
+    return out;
+  }
+
   /// A saved paper, or null.
   Future<ExamConfig?> paper(String ref) async {
     final f = await _file('paper', ref);

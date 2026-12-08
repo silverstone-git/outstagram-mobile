@@ -121,6 +121,12 @@ class OfflinePacks {
   }
 
   Future<bool> has(String subject) async => (await _file(subject)).existsSync();
+
+  /// Every saved question (for back-filling figures and translations of packs saved before those were kept).
+  Future<List<Question>> allQuestions() async => [
+        for (final p in await list())
+          for (final l in (await _load(p.subject))?.values ?? const <List<Question>>[]) ...l,
+      ];
 }
 
 /// The question sampler exams use: the server, falling back to a saved pack when the phone is offline
@@ -169,6 +175,10 @@ class PendingAttempts {
   PendingAttempts._();
   static final instance = PendingAttempts._();
   static const _key = 'pending_attempts_v1';
+
+  /// Bumped by every flush that uploaded something, whoever started it (launch, resume, the streak, a fresh save):
+  /// the shell refreshes the history and says so.
+  final uploaded = ValueNotifier<int>(0);
 
   Future<List<_Pending>> _read() async {
     final raw = (await SharedPreferences.getInstance()).getString(_key);
@@ -253,6 +263,7 @@ class PendingAttempts {
     } finally {
       _flushing = null;
     }
+    if (sent > 0) uploaded.value += sent;
     return sent;
   }
 }

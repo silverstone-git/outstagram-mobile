@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/auth_controller.dart';
+import '../../core/net/json_cache.dart';
 import '../../core/net/api_client.dart';
 
 /// `GET /me`: the signed-in account, with its email and whether it's confirmed.
@@ -45,7 +46,11 @@ class Me {
 final meProvider = FutureProvider<Me?>((ref) async {
   final uid = ref.watch(authControllerProvider.select((s) => s.value?.user.userId));
   if (uid == null) return null;
-  return Me.fromJson(await ref.read(apiProvider).get<Map<String, dynamic>>('/me'));
+  // Offline, the last known profile: its prefs hold the exam/explanation languages (an offline exam fell back to
+  // English: QA 2026-12-08).
+  final raw = await JsonCache.fetchOrCached('/me:$uid', () => ref.read(apiProvider).get<Map<String, dynamic>>('/me'),
+      onLate: ref.invalidateSelf);
+  return Me.fromJson(Map<String, dynamic>.from(raw as Map));
 });
 
 final accountApiProvider = Provider<AccountApi>((ref) => AccountApi(ref));

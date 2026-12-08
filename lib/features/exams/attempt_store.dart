@@ -76,4 +76,14 @@ class AttemptStore {
       f.deleteSync();
     }
   }
+
+  /// Signed out / another account: the saved attempts belong to the previous one.
+  Future<void> clear() async {
+    try {
+      final d = await _dir();
+      if (d.existsSync()) d.deleteSync(recursive: true);
+    } catch (e) {
+      debugPrint('attempt store clear: $e');
+    }
+  }
 }
