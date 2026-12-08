@@ -106,7 +106,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     final s = async.value;
     return Scaffold(
       appBar: AppBar(title: Text(tr('Study plan'))),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: (s?.plans.isEmpty ?? true) ? null : FloatingActionButton.extended(
         onPressed: () => _edit(),
         icon: const Icon(Icons.add_alarm_rounded),
         label: Text(tr('Schedule an exam')),
@@ -294,25 +294,27 @@ class _PlanCard extends StatelessWidget {
           const SizedBox(height: 10),
           _History(days: p.history, weekdays: p.weekdays),
           const SizedBox(height: 8),
-          Row(children: [
-            Expanded(
-              child: Wrap(spacing: 4, runSpacing: 4, children: [
-                FilterChip(
-                  label: Text(tr('Active')),
-                  selected: p.active,
-                  onSelected: onActive,
-                  visualDensity: VisualDensity.compact,
-                ),
-                FilterChip(
-                  avatar: const Icon(Icons.notifications_active_outlined, size: 16),
-                  label: Text(tr('Remind me')),
-                  selected: remindersOn && p.active,
-                  onSelected: p.active ? onReminders : null,
-                  visualDensity: VisualDensity.compact,
-                ),
-              ]),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            FilterChip(
+              label: Text(tr('Active')),
+              selected: p.active,
+              onSelected: onActive,
+              visualDensity: VisualDensity.compact,
             ),
-            Padding(
+            FilterChip(
+              avatar: Icon(remindersOn && p.active ? Icons.notifications_active_rounded : Icons.notifications_off_outlined,
+                  size: 16),
+              label: Text(tr('Remind me')),
+              showCheckmark: false,
+              selected: remindersOn && p.active,
+              onSelected: p.active ? onReminders : null,
+              visualDensity: VisualDensity.compact,
+            ),
+          ]),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
               padding: const EdgeInsets.only(right: 8),
               child: FilledButton.icon(
                 style: compactButton,
@@ -323,7 +325,7 @@ class _PlanCard extends StatelessWidget {
                 label: Text(tr('Start')),
               ),
             ),
-          ]),
+          ),
         ]),
       ),
     );
