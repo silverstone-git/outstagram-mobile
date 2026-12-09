@@ -220,7 +220,7 @@ class _Unlocks extends StatelessWidget {
             Text(tr('Confirming unlocks'), style: TextStyle(fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
             row(Icons.add_photo_alternate_outlined, tr('Posting photos and updates')),
-            row(Icons.face_retouching_natural_rounded, tr('Changing your profile photo')),
+            row(Icons.account_circle_outlined, tr('Changing your profile photo')),
             row(Icons.auto_awesome_rounded, tr('The free AI tutor')),
             row(Icons.lock_reset_rounded, tr('Resetting your password if you forget it')),
           ],

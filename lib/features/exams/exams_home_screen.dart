@@ -424,6 +424,19 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
               ),
           ],
         ),
+        _Section(icon: Icons.menu_book_rounded, title: tr('Chapter notes'), hint: tr('NCERT revision · works offline')),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final g in track.subjects)
+              ActionChip(
+                avatar: const Icon(Icons.menu_book_outlined, size: 16),
+                label: Text(track.subjectName(g)),
+                onPressed: () => context.push('/notes/$g?t=${Uri.encodeQueryComponent(track.subjectName(g))}'),
+              ),
+          ],
+        ),
         _Section(icon: Icons.timer_outlined, title: tr('Mock tests')),
         if (presets.isLoading)
           const Padding(padding: EdgeInsets.all(16), child: Center(child: _Spinner()))
@@ -450,7 +463,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
           StreakChip(status: ref.watch(streakProvider).value),
           IconButton(
             tooltip: tr('Offline packs'),
-            icon: const Icon(Icons.offline_pin_outlined),
+            icon: const Icon(Icons.download_for_offline_outlined),
             onPressed: () => context.push('/exams/offline'),
           ),
           IconButton(
@@ -461,7 +474,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
           ),
           IconButton(
             tooltip: tr('Tutor library'),
-            icon: const Icon(Icons.auto_awesome_outlined),
+            icon: const Icon(Icons.collections_bookmark_outlined), // same as in the tutor chat
             onPressed: () => context.push('/tutor'),
           ),
         ],

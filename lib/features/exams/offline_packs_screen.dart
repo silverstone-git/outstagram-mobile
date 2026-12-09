@@ -151,7 +151,7 @@ class _OfflinePacksScreenState extends ConsumerState<OfflinePacksScreen> {
             const SizedBox(height: 12),
             Card(
               child: ListTile(
-                leading: const Icon(Icons.cloud_queue_rounded),
+                leading: const Icon(Icons.cloud_upload_outlined),
                 title: Text(pending == 1 ? tr('1 attempt waiting to upload') : tr('{pending} attempts waiting to upload', {'pending': pending})),
                 trailing: TextButton(
                   onPressed: () async {
@@ -303,7 +303,7 @@ class _LibraryTile extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final s = saved;
     return ListTile(
-      leading: Icon(s == null ? Icons.cloud_download_outlined : Icons.offline_pin_rounded,
+      leading: Icon(s == null ? Icons.cloud_download_outlined : Icons.download_done_rounded,
           color: s == null ? cs.onSurfaceVariant : cs.primary),
       title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
       subtitle: progress != null
@@ -359,7 +359,7 @@ class _PackTile extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final p = pack;
     return ListTile(
-      leading: Icon(p == null ? Icons.cloud_download_outlined : Icons.offline_pin_rounded,
+      leading: Icon(p == null ? Icons.cloud_download_outlined : Icons.download_done_rounded,
           color: p == null ? cs.onSurfaceVariant : cs.primary),
       title: Text(subject, style: const TextStyle(fontWeight: FontWeight.w700)),
       subtitle: progress != null
