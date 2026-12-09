@@ -604,6 +604,17 @@ class _ReviewCard extends StatelessWidget {
                     ),
                   ),
                   if (a?.isFlagged ?? false) Icon(Icons.flag_rounded, size: 18, color: cs.tertiary),
+                  if ((a?.hintsUsed ?? 0) > 0)
+                    Tooltip(
+                      message: tr('Used {n} hints', {'n': a!.hintsUsed}),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.lightbulb_rounded, size: 16, color: cs.secondary),
+                          Text('${a.hintsUsed}', style: TextStyle(fontSize: 12, color: cs.secondary)),
+                        ],
+                      ),
+                    ),
                   Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: cs.onSurfaceVariant),
                 ],
               ),
@@ -752,6 +763,16 @@ class _ReviewCard extends StatelessWidget {
                             ),
                             const SizedBox(width: 8),
                             ?marker('hints'),
+                            if ((a?.hintsUsed ?? 0) > 0) ...[
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  tr('{n} used in the exam', {'n': a!.hintsUsed}),
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 12, color: cs.secondary),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                         children: [

@@ -1,3 +1,4 @@
+import '../i18n/languages.dart';
 import '../i18n/languages_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -80,10 +81,44 @@ class AccountScreen extends ConsumerWidget {
                     const SizedBox(height: 20),
                     const LanguagesCard(),
                     const SizedBox(height: 20),
+                    const ExamSettingsCard(),
+                    const SizedBox(height: 20),
                     YourDataCard(username: m.username),
                   ],
                 ),
               ),
+      ),
+    );
+  }
+}
+
+/// Account → Exams: "Show hints during exams" (synced `exam_hints`, off by default; web too).
+class ExamSettingsCard extends ConsumerWidget {
+  const ExamSettingsCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cs = Theme.of(context).colorScheme;
+    final on = ref.watch(examHintsProvider);
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: SwitchListTile(
+        key: const Key('exam-hints-switch'),
+        secondary: Icon(Icons.lightbulb_outline_rounded, color: cs.primary),
+        title: Text(tr('Show hints during exams')),
+        subtitle: Text(
+          tr('A hint button on questions that have hints. Your score stays the same; the result shows where you used hints.'),
+          style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+        ),
+        value: on,
+        onChanged: (v) async {
+          HapticFeedback.lightImpact();
+          try {
+            await ref.read(prefsProvider.notifier).save({'exam_hints': v ? true : null});
+          } catch (e) {
+            if (context.mounted) showError(context, e);
+          }
+        },
       ),
     );
   }

@@ -250,36 +250,41 @@ class ExamConfig {
 
 /// What the user has entered for one question while the exam runs.
 class DraftAnswer {
-  const DraftAnswer({this.label, this.labels, this.text, this.isFlagged = false});
+  const DraftAnswer({this.label, this.labels, this.text, this.isFlagged = false, this.hintsUsed = 0});
 
   factory DraftAnswer.fromJson(Map<String, dynamic> j) => DraftAnswer(
     label: (j['label'] as num?)?.toInt(),
     labels: (j['labels'] as List?)?.map((e) => (e as num).toInt()).toList(),
     text: j['text'] as String?,
     isFlagged: j['isFlagged'] == true,
+    hintsUsed: (j['hintsUsed'] as num?)?.toInt() ?? 0,
   );
 
   final int? label; // MCQ
   final List<int>? labels; // MSQ
   final String? text; // NAT
   final bool isFlagged;
+  final int hintsUsed; // hints revealed so far (Profile setting "Show hints during exams")
 
   bool get isAttempted => label != null || (labels?.isNotEmpty ?? false) || (text != null && text!.isNotEmpty);
 
-  DraftAnswer copyWith({int? Function()? label, List<int>? labels, String? text, bool? isFlagged}) => DraftAnswer(
-    label: label != null ? label() : this.label,
-    labels: labels ?? this.labels,
-    text: text ?? this.text,
-    isFlagged: isFlagged ?? this.isFlagged,
-  );
+  DraftAnswer copyWith({int? Function()? label, List<int>? labels, String? text, bool? isFlagged, int? hintsUsed}) =>
+      DraftAnswer(
+        label: label != null ? label() : this.label,
+        labels: labels ?? this.labels,
+        text: text ?? this.text,
+        isFlagged: isFlagged ?? this.isFlagged,
+        hintsUsed: hintsUsed ?? this.hintsUsed,
+      );
 
-  DraftAnswer cleared() => DraftAnswer(isFlagged: isFlagged, labels: const [], text: '');
+  DraftAnswer cleared() => DraftAnswer(isFlagged: isFlagged, hintsUsed: hintsUsed, labels: const [], text: '');
 
   Map<String, dynamic> toJson() => {
     'label': ?label,
     'labels': ?labels,
     'text': ?text,
     if (isFlagged) 'isFlagged': true,
+    if (hintsUsed > 0) 'hintsUsed': hintsUsed,
   };
 }
 
@@ -293,6 +298,7 @@ class UserAnswer {
     required this.isCorrect,
     required this.timeSpent,
     this.isFlagged,
+    this.hintsUsed,
   });
 
   factory UserAnswer.fromJson(Map<String, dynamic> j) => UserAnswer(
@@ -304,6 +310,7 @@ class UserAnswer {
     isCorrect: j['isCorrect'] == true,
     timeSpent: (j['timeSpent'] as num?)?.toDouble() ?? 0,
     isFlagged: j['isFlagged'] as bool?,
+    hintsUsed: (j['hintsUsed'] as num?)?.toInt(),
   );
 
   final String questionId;
@@ -314,6 +321,7 @@ class UserAnswer {
   final bool isCorrect;
   final double timeSpent;
   final bool? isFlagged;
+  final int? hintsUsed; // null: none (keeps the payload identical to the web's engine.ts)
 
   bool get isAttempted =>
       selectedOptionLabel != null || (selectedOptionLabels?.isNotEmpty ?? false) || (enteredAnswer ?? '').isNotEmpty;
@@ -327,6 +335,7 @@ class UserAnswer {
     'isCorrect': isCorrect,
     'timeSpent': timeSpent,
     'isFlagged': ?isFlagged,
+    'hintsUsed': ?hintsUsed,
   };
 }
 

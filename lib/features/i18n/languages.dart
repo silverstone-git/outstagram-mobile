@@ -82,6 +82,9 @@ enum LangSurface {
 /// and the reminder time live on the server so the web and other phones get them too.
 final prefsProvider = NotifierProvider<PrefsController, Map<String, dynamic>>(PrefsController.new);
 
+/// Profile → Exams → "Show hints during exams" (synced `exam_hints`, off by default).
+final examHintsProvider = Provider<bool>((ref) => ref.watch(prefsProvider)['exam_hints'] == true);
+
 class PrefsController extends Notifier<Map<String, dynamic>> {
   @override
   Map<String, dynamic> build() {
