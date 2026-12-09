@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -335,7 +336,10 @@ class ExamApi {
 
   /// [takenAt]: for attempts finished offline and uploaded later (the server keeps up to 7 days back).
   /// The saved attempt is kept on the phone too ([AttemptStore]), so its review opens offline later.
-  Future<AttemptSummary> saveAttempt(String? examId, ExamResult result, double maxScore, {DateTime? takenAt}) async {
+  /// [clientId]: made once per finished exam ([newAttemptClientId]); the server stores the attempt under it, so
+  /// re-sending after a lost response returns the stored attempt instead of saving (and counting) it twice.
+  Future<AttemptSummary> saveAttempt(String? examId, ExamResult result, double maxScore,
+      {DateTime? takenAt, String? clientId}) async {
     final raw = await _api.post<Map<String, dynamic>>(
       '/exam-attempts',
       data: {
@@ -348,6 +352,7 @@ class ExamApi {
         'total_time_seconds': result.totalTimeTaken.round(),
         'result': result.toJson(),
         if (takenAt != null) 'taken_at': takenAt.toUtc().toIso8601String(),
+        'client_id': ?clientId,
       },
     );
     final saved = AttemptSummary.fromJson(raw);
@@ -416,4 +421,14 @@ class ExamApi {
     }, () => AttemptStore.instance.detail(id));
     return Attempt(AttemptSummary.fromJson(d), ExamResult.fromJson(Map<String, dynamic>.from(d['result'] as Map)));
   }
+}
+
+/// A random v4 UUID for `client_id` on POST /exam-attempts.
+String newAttemptClientId() {
+  final r = Random.secure();
+  final b = List<int>.generate(16, (_) => r.nextInt(256));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
 }
