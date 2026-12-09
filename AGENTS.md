@@ -153,7 +153,10 @@ lib/
                                  papers; onlineOr() = server first, saved copy when offline (groupPractice/buildPreset/pyqPaper/communityExam)
                                  QuizStash: 40 pop-quiz questions per subject (refreshed every 3 days) for an offline streak
       attempt_store.dart         AttemptStore: last 40 attempts (list + detail) on disk, so history and reviews open offline;
-                                 cleared on account change. Pending (offline) attempts have ids `pending:<micros>`
+                                 cleared on account change. Pending (offline) attempts have ids `pending:<micros>`;
+                                 every upload sends a `client_id` UUID (server dedupes repeats, outstagram#56)
+      flashcards.dart            /exams/flashcards: wrong answers from AttemptStore as Leitner cards (1/3/7/14/30 days),
+                                 progress in prefs `flashcards_v1`; works offline
     schedule/                    scheduled exams + purple streak (server: src/repository/schedules.py):
       schedule_api.dart          ExamPlan, schedulesProvider (GET/POST/PUT/DELETE /me/schedules), PlanReminders (weekly local
                                  notifications, ids 7300–7369 → /exams/schedules?run=<id>), loadPlanExam (what a plan launches)
@@ -175,6 +178,7 @@ lib/
       models.dart                ChatMessage, Citation, Quota, Skill(List), ChatThread, ThreadUsage, FavoriteEquation, TutorEvent
       sse.dart                   decodeSse: byte stream → SSE events (chunk-boundary/CRLF/UTF-8 safe)
       tutor_api.dart             chat history, ask() stream, skills/quota/threads/favourites; providers; streamError()
+      tutor_store.dart           TutorStore: threads, saved equations and up to 60 chats on disk (read-only offline)
       tutor_markdown.dart        TutorMarkdown (flutter_markdown_plus + $ math syntaxes), normalizeMath (web port), long-press pick
       tutor_chat_screen.dart     /tutor/:attemptId/:questionId[?eq=&mid=]: header, skill chips, streaming bubbles, citations, voice, quota
       ai_options.dart            Pro/Contributor tutor settings (GET /ai/options): model, thinking level, BYOK (key in the keystore)

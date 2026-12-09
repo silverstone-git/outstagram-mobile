@@ -1,13 +1,17 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/net/api_client.dart';
 import '../../core/net/api_error.dart';
+import '../exams/offline_library.dart' show onlineOr;
 import '../streak/local_alerts.dart';
 import 'models.dart';
 import 'sse.dart';
+import 'tutor_store.dart';
 import 'package:outstagram/core/l10n/tr.dart';
 
 final tutorApiProvider = Provider<TutorApi>((ref) => TutorApi(ref.watch(apiProvider)));
@@ -52,10 +56,36 @@ class TutorApi {
 
   final Api _api;
 
+  Future<List<dynamic>> _fetchChat(String attemptId, String questionId) async {
+    final l = await _api.get<List<dynamic>>('/exam-attempts/$attemptId/chat', query: {'question_id': questionId});
+    await TutorStore.instance.putChat(attemptId, questionId, l);
+    return l;
+  }
+
+  /// Offline: the copy saved the last time this chat (or the Tutor library) was opened online.
   Future<List<ChatMessage>> chat(String attemptId, String questionId) async => [
-    for (final m in await _api.get<List<dynamic>>('/exam-attempts/$attemptId/chat', query: {'question_id': questionId}))
+    for (final m in await onlineOr(() => _fetchChat(attemptId, questionId),
+        () => TutorStore.instance.chat(attemptId, questionId)))
       ChatMessage.fromJson(Map<String, dynamic>.from(m as Map)),
   ];
+
+  /// Saves the chats listed in the library for offline reading: new ones and ones with new messages.
+  /// Once per app run.
+  static bool _synced = false;
+  Future<void> keepChatsOffline(List<ChatThread> threads) async {
+    if (_synced) return;
+    _synced = true;
+    try {
+      for (final t in threads.take(TutorStore.keep)) {
+        final saved = await TutorStore.instance.chat(t.attemptId, t.questionId);
+        if (saved != null && saved.length == t.messages) continue;
+        await _fetchChat(t.attemptId, t.questionId);
+      }
+    } catch (e) {
+      debugPrint('keeping tutor chats offline: $e');
+      _synced = false;
+    }
+  }
 
   /// Streams the answer. Limit errors (402/429) and 404s arrive as [ApiException] before the first
   /// event; a failure mid-stream throws [TutorStreamError]. Cancel with [cancel].
@@ -114,18 +144,34 @@ class TutorApi {
   Future<Quota> quota() async => Quota.fromJson(await _api.get<Map<String, dynamic>>('/ai/quota'));
 
   Future<ThreadList> threads() async {
-    final d = await _api.get<Map<String, dynamic>>('/ai/chats');
-    return ThreadList(
+    var online = true;
+    final d = await onlineOr(() async {
+      final d = await _api.get<Map<String, dynamic>>('/ai/chats');
+      unawaited(TutorStore.instance.putThreads(d));
+      return d;
+    }, () async {
+      online = false;
+      return TutorStore.instance.threads();
+    });
+    final list = ThreadList(
       [for (final t in (d['threads'] as List? ?? const [])) ChatThread.fromJson(Map<String, dynamic>.from(t as Map))],
       ThreadUsage.fromJson(Map<String, dynamic>.from((d['usage'] as Map?) ?? const {})),
     );
+    if (online) unawaited(keepChatsOffline(list.threads));
+    return list;
   }
 
-  Future<void> deleteThread(String attemptId, String questionId) =>
-      _api.delete<dynamic>('/ai/chats', query: {'attempt_id': attemptId, 'question_id': questionId});
+  Future<void> deleteThread(String attemptId, String questionId) async {
+    await _api.delete<dynamic>('/ai/chats', query: {'attempt_id': attemptId, 'question_id': questionId});
+    await TutorStore.instance.removeChat(attemptId, questionId);
+  }
 
   Future<List<FavoriteEquation>> favorites() async => [
-    for (final f in await _api.get<List<dynamic>>('/favorites/equations'))
+    for (final f in await onlineOr(() async {
+      final l = await _api.get<List<dynamic>>('/favorites/equations');
+      unawaited(TutorStore.instance.putFavorites(l));
+      return l;
+    }, TutorStore.instance.favorites))
       FavoriteEquation.fromJson(Map<String, dynamic>.from(f as Map)),
   ];
 

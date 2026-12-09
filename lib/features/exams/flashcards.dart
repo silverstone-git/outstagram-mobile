@@ -1,0 +1,348 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../core/ui/math_text.dart';
+import 'attempt_store.dart';
+import 'engine/engine.dart';
+import 'exam_figure.dart';
+import 'exams_home_screen.dart' show fmtScore;
+import 'package:outstagram/core/l10n/tr.dart';
+
+/// Flashcards from the questions you got wrong in your saved attempts ([AttemptStore], so they work offline).
+/// Spaced repetition (Leitner): "Got it" moves a card up a box and pushes it 1/3/7/14/30 days out; "Again" sends it
+/// back to box 0. After the last box the card counts as learnt and stops coming back.
+/// Progress lives in shared_preferences under [_key] as {question id: [box, due epoch ms]}.
+class Flashcards {
+  Flashcards._();
+  static final instance = Flashcards._();
+  static const _key = 'flashcards_v1';
+  static const gaps = [1, 3, 7, 14, 30]; // days after a "Got it" from box i
+  static const perSession = 20;
+
+  Future<Map<String, List<int>>> _progress() async {
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString(_key);
+      if (raw == null) return {};
+      return {
+        for (final e in (jsonDecode(raw) as Map).entries)
+          '${e.key}': [for (final v in e.value as List) (v as num).toInt()],
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> _save(Map<String, List<int>> p) async =>
+      (await SharedPreferences.getInstance()).setString(_key, jsonEncode(p));
+
+  /// Wrong (answered, not correct) questions from the saved attempts, newest first, one card per question.
+  Future<List<Flashcard>> _all() async {
+    final seen = <String>{};
+    final out = <Flashcard>[];
+    for (final d in await AttemptStore.instance.allDetails()) {
+      final r = d['result'];
+      if (r is! Map) continue;
+      final ExamResult result;
+      try {
+        result = ExamResult.fromJson(Map<String, dynamic>.from(r));
+      } catch (_) {
+        continue;
+      }
+      final byId = {for (final q in result.originalQuestions) q.id: q};
+      for (final a in result.answers) {
+        if (!a.isAttempted || a.isCorrect) continue;
+        final q = byId[a.questionId];
+        if (q == null || q.id.isEmpty || q.question.trim().isEmpty || !seen.add(q.id)) continue;
+        out.add(Flashcard(q, a, result.examName));
+      }
+    }
+    return out;
+  }
+
+  /// Cards due now (never seen, or past their date), oldest mistakes last; plus counts for the header.
+  Future<FlashDeck> deck() async {
+    final all = await _all();
+    final p = await _progress();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final due = <Flashcard>[];
+    var learnt = 0;
+    for (final c in all) {
+      final s = p[c.question.id];
+      if (s != null && s[0] >= gaps.length) {
+        learnt++;
+      } else if (s == null || s[1] <= now) {
+        due.add(c);
+      }
+    }
+    return FlashDeck(due.take(perSession).toList(), total: all.length, due: due.length, learnt: learnt);
+  }
+
+  Future<void> grade(Flashcard c, {required bool gotIt}) async {
+    final p = await _progress();
+    final box = p[c.question.id]?[0] ?? 0;
+    final now = DateTime.now();
+    if (gotIt) {
+      final next = box + 1;
+      final due = next >= gaps.length ? now : now.add(Duration(days: gaps[min(box, gaps.length - 1)]));
+      p[c.question.id] = [next, due.millisecondsSinceEpoch];
+    } else {
+      p[c.question.id] = [0, now.millisecondsSinceEpoch];
+    }
+    await _save(p);
+  }
+
+  Future<void> clear() async => (await SharedPreferences.getInstance()).remove(_key);
+}
+
+class Flashcard {
+  const Flashcard(this.question, this.answer, this.examName);
+  final Question question;
+  final UserAnswer answer;
+  final String examName;
+}
+
+class FlashDeck {
+  const FlashDeck(this.cards, {required this.total, required this.due, required this.learnt});
+  final List<Flashcard> cards;
+  final int total, due, learnt;
+}
+
+final flashDeckProvider = FutureProvider.autoDispose<FlashDeck>((ref) => Flashcards.instance.deck());
+
+/// `/exams/flashcards`: review your mistakes one card at a time.
+class FlashcardsScreen extends ConsumerStatefulWidget {
+  const FlashcardsScreen({super.key});
+
+  @override
+  ConsumerState<FlashcardsScreen> createState() => _FlashcardsScreenState();
+}
+
+class _FlashcardsScreenState extends ConsumerState<FlashcardsScreen> {
+  List<Flashcard>? _queue;
+  var _shown = false;
+  var _done = 0;
+
+  Future<void> _grade(bool gotIt) async {
+    final q = _queue!;
+    final c = q.first;
+    HapticFeedback.selectionClick();
+    await Flashcards.instance.grade(c, gotIt: gotIt);
+    setState(() {
+      q.removeAt(0);
+      if (!gotIt) q.add(c); // see it again later in this session
+      if (gotIt) _done++;
+      _shown = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final deck = ref.watch(flashDeckProvider);
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('Mistake flashcards'))),
+      body: deck.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text('$e')),
+        data: (d) {
+          _queue ??= [...d.cards];
+          final q = _queue!;
+          if (d.total == 0) {
+            return _Empty(
+              icon: Icons.style_outlined,
+              text: tr('No mistakes to practise yet. Questions you get wrong in exams turn into flashcards here.'),
+            );
+          }
+          if (q.isEmpty) {
+            return _Empty(
+              icon: Icons.celebration_outlined,
+              text: _done > 0
+                  ? tr('Well done! {p0} cards reviewed. Come back later for the next round.', {'p0': _done})
+                  : tr('Nothing due right now. Come back later for the next round.'),
+              footer: tr('{p0} cards · {p1} learnt', {'p0': d.total, 'p1': d.learnt}),
+            );
+          }
+          final c = q.first;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LinearProgressIndicator(value: _done / (_done + q.length)),
+              Expanded(
+                child: ListView(
+                  key: ValueKey(c.question.id),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  children: [
+                    Text(
+                      '${c.examName} · ${c.question.topic}',
+                      style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 8),
+                    MathText(c.question.question, style: const TextStyle(fontSize: 16, height: 1.4)),
+                    for (final img in c.question.stemImages)
+                      Padding(padding: const EdgeInsets.only(top: 10), child: ExamFigure(img, height: 200)),
+                    const SizedBox(height: 12),
+                    if (c.question.type != QuestionType.nat)
+                      for (final o in c.question.options) _OptionRow(question: c.question, option: o, answer: c.answer, shown: _shown),
+                    if (_shown) ..._back(context, c),
+                  ],
+                ),
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: !_shown
+                      ? FilledButton(
+                          key: const Key('flash-show'),
+                          onPressed: () => setState(() => _shown = true),
+                          child: Text(tr('Show answer')),
+                        )
+                      : Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                key: const Key('flash-again'),
+                                onPressed: () => _grade(false),
+                                icon: const Icon(Icons.replay_rounded),
+                                label: Text(tr('Again')),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: FilledButton.icon(
+                                key: const Key('flash-got-it'),
+                                onPressed: () => _grade(true),
+                                icon: const Icon(Icons.check_rounded),
+                                label: Text(tr('Got it')),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  List<Widget> _back(BuildContext context, Flashcard c) {
+    final cs = Theme.of(context).colorScheme;
+    final q = c.question;
+    return [
+      if (q.type == QuestionType.nat)
+        Text.rich(
+          TextSpan(
+            style: const TextStyle(fontSize: 14),
+            children: [
+              TextSpan(text: tr('Answer: '), style: TextStyle(color: cs.onSurfaceVariant)),
+              TextSpan(
+                text: q.answerRange != null ? '${fmtScore(q.answerRange!.min)} – ${fmtScore(q.answerRange!.max)}' : q.answerValue ?? '—',
+                style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700),
+              ),
+              TextSpan(text: tr('   Yours: '), style: TextStyle(color: cs.onSurfaceVariant)),
+              TextSpan(text: (c.answer.enteredAnswer ?? '').isEmpty ? '—' : c.answer.enteredAnswer),
+            ],
+          ),
+        ),
+      if (q.explanation.trim().isNotEmpty)
+        Container(
+          margin: const EdgeInsets.only(top: 10),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(10)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(tr('Explanation'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.onSurfaceVariant)),
+              const SizedBox(height: 4),
+              MathText(q.explanation, style: const TextStyle(fontSize: 14, height: 1.4)),
+            ],
+          ),
+        ),
+    ];
+  }
+}
+
+class _OptionRow extends StatelessWidget {
+  const _OptionRow({required this.question, required this.option, required this.answer, required this.shown});
+  final Question question;
+  final Option option;
+  final UserAnswer answer;
+  final bool shown;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final q = question, o = option;
+    final msq = q.type == QuestionType.msq;
+    final right = shown && (msq ? (q.answerLabels ?? const []).contains(o.label) : q.answerLabel == o.label);
+    final mine = shown && (msq ? (answer.selectedOptionLabels ?? const []).contains(o.label) : answer.selectedOptionLabel == o.label);
+    final color = right ? cs.primary : mine ? cs.error : cs.outlineVariant;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: right ? cs.primary.withValues(alpha: 0.1) : mine ? cs.error.withValues(alpha: 0.1) : null,
+        border: Border.all(color: color.withValues(alpha: 0.7)),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 22,
+            child: right
+                ? Icon(Icons.check_rounded, size: 18, color: cs.primary)
+                : mine
+                ? Icon(Icons.close_rounded, size: 18, color: cs.error)
+                : null,
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!o.figureOnly) MathText(o.value, style: const TextStyle(fontSize: 14), displayInline: true),
+                if (o.figureUrl != null) ExamFigure(o.figureUrl!, height: 110),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty({required this.icon, required this.text, this.footer});
+  final IconData icon;
+  final String text;
+  final String? footer;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 48, color: cs.primary),
+            const SizedBox(height: 12),
+            Text(text, textAlign: TextAlign.center),
+            if (footer != null) ...[
+              const SizedBox(height: 8),
+              Text(footer!, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
