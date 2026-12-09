@@ -156,7 +156,11 @@ lib/
                                  cleared on account change. Pending (offline) attempts have ids `pending:<micros>`;
                                  every upload sends a `client_id` UUID (server dedupes repeats, outstagram#56)
       flashcards.dart            /exams/flashcards: wrong answers from AttemptStore as Leitner cards (1/3/7/14/30 days),
-                                 progress in prefs `flashcards_v1`; works offline
+                                 progress in prefs `flashcards_v1`; works offline; explanations in the explain language
+                                 (QuestionTextStore)
+    notes/notes.dart             NCERT chapter notes (server GET /notes?group=, /notes/{topic_id}?lang=; written by
+                                 outstagram-server scripts/chapter_notes.py): /notes/:group list with "Save all for offline",
+                                 /notes/:group/:topicId reader; files under <docs>/notes/<lang>/. Shown on school tracks only.
     schedule/                    scheduled exams + purple streak (server: src/repository/schedules.py):
       schedule_api.dart          ExamPlan, schedulesProvider (GET/POST/PUT/DELETE /me/schedules), PlanReminders (weekly local
                                  notifications, ids 7300–7369 → /exams/schedules?run=<id>), loadPlanExam (what a plan launches)
