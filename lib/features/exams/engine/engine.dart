@@ -199,6 +199,7 @@ ExamResult scoreExam(
           isCorrect: isQuestionCorrect(q, label: a.label, labels: a.labels, text: a.text),
           timeSpent: (questionTimers[q.id] ?? 0).roundToDouble(),
           isFlagged: a.isFlagged ? true : null,
+          hintsUsed: a.hintsUsed > 0 ? a.hintsUsed : null,
         );
       }(),
   ];

@@ -167,6 +167,8 @@ lib/
       schedule_screen.dart       /exams/schedules: PurpleStreakCard, plan cards (14-day history, Start, Active, Remind me),
                                  PlanEditor (exam, count, days, time, offline / "Delayed" post / announce), showPurpleCelebration
       exam_runner_screen.dart    /exam/run full-screen: PageView, palette, timer + auto-submit, wakelock, PopScope
+                                 + hints one at a time when Account → "Show hints during exams" is on (synced
+                                 `exam_hints`, examHintsProvider); DraftAnswer/UserAnswer.hintsUsed, no penalty
       exam_result_screen.dart    /exam/result (fresh, saves attempt) and /exam/attempt/:id; score, topics, SWOT, review,
                                  "Ask the AI tutor" per question (needs the saved attempt id); share button
       result_card.dart           ResultCard (4:5, 1080×1350 PNG via RepaintBoundary) + sheet: share_plus / post to feed

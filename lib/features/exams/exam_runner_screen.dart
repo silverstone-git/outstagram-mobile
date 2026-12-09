@@ -334,7 +334,10 @@ class _QuestionPageState extends ConsumerState<_QuestionPage> {
     final examLang = examLangOf(ref, s);
     final lang = s.questionLangs[q.id] ?? examLang;
     // English answers without a call; a failed fetch (offline) falls back to English too.
-    final texts = examLang == 'en' ? null : ref.watch(questionTextsProvider(examTextsKey(s, examLang))).value;
+    final hintsOn = ref.watch(examHintsProvider);
+    final texts = examLang == 'en'
+        ? null
+        : ref.watch(questionTextsProvider(examTextsKey(s, examLang, hints: hintsOn))).value;
     final t = lang == 'en' ? null : texts?[q.id];
     final stem = t != null && t.isTranslated('question') ? t.question! : q.question;
     final shown = t != null && t.translated.isNotEmpty;
@@ -471,7 +474,77 @@ class _QuestionPageState extends ConsumerState<_QuestionPage> {
               child: Text(tr('Clear response')),
             ),
           ),
+        if (hintsOn && q.hints.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          _Hints(
+            hints: t != null && t.isTranslated('hints') ? t.hints : q.hints,
+            shown: a.hintsUsed,
+            onNext: () => guard(() {
+              HapticFeedback.lightImpact();
+              c.revealHint(q.hints.length);
+            }),
+          ),
+        ],
       ],
+    );
+  }
+}
+
+/// Hints one at a time ("Stuck? Show a hint" → "Next hint"). Only when the Profile setting is on.
+class _Hints extends StatelessWidget {
+  const _Hints({required this.hints, required this.shown, required this.onNext});
+
+  final List<String> hints;
+  final int shown;
+  final VoidCallback onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final n = shown.clamp(0, hints.length);
+    return Card(
+      key: const Key('exam-hints'),
+      margin: EdgeInsets.zero,
+      color: cs.secondaryContainer.withValues(alpha: 0.45),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < n; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.lightbulb_rounded, size: 18, color: cs.secondary),
+                    const SizedBox(width: 8),
+                    Expanded(child: MathText(hints[i], style: const TextStyle(fontSize: 14, height: 1.4))),
+                  ],
+                ),
+              ),
+            Row(
+              children: [
+                if (n < hints.length)
+                  TextButton.icon(
+                    key: const Key('exam-hint-next'),
+                    onPressed: onNext,
+                    icon: Icon(n == 0 ? Icons.lightbulb_outline_rounded : Icons.arrow_forward_rounded, size: 18),
+                    label: Text(n == 0 ? tr('Stuck? Show a hint') : tr('Next hint')),
+                  ),
+                const Spacer(),
+                Flexible(
+                  child: Text(
+                    tr('{n} of {total} hints', {'n': n, 'total': hints.length}),
+                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -708,5 +781,9 @@ String examLangOf(WidgetRef ref, ExamSession s) =>
     s.lang ?? ref.watch(prefsProvider.notifier).langFor(LangSurface.exam);
 
 /// Stems and options of every question of the running exam in one language (one call, cached while it's watched).
-QuestionTextsKey examTextsKey(ExamSession s, String lang) =>
-    questionTextsKey([for (final q in s.questions) q.id], lang, fields: const ['question', 'options']);
+/// With [hints] (the "Show hints during exams" setting) the hints come in the same call.
+QuestionTextsKey examTextsKey(ExamSession s, String lang, {bool hints = false}) => questionTextsKey(
+  [for (final q in s.questions) q.id],
+  lang,
+  fields: hints ? const ['question', 'options', 'hints'] : const ['question', 'options'],
+);

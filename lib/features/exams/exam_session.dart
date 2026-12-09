@@ -203,6 +203,9 @@ class ExamSessionController extends Notifier<ExamSession?> {
   void enterText(String text) => update((a) => a.copyWith(text: text));
   void toggleFlag() => update((a) => a.copyWith(isFlagged: !a.isFlagged));
 
+  /// Reveals the next hint of the current question (no score penalty; the count is saved with the attempt).
+  void revealHint(int total) => update((a) => a.hintsUsed >= total ? a : a.copyWith(hintsUsed: a.hintsUsed + 1));
+
   /// The whole exam in [code] (per-question overrides are dropped).
   void setLang(String code) {
     final s = state;
