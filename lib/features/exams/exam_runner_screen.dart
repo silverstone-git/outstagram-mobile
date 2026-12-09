@@ -384,7 +384,11 @@ class _QuestionPageState extends ConsumerState<_QuestionPage> {
           ],
         ),
         const SizedBox(height: 4),
-        Row(
+        // Wrap, not Row: Hinglish/Tamil labels are long, and the flag button moves to its own line instead of
+        // being cut off (device QA 2026-12-09).
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             if (canSwitch)
               TextButton.icon(
@@ -407,7 +411,6 @@ class _QuestionPageState extends ConsumerState<_QuestionPage> {
                 onReport: () => showReportTranslation(context, ref, entityId: q.id, lang: lang, field: 'question'),
               ),
             ],
-            const Spacer(),
             TextButton.icon(
               onPressed: () => guard(() {
                 HapticFeedback.lightImpact();
@@ -517,7 +520,7 @@ class _Hints extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.lightbulb_rounded, size: 18, color: cs.secondary),
+                    Icon(Icons.lightbulb_rounded, size: 18, color: cs.primary),
                     const SizedBox(width: 8),
                     Expanded(child: MathText(hints[i], style: const TextStyle(fontSize: 14, height: 1.4))),
                   ],
@@ -532,12 +535,12 @@ class _Hints extends StatelessWidget {
                     icon: Icon(n == 0 ? Icons.lightbulb_outline_rounded : Icons.arrow_forward_rounded, size: 18),
                     label: Text(n == 0 ? tr('Stuck? Show a hint') : tr('Next hint')),
                   ),
-                const Spacer(),
-                Flexible(
+                Expanded(
                   child: Text(
                     tr('{n} of {total} hints', {'n': n, 'total': hints.length}),
                     style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    maxLines: 2,
                   ),
                 ),
               ],
