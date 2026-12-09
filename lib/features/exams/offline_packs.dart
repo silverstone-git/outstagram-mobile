@@ -147,21 +147,33 @@ final offlinePacksProvider = FutureProvider.autoDispose<List<PackInfo>>((ref) =>
 // --- attempts finished offline -------------------------------------------------------------------------
 
 class _Pending {
-  const _Pending(this.examId, this.result, this.maxScore, this.takenAt);
+  const _Pending(this.examId, this.result, this.maxScore, this.takenAt, this.clientId);
 
-  factory _Pending.fromJson(Map<String, dynamic> j) => _Pending(
-        j['exam_id'] as String?,
-        ExamResult.fromJson(Map<String, dynamic>.from(j['result'] as Map)),
-        (j['max_score'] as num).toDouble(),
-        DateTime.parse('${j['taken_at']}'),
-      );
+  factory _Pending.fromJson(Map<String, dynamic> j) {
+    final takenAt = DateTime.parse('${j['taken_at']}');
+    return _Pending(
+      j['exam_id'] as String?,
+      ExamResult.fromJson(Map<String, dynamic>.from(j['result'] as Map)),
+      (j['max_score'] as num).toDouble(),
+      takenAt,
+      // Saved before client ids: a stable one from the finish time, so retries still match each other.
+      j['client_id'] as String? ?? _legacyId(takenAt),
+    );
+  }
+
+  static String _legacyId(DateTime t) {
+    final h = t.toUtc().microsecondsSinceEpoch.toRadixString(16).padLeft(32, '0');
+    return '${h.substring(0, 8)}-${h.substring(8, 12)}-4${h.substring(13, 16)}-8${h.substring(17, 20)}-${h.substring(20)}';
+  }
 
   final String? examId;
   final ExamResult result;
   final double maxScore;
   final DateTime takenAt;
+  final String clientId;
 
   Map<String, dynamic> toJson() => {
+        'client_id': clientId,
         'exam_id': examId,
         'result': result.toJson(),
         'max_score': maxScore,
@@ -229,8 +241,9 @@ class PendingAttempts {
   /// Drops a waiting attempt (deleted before it uploaded).
   Future<void> remove(String id) async => _write([for (final p in await _read()) if (_idOf(p) != id) p]);
 
-  Future<void> add(String? examId, ExamResult result, double maxScore, DateTime takenAt) async =>
-      _write([...await _read(), _Pending(examId, result, maxScore, takenAt)]);
+  /// [clientId]: the id the first (failed) save used, so a save that did reach the server isn't stored twice.
+  Future<void> add(String? examId, ExamResult result, double maxScore, DateTime takenAt, {String? clientId}) async =>
+      _write([...await _read(), _Pending(examId, result, maxScore, takenAt, clientId ?? newAttemptClientId())]);
 
   Future<void>? _flushing;
 
@@ -246,7 +259,7 @@ class PendingAttempts {
       while (list.isNotEmpty) {
         final p = list.first;
         try {
-          final saved = await api.saveAttempt(p.examId, p.result, p.maxScore, takenAt: p.takenAt);
+          final saved = await api.saveAttempt(p.examId, p.result, p.maxScore, takenAt: p.takenAt, clientId: p.clientId);
           if (saved.streak != null) streak?.apply(saved.streak!);
         } catch (e) {
           if (ApiException.from(e).isNetwork) break; // still offline: try later

@@ -74,6 +74,7 @@ class _FreshResultScreenState extends ConsumerState<FreshResultScreen> {
   _Save _save = _Save.saving;
   String? _attemptId;
   var _queued = false; // already waiting in PendingAttempts
+  final _clientId = newAttemptClientId(); // same id on every retry and in PendingAttempts: never saved twice
 
   @override
   void initState() {
@@ -85,7 +86,7 @@ class _FreshResultScreenState extends ConsumerState<FreshResultScreen> {
     setState(() => _save = _Save.saving);
     final f = widget.finished;
     try {
-      final saved = await ref.read(examApiProvider).saveAttempt(f.examId, f.result, f.maxScore);
+      final saved = await ref.read(examApiProvider).saveAttempt(f.examId, f.result, f.maxScore, clientId: _clientId);
       if (mounted) {
         setState(() {
           _save = _Save.saved;
@@ -116,7 +117,7 @@ class _FreshResultScreenState extends ConsumerState<FreshResultScreen> {
         // Offline: keep it on the phone; it uploads later and counts for the day it was taken.
         if (!_queued) {
           _queued = true;
-          await PendingAttempts.instance.add(f.examId, f.result, f.maxScore, DateTime.now());
+          await PendingAttempts.instance.add(f.examId, f.result, f.maxScore, DateTime.now(), clientId: _clientId);
           ref.invalidate(attemptsProvider); // shows up in "Your attempts" as waiting to upload
         }
         if (mounted) setState(() => _save = _Save.queued);
