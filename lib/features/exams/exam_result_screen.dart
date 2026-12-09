@@ -140,7 +140,7 @@ class _FreshResultScreenState extends ConsumerState<FreshResultScreen> {
         _Save.saving => _Banner(icon: Icons.cloud_upload_outlined, text: tr('Saving to your attempts…')),
         _Save.saved => null,
         _Save.queued => _Banner(
-          icon: Icons.cloud_queue_rounded,
+          icon: Icons.cloud_off_rounded,
           text:
               tr('You\'re offline. This attempt is saved on your phone and uploads (and counts for your streak) when you\'re back online.'),
         ),

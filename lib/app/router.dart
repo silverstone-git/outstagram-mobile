@@ -21,6 +21,7 @@ import '../features/exams/exam_runner_screen.dart';
 import '../features/exams/exam_session.dart';
 import '../features/exams/exams_home_screen.dart';
 import '../features/exams/flashcards.dart';
+import '../features/notes/notes.dart';
 import '../features/exams/offline_packs_screen.dart';
 import '../features/schedule/schedule_screen.dart';
 import '../features/feed/home_screen.dart';
@@ -211,6 +212,19 @@ final routerProvider = Provider<GoRouter>((ref) {
             focusLatex: s.uri.queryParameters['eq'],
           ),
         ),
+      ),
+      GoRoute(
+        path: '/notes/:group',
+        builder: (_, s) => Rooted(
+          location: s.uri.toString(),
+          child: NotesListScreen(group: s.pathParameters['group']!, title: s.uri.queryParameters['t'] ?? ''),
+        ),
+        routes: [
+          GoRoute(
+            path: ':topicId',
+            builder: (_, s) => NoteScreen(topicId: int.tryParse(s.pathParameters['topicId'] ?? '') ?? 0),
+          ),
+        ],
       ),
       GoRoute(
         path: '/tutor',

@@ -277,7 +277,7 @@ class _PlanCard extends StatelessWidget {
               child: Text(p.title,
                   style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: p.active ? null : cs.onSurfaceVariant)),
             ),
-            if (p.offline) Tooltip(message: tr('Works offline'), child: Icon(Icons.offline_pin_rounded, size: 18, color: cs.primary)),
+            if (p.offline) Tooltip(message: tr('Works offline'), child: Icon(Icons.download_done_rounded, size: 18, color: cs.primary)),
             PopupMenuButton<String>(
               onSelected: (v) => v == 'edit' ? onEdit() : onDelete(),
               itemBuilder: (_) => [
