@@ -18,13 +18,13 @@ This is the Android app, built with Flutter. It talks to the same backend as the
 <table>
   <tr>
     <td align="center" width="33%"><img src="docs/screenshots/feed.png" alt="Home feed" width="260"><br><b>Your feed</b><br><sub>Notes, results and wins from people you follow. Double-tap to like.</sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/exam.png" alt="Exam runner" width="260"><br><b>Mock exams</b><br><sub>GATE, CSIR NET and quick practice. Real LaTeX, a timer, flags, and negative marking.</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/exam.png" alt="Exam runner" width="260"><br><b>Mock exams</b><br><sub>GATE, CSIR NET, NEET, JEE, CUET and CBSE. Real LaTeX, a timer, flags, and negative marking.</sub></td>
     <td align="center" width="33%"><img src="docs/screenshots/tutor.png" alt="AI tutor" width="260"><br><b>AI tutor</b><br><sub>Ask about any question you got wrong. Answers stream in with maths and sources.</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/streak.png" alt="Daily streak" width="260"><br><b>Daily streak</b><br><sub>One exam a day keeps it alive. Freezes cover a missed day, and friends' streaks keep you going.</sub></td>
     <td align="center"><img src="docs/screenshots/profile.png" alt="Profile" width="260"><br><b>Profile</b><br><sub>Your posts, followers and exam stats in one place.</sub></td>
-    <td align="center"><img src="docs/screenshots/exams.png" alt="Exams tab" width="260"><br><b>Exams tab</b><br><sub>Quick practice by subject, full mocks, community papers and offline packs.</sub></td>
+    <td align="center"><img src="docs/screenshots/exams.png" alt="Exams tab" width="260"><br><b>Exams tab</b><br><sub>Subject practice, mocks, past papers, chapter notes, flashcards and offline packs.</sub></td>
   </tr>
 </table>
 
@@ -32,15 +32,29 @@ This is the Android app, built with Flutter. It talks to the same backend as the
 
 - **Social:** Following and Explore feeds, photo and video posts, likes, comments, hashtags, people search, follow
   requests, follower lists, and profile photos.
-- **Pariksha exams:** presets for GATE, CSIR NET, TIFR and BARC, quick practice from a 1,100-question bank, and
-  community exams. Scoring matches the web exactly. The results page shows strengths and weaknesses by topic, and
-  you can review every answer.
+- **Pariksha exams:** presets for GATE, CSIR NET, TIFR and BARC, past papers, and community exams. **School
+  tracks** for NEET UG, JEE Main, CUET UG and CBSE Class 10/12: subject practice, full and short mocks from a
+  7,600-question NCERT-level bank. Scoring matches the web exactly; the results page shows strengths and weaknesses
+  by topic, and you can review every answer.
+- **Chapter notes:** NCERT revision notes for every school chapter (big idea, key terms, formulas, common mistakes,
+  a quick check), in Hinglish or English. Save a whole subject to read offline.
+- **Mistake flashcards:** every question you got wrong becomes a card. Tap "Show answer", then "Again" or "Got it";
+  cards come back after 1, 3, 7, 14 and 30 days until you've learnt them.
+- **Scheduled exams:** plan exams on chosen days and times (e.g. TIFR mock every Sunday at 9 AM), get a reminder, and
+  keep a **purple streak** for plans you stick to. A plan can post to your feed, and a missed one can post
+  "Delayed".
+- **Works offline:** saved subjects and papers, the daily pop quiz (40 questions per subject kept on the phone),
+  your last 40 attempts with full reviews and figures, saved tutor chats and equations, chapter notes and flashcards
+  all open without internet. Exams finished offline are scored and reviewable at once, then upload on their own and
+  still count for the streak (never twice).
 - **AI tutor:** a chat for every question in a saved attempt, with streaming replies, Markdown + LaTeX, sources,
-  subject chips, voice input, and saved equations.
+  subject chips, voice input, and saved equations. School students get simpler, NCERT-level answers.
+- **Languages:** the app in 10 languages (English, Hinglish, Hindi, Bangla, Tamil, Telugu, Malayalam, Spanish,
+  French, Chinese); explanations, hints and the tutor in your chosen language.
 - **Streaks:** daily streak with freezes, milestones, a 250-day reward, friends' streaks, local reminders, and a
   home-screen widget.
-- **Phone extras:** share photos, videos or text into the app; App Links for posts and profiles; offline exam packs
-  whose attempts upload later; result cards to share; and launcher shortcuts.
+- **Phone extras:** share photos, videos or text into the app; App Links for posts and profiles; result cards to
+  share; and launcher shortcuts.
 - **Plans:** Free, Pro and Contributor, with limits on photo/video size, posts and AI messages per hour.
 - **Sign-in:** username and password, emailed 6-digit codes, or Continue with Google.
 

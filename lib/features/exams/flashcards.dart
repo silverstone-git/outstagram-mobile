@@ -6,7 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/net/api_client.dart';
 import '../../core/ui/math_text.dart';
+import '../i18n/languages.dart';
+import '../i18n/question_texts.dart';
 import 'attempt_store.dart';
 import 'engine/engine.dart';
 import 'exam_figure.dart';
@@ -65,8 +68,24 @@ class Flashcards {
   }
 
   /// Cards due now (never seen, or past their date), oldest mistakes last; plus counts for the header.
-  Future<FlashDeck> deck() async {
-    final all = await _all();
+  /// [lang]: the explanation language; translations come from [QuestionTextStore] (fetched when online).
+  Future<FlashDeck> deck({String lang = 'en', Api? api}) async {
+    var all = await _all();
+    if (lang != 'en' && all.isNotEmpty) {
+      final ids = [for (final c in all) c.question.id];
+      var texts = await QuestionTextStore.instance.get(lang, ids);
+      final missing = [for (final id in ids) if (!texts.containsKey(id)) id];
+      if (api != null && missing.isNotEmpty) {
+        try {
+          // offline requests can hang: don't hold the deck up for them
+          await QuestionTextStore.instance.prefetch(api, missing, lang).timeout(const Duration(seconds: 6));
+          texts = await QuestionTextStore.instance.get(lang, ids);
+        } catch (_) {
+          // offline: use what's saved
+        }
+      }
+      all = [for (final c in all) Flashcard(c.question, c.answer, c.examName, text: texts[c.question.id])];
+    }
     final p = await _progress();
     final now = DateTime.now().millisecondsSinceEpoch;
     final due = <Flashcard>[];
@@ -100,8 +119,12 @@ class Flashcards {
 }
 
 class Flashcard {
-  const Flashcard(this.question, this.answer, this.examName);
+  const Flashcard(this.question, this.answer, this.examName, {this.text});
   final Question question;
+  final QuestionText? text;
+
+  String get explanation =>
+      text != null && text!.isTranslated('explanation') ? text!.explanation ?? question.explanation : question.explanation;
   final UserAnswer answer;
   final String examName;
 }
@@ -112,7 +135,10 @@ class FlashDeck {
   final int total, due, learnt;
 }
 
-final flashDeckProvider = FutureProvider.autoDispose<FlashDeck>((ref) => Flashcards.instance.deck());
+final flashDeckProvider = FutureProvider.autoDispose<FlashDeck>((ref) => Flashcards.instance.deck(
+      lang: ref.read(prefsProvider.notifier).langFor(LangSurface.explain),
+      api: ref.read(apiProvider),
+    ));
 
 /// `/exams/flashcards`: review your mistakes one card at a time.
 class FlashcardsScreen extends ConsumerStatefulWidget {
@@ -251,7 +277,7 @@ class _FlashcardsScreenState extends ConsumerState<FlashcardsScreen> {
             ],
           ),
         ),
-      if (q.explanation.trim().isNotEmpty)
+      if (c.explanation.trim().isNotEmpty)
         Container(
           margin: const EdgeInsets.only(top: 10),
           padding: const EdgeInsets.all(12),
@@ -261,7 +287,7 @@ class _FlashcardsScreenState extends ConsumerState<FlashcardsScreen> {
             children: [
               Text(tr('Explanation'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.onSurfaceVariant)),
               const SizedBox(height: 4),
-              MathText(q.explanation, style: const TextStyle(fontSize: 14, height: 1.4)),
+              MathText(c.explanation, style: const TextStyle(fontSize: 14, height: 1.4)),
             ],
           ),
         ),
