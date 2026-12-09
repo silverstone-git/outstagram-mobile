@@ -28,7 +28,8 @@ class ChapterNoteInfo {
 
 class ChapterNote {
   const ChapterNote(this.info, this.markdown);
-  factory ChapterNote.fromJson(Map<String, dynamic> j) => ChapterNote(ChapterNoteInfo.fromJson(j), '${j['markdown'] ?? ''}');
+  factory ChapterNote.fromJson(Map<String, dynamic> j) =>
+      ChapterNote(ChapterNoteInfo.fromJson(j), '${j['markdown'] ?? ''}');
   final ChapterNoteInfo info;
   final String markdown;
 }
@@ -38,7 +39,9 @@ class NoteStore {
   static final instance = NoteStore._();
 
   Future<Directory> _dir(String lang) async {
-    final d = Directory('${(await getApplicationDocumentsDirectory()).path}/notes/${lang.replaceAll(RegExp(r'[^A-Za-z-]'), '')}');
+    final d = Directory(
+      '${(await getApplicationDocumentsDirectory()).path}/notes/${lang.replaceAll(RegExp(r'[^A-Za-z-]'), '')}',
+    );
     if (!d.existsSync()) d.createSync(recursive: true);
     return d;
   }
@@ -84,13 +87,13 @@ class NotesApi {
   final Api _api;
 
   Future<List<ChapterNoteInfo>> list(String group, String lang) async => [
-        for (final j in await onlineOr(() async {
-          final l = await _api.get<List<dynamic>>('/notes', query: {'group': group, 'lang': lang});
-          await NoteStore.instance.putList(lang, group, l);
-          return l;
-        }, () => NoteStore.instance.list(lang, group)))
-          ChapterNoteInfo.fromJson(Map<String, dynamic>.from(j as Map)),
-      ];
+    for (final j in await onlineOr(() async {
+      final l = await _api.get<List<dynamic>>('/notes', query: {'group': group, 'lang': lang});
+      await NoteStore.instance.putList(lang, group, l);
+      return l;
+    }, () => NoteStore.instance.list(lang, group)))
+      ChapterNoteInfo.fromJson(Map<String, dynamic>.from(j as Map)),
+  ];
 
   Future<Map<String, dynamic>> _fetch(int id, String lang) async {
     final d = await _api.get<Map<String, dynamic>>('/notes/$id', query: {'lang': lang});
@@ -142,7 +145,10 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
   Future<void> _load() async {
     try {
       final items = await ref.read(notesApiProvider).list(widget.group, _lang);
-      final saved = <int>{for (final n in items) if (await NoteStore.instance.has(_lang, n.topicId)) n.topicId};
+      final saved = <int>{
+        for (final n in items)
+          if (await NoteStore.instance.has(_lang, n.topicId)) n.topicId,
+      };
       if (mounted) {
         setState(() {
           _items = items;
@@ -163,7 +169,9 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
       });
       HapticFeedback.mediumImpact();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('All notes saved. They open without internet now.'))));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(tr('All notes saved. They open without internet now.'))));
       }
     } catch (e) {
       if (mounted) showError(context, e);
@@ -186,7 +194,9 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
             p != null
                 ? Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Center(child: Text('${p.$1}/${p.$2}', style: TextStyle(color: cs.onSurfaceVariant))),
+                    child: Center(
+                      child: Text('${p.$1}/${p.$2}', style: TextStyle(color: cs.onSurfaceVariant)),
+                    ),
                   )
                 : IconButton(
                     key: const Key('notes-save-all'),
@@ -197,7 +207,12 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
         ],
       ),
       body: _error != null && items == null
-          ? Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(_error!, textAlign: TextAlign.center)))
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Text(_error!, textAlign: TextAlign.center),
+              ),
+            )
           : items == null
           ? const Center(child: CircularProgressIndicator())
           : items.isEmpty
@@ -225,7 +240,10 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
                     title: Text(n.title),
                     subtitle: Text(n.book, style: const TextStyle(fontSize: 12)),
                     trailing: saved
-                        ? Tooltip(message: tr('Saved for offline'), child: Icon(Icons.download_done_rounded, size: 20, color: cs.primary))
+                        ? Tooltip(
+                            message: tr('Saved for offline'),
+                            child: Icon(Icons.download_done_rounded, size: 20, color: cs.primary),
+                          )
                         : const Icon(Icons.chevron_right_rounded),
                     onTap: () async {
                       await context.push('/notes/${widget.group}/${n.topicId}');
@@ -255,7 +273,15 @@ class _NoteScreenState extends ConsumerState<NoteScreen> {
   @override
   void initState() {
     super.initState();
-    ref.read(notesApiProvider).note(widget.topicId, _notesLang(ref)).then(
+    _load();
+  }
+
+  void _load() {
+    if (_error != null) setState(() => _error = null);
+    ref
+        .read(notesApiProvider)
+        .note(widget.topicId, _notesLang(ref))
+        .then(
           (n) => mounted ? setState(() => _note = n) : null,
           onError: (Object e) => mounted ? setState(() => _error = ApiException.from(e).message) : null,
         );
@@ -268,7 +294,26 @@ class _NoteScreenState extends ConsumerState<NoteScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(n?.info.title ?? tr('Chapter notes'))),
       body: n == null
-          ? Center(child: _error != null ? Padding(padding: const EdgeInsets.all(32), child: Text(_error!)) : const CircularProgressIndicator())
+          ? Center(
+              child: _error != null
+                  ? Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(_error!, textAlign: TextAlign.center),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            key: const Key('note-retry'),
+                            onPressed: _load,
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: Text(tr('Try again')),
+                          ),
+                        ],
+                      ),
+                    )
+                  : const CircularProgressIndicator(),
+            )
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
               children: [
