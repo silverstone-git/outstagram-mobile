@@ -454,6 +454,12 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
             onPressed: () => context.push('/exams/offline'),
           ),
           IconButton(
+            key: const Key('open-flashcards'),
+            tooltip: tr('Mistake flashcards'),
+            icon: const Icon(Icons.style_outlined),
+            onPressed: () => context.push('/exams/flashcards'),
+          ),
+          IconButton(
             tooltip: tr('Tutor library'),
             icon: const Icon(Icons.auto_awesome_outlined),
             onPressed: () => context.push('/tutor'),

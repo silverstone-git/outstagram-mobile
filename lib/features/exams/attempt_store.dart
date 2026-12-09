@@ -62,6 +62,23 @@ class AttemptStore {
     }
   }
 
+  /// Every saved attempt detail, newest first (flashcards read their questions from these).
+  Future<List<Map<String, dynamic>>> allDetails() async {
+    final out = <Map<String, dynamic>>[];
+    try {
+      final files = (await _dir()).listSync().whereType<File>().where((f) => f.path.contains('${Platform.pathSeparator}a_')).toList()
+        ..sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
+      for (final f in files) {
+        try {
+          out.add(Map<String, dynamic>.from(jsonDecode(await f.readAsString()) as Map));
+        } catch (_) {}
+      }
+    } catch (e) {
+      debugPrint('attempt details: $e');
+    }
+    return out;
+  }
+
   Future<void> remove(String id) async {
     final f = await _detail(id);
     if (f.existsSync()) f.deleteSync();
