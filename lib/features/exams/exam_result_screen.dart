@@ -141,8 +141,9 @@ class _FreshResultScreenState extends ConsumerState<FreshResultScreen> {
         _Save.saved => null,
         _Save.queued => _Banner(
           icon: Icons.cloud_off_rounded,
-          text:
-              tr('You\'re offline. This attempt is saved on your phone and uploads (and counts for your streak) when you\'re back online.'),
+          text: tr(
+            'You\'re offline. This attempt is saved on your phone and uploads (and counts for your streak) when you\'re back online.',
+          ),
         ),
         _Save.failed => _Banner(
           icon: Icons.cloud_off_rounded,
@@ -610,8 +611,8 @@ class _ReviewCard extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.lightbulb_rounded, size: 16, color: cs.secondary),
-                          Text('${a.hintsUsed}', style: TextStyle(fontSize: 12, color: cs.secondary)),
+                          Icon(Icons.lightbulb_rounded, size: 16, color: cs.primary),
+                          Text('${a.hintsUsed}', style: TextStyle(fontSize: 12, color: cs.primary)),
                         ],
                       ),
                     ),
@@ -711,7 +712,11 @@ class _ReviewCard extends StatelessWidget {
                                 if (mine)
                                   Text(
                                     tr('YOURS'),
-                                    style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant, letterSpacing: spacing(0.8)),
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: cs.onSurfaceVariant,
+                                      letterSpacing: spacing(0.8),
+                                    ),
                                   ),
                               ],
                             ),
@@ -769,7 +774,7 @@ class _ReviewCard extends StatelessWidget {
                                 child: Text(
                                   tr('{n} used in the exam', {'n': a!.hintsUsed}),
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 12, color: cs.secondary),
+                                  style: TextStyle(fontSize: 12, color: cs.primary),
                                 ),
                               ),
                             ],
