@@ -599,7 +599,10 @@ class _PlanHomeCard extends ConsumerWidget {
           child: ListTile(
             leading: const Icon(Icons.event_available_rounded, color: Brand.purple),
             title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text(tr('Scheduled today at {time}', {'time': TimeOfDay(hour: p.hour, minute: p.minute).format(context)})),
+            subtitle: Text(p.examsToday.length > 1
+                ? tr('{n} exams today at {time}',
+                    {'n': p.examsToday.length, 'time': TimeOfDay(hour: p.hour, minute: p.minute).format(context)})
+                : tr('Scheduled today at {time}', {'time': TimeOfDay(hour: p.hour, minute: p.minute).format(context)})),
             trailing: const Icon(Icons.play_arrow_rounded),
             onTap: () => context.push('/exams/schedules?run=${p.id}'),
           ),

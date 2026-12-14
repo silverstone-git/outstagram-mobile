@@ -34,6 +34,31 @@ void main() {
     expect(p.todayQuestions, 8);
     expect(p.history.map((d) => d.status), ['purple', 'delayed']);
     expect(p.exam['count'], 25);
+    // older server: no `exams` -> the one exam, today because today is a plan day
+    expect(p.allExams.single['ref'], 'neet_ug_biology');
+    expect(p.examsToday.single['ref'], 'neet_ug_biology');
+    expect(p.daysOf(p.exam), [0, 2, 4]);
+  });
+
+  test('ExamPlan with several exams, each on its own days', () {
+    final p = ExamPlan.fromJson({
+      ...planJson,
+      'exams': [
+        {'kind': 'group', 'ref': 'neet_ug_physics', 'title': 'Physics', 'count': 20, 'days': [0, 4]},
+        {'kind': 'group', 'ref': 'neet_ug_chemistry', 'title': 'Chemistry', 'count': 20, 'days': [2]},
+        {'kind': 'review', 'ref': '', 'title': 'Daily review'},
+      ],
+      'today_exams': [
+        {'kind': 'group', 'ref': 'neet_ug_physics', 'title': 'Physics', 'count': 20, 'days': [0, 4]},
+        {'kind': 'review', 'ref': '', 'title': 'Daily review'},
+      ],
+    });
+    expect(p.allExams.length, 3);
+    expect(p.examsToday.map((e) => e['ref']), ['neet_ug_physics', '']);
+    expect(p.daysOf(p.allExams[1]), [2]);
+    expect(p.daysOf(p.allExams[2]), [0, 2, 4]);
+    expect(planExamLabel(p.allExams[0]), 'Physics · 20 questions');
+    expect(planExamLabel(p.allExams[2]), 'Daily review');
   });
 
   test('purple block and purple_update ride on the streak JSON', () {
