@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/net/api_client.dart';
 import '../../core/offline/offline_extras.dart';
+import '../account/account_api.dart';
 import '../activity/follow_requests.dart';
 import '../exams/engine/engine.dart' show subjects;
 import '../exams/exam_api.dart';
@@ -69,10 +70,20 @@ class _AppShellState extends ConsumerState<AppShell> {
     // Attempts finished offline (also when the connection dropped mid-exam) upload as soon as it's back.
     _uploads = Timer.periodic(const Duration(minutes: 2), (_) => _uploadPending());
     PendingAttempts.instance.uploaded.addListener(_onUploaded);
+    // First sign-in steps (language, exam) until the synced `onboarded` preference is set, here or on the web.
+    ref.listenManual(meProvider, (_, next) {
+      final me = next.value;
+      if (me == null || _welcomeShown || me.prefs['onboarded'] == true) return;
+      _welcomeShown = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.push('/welcome');
+      });
+    }, fireImmediately: true);
     ref.listenManual(streakProvider, (_, next) => _keepQuizOffline(next.value?.subject), fireImmediately: true);
   }
 
   bool _uploading = false;
+  bool _welcomeShown = false;
 
   Future<void> _uploadPending() async {
     if (_uploading || await PendingAttempts.instance.count == 0) return;

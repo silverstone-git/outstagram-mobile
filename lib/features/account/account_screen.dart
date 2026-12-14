@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/auth/auth_controller.dart';
+import '../../core/net/api_client.dart';
 import '../../core/net/api_error.dart';
 import '../../core/ui/code_field.dart';
 import '../../core/ui/feedback.dart';
@@ -74,14 +75,39 @@ class AccountScreen extends ConsumerWidget {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: Text(
-                        tr('Signed in as @{p0}. You can sign in with your username or email and password, Google (same email), or a code sent to your email.', {'p0': m.username}),
+                        tr(
+                          'Signed in as @{p0}. You can sign in with your username or email and password, Google (same email), or a code sent to your email.',
+                          {'p0': m.username},
+                        ),
                         style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
                       ),
                     ),
+                    if (ref.watch(prefsProvider)['exam_track'] == null) ...[
+                      const SizedBox(height: 20),
+                      Card(
+                        key: const Key('setup-banner'),
+                        color: cs.primaryContainer,
+                        child: ListTile(
+                          leading: Icon(Icons.school_rounded, color: cs.onPrimaryContainer),
+                          title: Text(
+                            tr('What are you preparing for?'),
+                            style: TextStyle(fontWeight: FontWeight.w700, color: cs.onPrimaryContainer),
+                          ),
+                          subtitle: Text(
+                            tr('Pick your exam and study language so practice and mock tests fit you.'),
+                            style: TextStyle(color: cs.onPrimaryContainer),
+                          ),
+                          trailing: Icon(Icons.chevron_right_rounded, color: cs.onPrimaryContainer),
+                          onTap: () => context.push('/welcome'),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 20),
                     const LanguagesCard(),
                     const SizedBox(height: 20),
                     const ExamSettingsCard(),
+                    const SizedBox(height: 20),
+                    const EmailNewsCard(),
                     const SizedBox(height: 20),
                     YourDataCard(username: m.username),
                   ],
@@ -107,7 +133,9 @@ class ExamSettingsCard extends ConsumerWidget {
         secondary: Icon(Icons.lightbulb_outline_rounded, color: cs.primary),
         title: Text(tr('Show hints during exams')),
         subtitle: Text(
-          tr('A hint button on questions that have hints. Your score stays the same; the result shows where you used hints.'),
+          tr(
+            'A hint button on questions that have hints. Your score stays the same; the result shows where you used hints.',
+          ),
           style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
         ),
         value: on,
@@ -119,6 +147,58 @@ class ExamSettingsCard extends ConsumerWidget {
             if (context.mounted) showError(context, e);
           }
         },
+      ),
+    );
+  }
+}
+
+/// Account → "Email me news and offers" (GET/PUT /me/email-news). Account and security emails always go.
+final emailNewsProvider = FutureProvider.autoDispose<bool>((ref) async {
+  final r = await ref.watch(apiProvider).get<Map<String, dynamic>>('/me/email-news');
+  return r['subscribed'] != false;
+});
+
+class EmailNewsCard extends ConsumerStatefulWidget {
+  const EmailNewsCard({super.key});
+
+  @override
+  ConsumerState<EmailNewsCard> createState() => _EmailNewsCardState();
+}
+
+class _EmailNewsCardState extends ConsumerState<EmailNewsCard> {
+  bool? _value;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final on = _value ?? ref.watch(emailNewsProvider).value;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: SwitchListTile(
+        key: const Key('email-news-switch'),
+        secondary: Icon(Icons.mail_outline_rounded, color: cs.primary),
+        title: Text(tr('Email me news and offers')),
+        subtitle: Text(
+          tr(
+            "New features and the occasional offer, a few times a month at most. Account and security emails always reach you.",
+          ),
+          style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+        ),
+        value: on ?? true,
+        onChanged: on == null
+            ? null
+            : (v) async {
+                HapticFeedback.lightImpact();
+                setState(() => _value = v);
+                try {
+                  await ref.read(apiProvider).put<Map<String, dynamic>>('/me/email-news', data: {'subscribed': v});
+                } catch (e) {
+                  if (mounted) {
+                    setState(() => _value = !v);
+                    showError(this.context, e);
+                  }
+                }
+              },
       ),
     );
   }
@@ -154,7 +234,12 @@ class VerifyEmailBanner extends ConsumerWidget {
                   children: [
                     Text(tr('Confirm your email'), style: TextStyle(fontWeight: FontWeight.w800)),
                     const SizedBox(height: 2),
-                    Text(tr('You need it to {reason}.', {'reason': reason ?? tr('post, change your profile photo and use the AI tutor')}), style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+                    Text(
+                      tr('You need it to {reason}.', {
+                        'reason': reason ?? tr('post, change your profile photo and use the AI tutor'),
+                      }),
+                      style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
+                    ),
                   ],
                 ),
               ),
@@ -232,7 +317,9 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
       final me = await _api.changeEmail(_email.text, code);
       HapticFeedback.mediumImpact();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Your email is now {p0}', {'p0': me.email}))));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(tr('Your email is now {p0}', {'p0': me.email}))));
       context.pop();
     } catch (e) {
       if (!mounted) return;
@@ -282,7 +369,10 @@ class _ChangeEmailScreenState extends ConsumerState<ChangeEmailScreen> {
                     : Text(tr('Send code to the new address')),
               ),
             ] else ...[
-              Text(tr('Enter the {_length}-digit code we sent to {p0}.', {'_length': _length, 'p0': _email.text.trim()}), textAlign: TextAlign.center),
+              Text(
+                tr('Enter the {_length}-digit code we sent to {p0}.', {'_length': _length, 'p0': _email.text.trim()}),
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 20),
               CodeField(length: _length, controller: _code, enabled: !_busy, error: _wrong, onCompleted: _verify),
               if (_busy) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),

@@ -6,6 +6,7 @@ import 'rooted.dart';
 
 import '../core/auth/auth_controller.dart';
 import '../core/auth/session.dart';
+import '../features/onboarding/welcome_screen.dart';
 import '../features/account/account_screen.dart';
 import '../features/account/verify_email_screen.dart';
 import '../features/activity/activity_screen.dart';
@@ -121,6 +122,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => ForgotPasswordScreen(email: s.uri.queryParameters['email']),
       ),
       // Signed in: confirm / change email, change password (the reset flow, prefilled)
+      GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
       GoRoute(
         path: '/verify-email',
         builder: (_, s) => VerifyEmailScreen(onboarding: s.uri.queryParameters['onboarding'] == '1'),
