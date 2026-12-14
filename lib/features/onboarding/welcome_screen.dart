@@ -24,6 +24,17 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   String? _track;
   bool _busy = false;
 
+  @override
+  void initState() {
+    super.initState();
+    // The list is loaded once at startup and falls back to English alone when that fetch fails (QA 2026-12-14:
+    // the screen offered only English). Ask again here.
+    Future.microtask(() async {
+      final now = await ref.read(languagesProvider.future);
+      if (mounted && now.length <= 1) ref.invalidate(languagesProvider);
+    });
+  }
+
   Future<void> _save(Map<String, dynamic> patch, VoidCallback then) async {
     setState(() => _busy = true);
     try {
