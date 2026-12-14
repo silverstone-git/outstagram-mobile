@@ -10,6 +10,8 @@ status, the repository map and the commands. Deep dives live in `docs/`:
 | `docs/environments.md` | Staging vs prod, flavors, configs, deploys, databases, devices, release signing |
 | `docs/TODO.md` | Open work for the app (most important first) + a short done log |
 | `docs/i18n.md` | **Next big feature:** languages (Hinglish first): registry, translation jobs, phases 0–3 |
+| `docs/review-mix.md` | **Plan:** daily review 2.0 (half recall cards + equation cards from mistakes, half 'opportunity' topics) |
+| `docs/study-groups.md` | **Plan:** study groups (invite links, public page, group posts, nudges, explanation votes → freezes) |
 | `docs/next-plan.md` | Video compression plan (track B; track A web parity is done) |
 | `docs/qa.md` | On-device QA loop, rules (the phone is the user's), what can't be tested, lessons (helpers: `tool/qa/qa.sh`) |
 | `PLAN.md` | The original product/architecture plan (phases P0–P7, mobile-only extras). Background, not status |
@@ -164,8 +166,9 @@ lib/
     schedule/                    scheduled exams + purple streak (server: src/repository/schedules.py):
       schedule_api.dart          ExamPlan, schedulesProvider (GET/POST/PUT/DELETE /me/schedules), PlanReminders (weekly local
                                  notifications, ids 7300–7369 → /exams/schedules?run=<id>), loadPlanExam (what a plan launches)
-      schedule_screen.dart       /exams/schedules: PurpleStreakCard, plan cards (14-day history, Start, Active, Remind me),
-                                 PlanEditor (exam, count, days, time, offline / "Delayed" post / announce), showPurpleCelebration
+      schedule_screen.dart       /exams/schedules: PurpleStreakCard, plan cards (14-day history, one Start per exam, tap to
+                                 edit), PlanEditor (several exams, each with its count and optional subset of the plan's days;
+                                 time, offline / "Delayed" post / announce), "Which one first?" when several are due, showPurpleCelebration
       exam_runner_screen.dart    /exam/run full-screen: PageView, palette, timer + auto-submit, wakelock, PopScope
                                  + hints one at a time when Account → "Show hints during exams" is on (synced
                                  `exam_hints`, examHintsProvider); DraftAnswer/UserAnswer.hintsUsed, no penalty
