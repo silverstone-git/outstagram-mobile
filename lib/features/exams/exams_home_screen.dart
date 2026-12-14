@@ -21,6 +21,7 @@ export 'exam_launcher.dart' show compactButton;
 import 'exam_session.dart';
 import 'tracks.dart';
 import '../i18n/languages.dart' show prefsProvider;
+import '../account/account_api.dart' show meProvider;
 import '../../app/theme.dart';
 import '../schedule/schedule_api.dart';
 import '../schedule/schedule_screen.dart' show PurpleStreakCard;
@@ -89,6 +90,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
   String? _busy; // key of the item being loaded
   ExamsMode _mode = ExamsMode.ai;
   String _pyqExam = '';
+  bool _pgPapersAnyway = false; // a school student opened the PG papers on purpose
   final _moreAttempts = _More<AttemptSummary>();
   final _moreCommunity = _More<CommunityExam>();
   final _deleted = <String>{}; // hidden right away, before the list reloads
@@ -137,8 +139,14 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
       trailing: Text.rich(
         TextSpan(
           children: [
-            TextSpan(text: fmtScore(a.score), style: const TextStyle(fontWeight: FontWeight.w800)),
-            TextSpan(text: '/${fmtScore(a.maxScore)}', style: TextStyle(color: cs.onSurfaceVariant)),
+            TextSpan(
+              text: fmtScore(a.score),
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+            TextSpan(
+              text: '/${fmtScore(a.maxScore)}',
+              style: TextStyle(color: cs.onSurfaceVariant),
+            ),
           ],
         ),
       ),
@@ -249,6 +257,51 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
   };
 
   List<Widget> _pastPapers(ExamApi api, ColorScheme cs) {
+    final track = ref.watch(examTrackProvider);
+    if (track.school && !_pgPapersAnyway) {
+      return [
+        const SizedBox(height: 16),
+        Card(
+          key: const Key('school-past-papers'),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('Past papers for {exam} are coming soon', {'exam': track.title}),
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  tr(
+                    'The past papers here are university-level physics exams (GATE, CSIR NET, TIFR, JEST). Until yours arrive, practise your subjects and read the chapter notes.',
+                  ),
+                  style: TextStyle(color: cs.onSurfaceVariant),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    FilledButton.icon(
+                      style: compactButton,
+                      onPressed: () => _setMode(ExamsMode.ai),
+                      icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+                      label: Text(tr('Practise {exam}', {'exam': track.title})),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() => _pgPapersAnyway = true),
+                      child: Text(tr('Show them anyway')),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ];
+    }
     final papers = ref.watch(pyqPapersProvider);
     return [
       _Section(icon: Icons.description_outlined, title: tr('Past papers'), hint: tr('full paper · original marking')),
@@ -260,7 +313,10 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
         error: (e, _) => Text(tr('Could not load past papers. Pull to refresh.'), style: TextStyle(color: cs.error)),
         data: (list) {
           if (list.isEmpty) {
-            return Text(tr('Past papers are being added. Check back soon.'), style: TextStyle(color: cs.onSurfaceVariant));
+            return Text(
+              tr('Past papers are being added. Check back soon.'),
+              style: TextStyle(color: cs.onSurfaceVariant),
+            );
           }
           final exams = <String, String>{for (final p in list) p.exam: p.examName};
           final shown = [
@@ -293,7 +349,11 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
                   child: ListTile(
                     title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text(
-                      tr('{p0} questions · {p1}h · {p2}', {'p0': p.nQuestions, 'p1': p.durationMinutes ~/ 60, 'p2': _keyLabel[p.keySource] ?? p.keySource}),
+                      tr('{p0} questions · {p1}h · {p2}', {
+                        'p0': p.nQuestions,
+                        'p1': p.durationMinutes ~/ 60,
+                        'p2': _keyLabel[p.keySource] ?? p.keySource,
+                      }),
                     ),
                     trailing: _busy == 'pyq:${p.id}' ? const _Spinner() : const Icon(Icons.chevron_right_rounded),
                     enabled: _busy == null,
@@ -301,7 +361,9 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
                   ),
                 ),
               Text(
-                tr('Questions as set in the exam. Unofficial keys come from coaching compilations and may contain errors; official keys replace them as they are added.'),
+                tr(
+                  'Questions as set in the exam. Unofficial keys come from coaching compilations and may contain errors; official keys replace them as they are added.',
+                ),
                 style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
               ),
             ],
@@ -323,6 +385,10 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
   /// (NEET, JEE, CUET, CBSE) practise whole subjects and take the admin-made full and mini mocks.
   List<Widget> _aiPractice(ExamApi api, ColorScheme cs) {
     final track = ref.watch(examTrackProvider);
+    final signedIn = ref.watch(meProvider).value != null;
+    if (signedIn && ref.watch(prefsProvider)['exam_track'] == null) {
+      return [const SizedBox(height: 16), _TrackPicker(busy: _busy != null, onPick: _pickTrack)];
+    }
     final presets = ref.watch(serverPresetsProvider);
     final mine = (presets.value ?? const <ServerPreset>[]).where((p) => trackOfGroup(p.group)?.id == track.id).toList();
     Widget presetCard(ServerPreset p) => Card(
@@ -337,7 +403,10 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
     );
     return [
       const SizedBox(height: 16),
-      Text(tr('Preparing for'), style: TextStyle(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+      Text(
+        tr('Preparing for'),
+        style: TextStyle(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600),
+      ),
       const SizedBox(height: 8),
       SizedBox(
         height: 40,
@@ -356,9 +425,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
                   selectedColor: cs.primary,
                   disabledColor: t.id == track.id ? cs.primary : null,
                   checkmarkColor: cs.onPrimary,
-                  labelStyle: t.id == track.id
-                      ? TextStyle(color: cs.onPrimary, fontWeight: FontWeight.w700)
-                      : null,
+                  labelStyle: t.id == track.id ? TextStyle(color: cs.onPrimary, fontWeight: FontWeight.w700) : null,
                   onSelected: _busy != null || t.id == track.id ? null : (_) => _pickTrack(t),
                 ),
               ),
@@ -439,7 +506,10 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
         ),
         _Section(icon: Icons.timer_outlined, title: tr('Mock tests')),
         if (presets.isLoading)
-          const Padding(padding: EdgeInsets.all(16), child: Center(child: _Spinner()))
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Center(child: _Spinner()),
+          )
         else if (mine.isEmpty)
           Text(
             tr('Mock tests for {exam} are on their way. Practise subjects meanwhile!', {'exam': track.title}),
@@ -497,8 +567,16 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
             SegmentedButton<ExamsMode>(
               key: const Key('exams-mode'),
               segments: [
-                ButtonSegment(value: ExamsMode.ai, icon: Icon(Icons.auto_awesome_outlined), label: Text(tr('AI practice'))),
-                ButtonSegment(value: ExamsMode.pyq, icon: Icon(Icons.description_outlined), label: Text(tr('Past papers'))),
+                ButtonSegment(
+                  value: ExamsMode.ai,
+                  icon: Icon(Icons.auto_awesome_outlined),
+                  label: Text(tr('AI practice')),
+                ),
+                ButtonSegment(
+                  value: ExamsMode.pyq,
+                  icon: Icon(Icons.description_outlined),
+                  label: Text(tr('Past papers')),
+                ),
               ],
               selected: {_mode},
               showSelectedIcon: false,
@@ -579,7 +657,10 @@ class _PlanHomeCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(schedulesProvider).value;
-    final today = [for (final p in s?.plans ?? const <ExamPlan>[]) if (p.active && p.todayScheduled) p];
+    final today = [
+      for (final p in s?.plans ?? const <ExamPlan>[])
+        if (p.active && p.todayScheduled) p,
+    ];
     if (s == null || s.plans.isEmpty) {
       return Card(
         child: ListTile(
@@ -591,23 +672,31 @@ class _PlanHomeCard extends ConsumerWidget {
         ),
       );
     }
-    return Column(children: [
-      PurpleStreakCard(status: s.purple, onTap: () => context.push('/exams/schedules')),
-      for (final p in today.where((p) => p.todayStatus != 'purple'))
-        Card(
-          margin: const EdgeInsets.only(top: 8),
-          child: ListTile(
-            leading: const Icon(Icons.event_available_rounded, color: Brand.purple),
-            title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text(p.examsToday.length > 1
-                ? tr('{n} exams today at {time}',
-                    {'n': p.examsToday.length, 'time': TimeOfDay(hour: p.hour, minute: p.minute).format(context)})
-                : tr('Scheduled today at {time}', {'time': TimeOfDay(hour: p.hour, minute: p.minute).format(context)})),
-            trailing: const Icon(Icons.play_arrow_rounded),
-            onTap: () => context.push('/exams/schedules?run=${p.id}'),
+    return Column(
+      children: [
+        PurpleStreakCard(status: s.purple, onTap: () => context.push('/exams/schedules')),
+        for (final p in today.where((p) => p.todayStatus != 'purple'))
+          Card(
+            margin: const EdgeInsets.only(top: 8),
+            child: ListTile(
+              leading: const Icon(Icons.event_available_rounded, color: Brand.purple),
+              title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(
+                p.examsToday.length > 1
+                    ? tr('{n} exams today at {time}', {
+                        'n': p.examsToday.length,
+                        'time': TimeOfDay(hour: p.hour, minute: p.minute).format(context),
+                      })
+                    : tr('Scheduled today at {time}', {
+                        'time': TimeOfDay(hour: p.hour, minute: p.minute).format(context),
+                      }),
+              ),
+              trailing: const Icon(Icons.play_arrow_rounded),
+              onTap: () => context.push('/exams/schedules?run=${p.id}'),
+            ),
           ),
-        ),
-    ]);
+      ],
+    );
   }
 }
 
@@ -644,7 +733,11 @@ class _ResumeCard extends ConsumerWidget {
             Text(session.config.name, maxLines: 2, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 2),
             Text(
-              tr('{p0}/{p1} answered · {p2}', {'p0': session.answeredCount, 'p1': session.questions.length, 'p2': left > 0 ? '${formatTime(left)} left' : tr('time is up')}),
+              tr('{p0}/{p1} answered · {p2}', {
+                'p0': session.answeredCount,
+                'p1': session.questions.length,
+                'p2': left > 0 ? '${formatTime(left)} left' : tr('time is up'),
+              }),
               style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
             ),
             const SizedBox(height: 12),
@@ -698,6 +791,47 @@ class _ResumeCard extends ConsumerWidget {
 }
 
 /// Phase 5: spaced review. Due concepts come back as fresh variants; with no history it serves new verified questions.
+/// First run: "What are you preparing for?" instead of defaulting a school student to PG physics.
+class _TrackPicker extends StatelessWidget {
+  const _TrackPicker({required this.busy, required this.onPick});
+
+  final bool busy;
+  final void Function(ExamTrack) onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Card(
+      key: const Key('track-picker'),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tr('What are you preparing for?'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+            const SizedBox(height: 4),
+            Text(
+              tr('We will pick questions, chapter notes and mock tests for your exam. You can change it any time.'),
+              style: TextStyle(color: cs.onSurfaceVariant),
+            ),
+            const SizedBox(height: 8),
+            for (final t in [...examTracks.where((t) => t.school), ...examTracks.where((t) => !t.school)])
+              ListTile(
+                key: Key('pick-${t.id}'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(t.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(t.blurb),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                enabled: !busy,
+                onTap: () => onPick(t),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _DailyReviewCard extends ConsumerWidget {
   const _DailyReviewCard({required this.busy, required this.onTap});
 
