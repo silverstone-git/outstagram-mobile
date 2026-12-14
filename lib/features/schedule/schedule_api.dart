@@ -23,6 +23,8 @@ class ExamPlan {
     required this.id,
     required this.title,
     required this.exam,
+    this.exams = const [],
+    this.todayExams = const [],
     required this.weekdays,
     required this.time,
     required this.offline,
@@ -42,6 +44,8 @@ class ExamPlan {
       id: (j['id'] as num).toInt(),
       title: '${j['title'] ?? ''}',
       exam: Map<String, dynamic>.from((j['exam'] as Map?) ?? const {}),
+      exams: [for (final e in (j['exams'] as List?) ?? const []) Map<String, dynamic>.from(e as Map)],
+      todayExams: [for (final e in (j['today_exams'] as List?) ?? const []) Map<String, dynamic>.from(e as Map)],
       weekdays: [for (final d in (j['weekdays'] as List?) ?? const []) (d as num).toInt()],
       time: '${j['time'] ?? '19:00'}',
       offline: j['offline'] == true,
@@ -65,7 +69,19 @@ class ExamPlan {
 
   final int id;
   final String title;
-  final Map<String, dynamic> exam; // {kind, ref, title?, count?, minutes?}
+  final Map<String, dynamic> exam; // {kind, ref, title?, count?, minutes?} = the first of [exams]
+  final List<Map<String, dynamic>> exams; // several per plan; `days` = subset of [weekdays] (server, 2026-12-14)
+  final List<Map<String, dynamic>> todayExams;
+
+  /// Every exam of the plan (older servers only send [exam]).
+  List<Map<String, dynamic>> get allExams => exams.isNotEmpty ? exams : [if (exam.isNotEmpty) exam];
+
+  /// Today's exams; on an older server, the one exam when today is a plan day.
+  List<Map<String, dynamic>> get examsToday => exams.isNotEmpty ? todayExams : (todayScheduled ? allExams : const []);
+
+  /// The weekdays one exam runs on (its `days`, else every plan day).
+  List<int> daysOf(Map<String, dynamic> e) =>
+      e['days'] is List ? [for (final d in e['days'] as List) (d as num).toInt()] : weekdays;
   final List<int> weekdays; // 0 = Monday (server); DateTime.weekday = this + 1
   final String time; // HH:MM, local
   final bool offline;
@@ -107,8 +123,11 @@ class SchedulesController extends AsyncNotifier<Schedules?> {
       await PlanReminders.cancelAll();
       return null;
     }
-    final raw = await JsonCache.fetchOrCached('/me/schedules', () => _api.get<Map<String, dynamic>>('/me/schedules'),
-        onLate: ref.invalidateSelf);
+    final raw = await JsonCache.fetchOrCached(
+      '/me/schedules',
+      () => _api.get<Map<String, dynamic>>('/me/schedules'),
+      onLate: ref.invalidateSelf,
+    );
     final s = _parse(raw);
     PlanReminders.plan(s.plans);
     return s;
@@ -116,10 +135,9 @@ class SchedulesController extends AsyncNotifier<Schedules?> {
 
   static Schedules _parse(Object? raw) {
     final j = Map<String, dynamic>.from(raw as Map);
-    return Schedules(
-      [for (final p in (j['schedules'] as List?) ?? const []) ExamPlan.fromJson(Map<String, dynamic>.from(p as Map))],
-      j['purple'] is Map ? PurpleStatus.fromJson(Map<String, dynamic>.from(j['purple'] as Map)) : null,
-    );
+    return Schedules([
+      for (final p in (j['schedules'] as List?) ?? const []) ExamPlan.fromJson(Map<String, dynamic>.from(p as Map)),
+    ], j['purple'] is Map ? PurpleStatus.fromJson(Map<String, dynamic>.from(j['purple'] as Map)) : null);
   }
 
   Future<void> reload() async {
@@ -158,8 +176,9 @@ abstract final class PlanReminders {
   static const _max = 70;
   static const _prefOff = 'plan_reminders_off'; // plan ids with reminders off
 
-  static Future<Set<int>> off() async =>
-      {for (final s in (await SharedPreferences.getInstance()).getStringList(_prefOff) ?? const <String>[]) int.parse(s)};
+  static Future<Set<int>> off() async => {
+    for (final s in (await SharedPreferences.getInstance()).getStringList(_prefOff) ?? const <String>[]) int.parse(s),
+  };
 
   static Future<void> setOn(int planId, bool on, List<ExamPlan> plans) async {
     final o = await off();
@@ -185,7 +204,9 @@ abstract final class PlanReminders {
             p.minute,
             title: tr('⏰ Time for {plan}', {'plan': p.title}),
             body: p.offline
-                ? tr('Your scheduled exam is ready, even offline. More than 20 questions keeps your purple streak going 💜')
+                ? tr(
+                    'Your scheduled exam is ready, even offline. More than 20 questions keeps your purple streak going 💜',
+                  )
                 : tr('Your scheduled exam is ready. More than 20 questions keeps your purple streak going 💜'),
             route: '/exams/schedules?run=${p.id}',
           );
@@ -214,8 +235,11 @@ Future<ExamConfig> loadPlanExam(ExamApi api, Map<String, dynamic> exam) async {
       return api.preset(ExamPreset.values.firstWhere((p) => p.id == ref, orElse: () => ExamPreset.gate));
     case 'server_preset':
       return onlineOr(() async {
-        final p = (await api.serverPresets()).firstWhere((p) => p.id == ref,
-            orElse: () => throw StateError(tr('This mock test is no longer available. Edit the schedule to pick another.')));
+        final p = (await api.serverPresets()).firstWhere(
+          (p) => p.id == ref,
+          orElse: () =>
+              throw StateError(tr('This mock test is no longer available. Edit the schedule to pick another.')),
+        );
         return api.buildPreset(p);
       }, () => OfflineLibrary.instance.paper('preset:$ref'));
     case 'pyq':
