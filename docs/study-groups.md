@@ -104,9 +104,11 @@ The missed day stays visible as frozen, so streak data stays honest and public.
 4. **G4: appeals.** Explanation, votes, deadlines (a settle job alongside the schedule settling), reinstate as `frozen`, the 3-per-week cap.
 5. **G5: growth.** "You brought N friends", join conversion per link, and the best groups on Explore (public ones only).
 
-## Decisions for the user
+## Decisions (user, 2026-12-14, via the review page)
 
-- What "all others" means in big groups: all *active* others (proposed), or literally every member?
-- Can a public group's posts be *group only*, or is everything in a public group public?
-- Who can create groups: anyone with a confirmed email (like posting), or Pro only?
-- Is the public page's call to action the APK download until the Play Store release?
+- **Size:** at most 20 members per group.
+- **Streak-freeze vote:** under 5 members, all the other (counted) members must vote yes; 5 or more, over 75% of them.
+- **Who counts as "the others":** only members active in the last 14 days.
+- **Public groups** can have group-only posts: the poster picks public or group-only.
+- **Creating a group:** anyone with a confirmed email (same rule as posting).
+- **Public page button:** both the website and the APK, website first, until the Play Store release.

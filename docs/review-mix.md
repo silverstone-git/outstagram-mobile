@@ -98,8 +98,8 @@ Topics are ranked by `(1 − accuracy) × exam weight × recency`. Exam weight i
    - Add the equation card UI and make saved equations into cards.
 4. **Measure.** Track the re-wrong rate on recalled concepts, the recall grade distribution, and opportunity-topic accuracy and speed over 4 weeks. Tune the split (½–½ is a starting point).
 
-## Decisions for the user
+## Decisions (user, 2026-12-14, via the review page)
 
-- Count recall cards toward the purple day (½ each), or only questions?
-- Default size: 20 (10 + 10)? School tracks might prefer 10 (5 + 5).
-- Should equation cards also come from chapter notes (NCERT formulas) for school users, not only from mistakes?
+- **Purple day:** only questions count; recall/equation cards don't.
+- **Default size:** 20 for everyone (10 + 10), school tracks too.
+- **Equation cards for school students** also come from the NCERT chapter notes' formulas, not only from mistakes.
