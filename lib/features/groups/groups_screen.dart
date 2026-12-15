@@ -1,0 +1,1009 @@
+import 'dart:io';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../app/theme.dart';
+import '../../core/auth/auth_controller.dart';
+import '../../core/config/env.dart';
+import '../../core/l10n/tr.dart';
+import '../../core/net/api_client.dart';
+import '../../core/net/api_error.dart';
+import '../../core/ui/feedback.dart';
+import '../exams/exams_home_screen.dart' show examTrackProvider;
+import '../exams/tracks.dart';
+import 'groups_api.dart';
+
+/// Study groups, phase G1 (docs/study-groups.md): list my groups, create one, open one from an invite link.
+/// Every group holds at most 20 members; a purple day is a day a member finished their scheduled exam practice.
+
+final _groupsMineProvider = FutureProvider.autoDispose<List<GroupSummary>>((ref) => ref.read(groupsApiProvider).mine());
+
+const _trackNames = <String, String>{
+  'neet_ug': 'NEET UG',
+  'jee_main': 'JEE Main',
+  'cuet_ug': 'CUET UG',
+  'cbse_board_exam_12': 'CBSE Class 12',
+  'cbse_board_exam_10': 'CBSE Class 10',
+  'pg_physics': 'PG Physics',
+};
+String _trackLabel(String? id) => id == null ? '' : (_trackNames[id] ?? id.replaceAll('_', ' '));
+
+String _todayLabel(GroupPurple p) {
+  if (!p.hasSchedules) return tr('No exams scheduled yet');
+  if (p.todayStatus == 'rest') return tr('Rest day');
+  if (p.todayStatus == 'done') return tr('Purple day done');
+  return tr('{n}/{m} questions today', {'n': p.todayQuestions, 'm': p.minQuestions});
+}
+
+/// The shareable invite link other people open (website page and app deep link /g/:slug).
+String groupInviteLink({
+  required String slug,
+  String? inviter,
+  String? code,
+  bool private = false,
+}) {
+  final base = Env.webBase.replaceAll(RegExp(r'/+$'), '');
+  final q = <String>[
+    if (inviter != null && inviter.isNotEmpty) 'ref=${Uri.encodeQueryComponent(inviter)}',
+    if (private && code != null && code.isNotEmpty) 'code=${Uri.encodeQueryComponent(code)}',
+  ];
+  return '$base/g/${Uri.encodeComponent(slug)}${q.isEmpty ? '' : '?${q.join('&')}'}';
+}
+
+Future<void> _shareInvite(BuildContext context, WidgetRef ref, GroupDetail d) async {
+  final me = ref.read(authControllerProvider).value?.user.username;
+  final link = groupInviteLink(slug: d.slug, inviter: me, code: d.isPrivate ? d.inviteCode : null, private: d.isPrivate);
+  HapticFeedback.mediumImpact();
+  await SharePlus.instance.share(
+    ShareParams(text: tr('Join {name} on Outstagram — a study group of up to 20 students keeping their purple streak going together.\n{link}', {
+      'name': d.name,
+      'link': link,
+    })),
+  );
+}
+
+Future<void> _shareCard(BuildContext context, WidgetRef ref, GroupDetail d) async {
+  final dio = ref.read(dioProvider);
+  final bytes = await dio
+      .get<List<int>>(
+        '/public/groups/${Uri.encodeComponent(d.slug)}/card.png',
+        queryParameters: {if (d.isPrivate && (d.inviteCode ?? '').isNotEmpty) 'code': d.inviteCode},
+        options: Options(responseType: ResponseType.bytes),
+      )
+      .then((r) => r.data ?? const <int>[]);
+  if (bytes.isEmpty) throw ApiException(tr('Could not make the card'));
+  final dir = await getTemporaryDirectory();
+  final file = File('${dir.path}/outstagram-group-${d.slug}.png');
+  await file.writeAsBytes(bytes, flush: true);
+  HapticFeedback.mediumImpact();
+  final me = ref.read(authControllerProvider).value?.user.username;
+  await SharePlus.instance.share(
+    ShareParams(
+      files: [XFile(file.path, mimeType: 'image/png')],
+      text: groupInviteLink(slug: d.slug, inviter: me, code: d.isPrivate ? d.inviteCode : null, private: d.isPrivate),
+    ),
+  );
+}
+
+Widget _avatar(String name, String? url, double radius) {
+  final src = (url != null && url.isNotEmpty) ? url : 'https://api.dicebear.com/7.x/avataaars/svg?seed=$name';
+  return CircleAvatar(
+    radius: radius,
+    backgroundColor: Brand.purple.withValues(alpha: 0.15),
+    foregroundImage: NetworkImage(src),
+    child: Text(name.isEmpty ? '?' : name[0].toUpperCase()),
+  );
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill({required this.text, this.icon, this.color});
+  final String text;
+  final IconData? icon;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final c = color ?? cs.onSurfaceVariant;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[Icon(icon, size: 13, color: c), const SizedBox(width: 4)],
+          Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: c)),
+        ],
+      ),
+    );
+  }
+}
+
+Widget _memberTile(BuildContext context, GroupMember m, {Widget? trailing}) {
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Row(
+      children: [
+        _avatar(m.username, m.avatarUrl, 18),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(m.fullname, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                  if (m.role == 'owner') ...[
+                    const SizedBox(width: 6),
+                    _Pill(text: tr('Owner'), color: Brand.purpleDeep),
+                  ],
+                ],
+              ),
+              Text('@${m.username}', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            ],
+          ),
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.auto_awesome_rounded, size: 14, color: Brand.purple),
+                const SizedBox(width: 3),
+                Text('${m.purple.current}', style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.purple)),
+              ],
+            ),
+            Text(_todayLabel(m.purple), style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          ],
+        ),
+        ?trailing,
+      ],
+    ),
+  );
+}
+
+/// `/groups`: the signed-in user's study groups, with create and join-by-link.
+class GroupsScreen extends ConsumerWidget {
+  const GroupsScreen({super.key});
+
+  Future<void> _create(BuildContext context, WidgetRef ref) async {
+    final made = await showModalBottomSheet<GroupDetail>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => const _CreateGroupSheet(),
+    );
+    if (made != null) {
+      ref.invalidate(_groupsMineProvider);
+      if (context.mounted) context.push('/group/${made.slug}');
+    }
+  }
+
+  Future<void> _joinByLink(BuildContext context) async {
+    final ctrl = TextEditingController();
+    final link = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(tr('Join with an invite link')),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: InputDecoration(hintText: tr('Paste the link a friend shared'), border: const OutlineInputBorder()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(c, ctrl.text.trim()), child: Text(tr('Open'))),
+        ],
+      ),
+    );
+    if (link == null || link.isEmpty || !context.mounted) return;
+    final uri = Uri.tryParse(link);
+    final seg = uri == null ? <String>[] : uri.pathSegments.where((s) => s.isNotEmpty).toList();
+    final gi = seg.indexOf('g');
+    final slug = gi >= 0 && gi + 1 < seg.length ? seg[gi + 1] : (seg.isNotEmpty ? seg.last : '');
+    if (slug.isEmpty) {
+      showError(context, ApiException(tr('That does not look like a group invite link')));
+      return;
+    }
+    final q = uri?.queryParameters ?? const <String, String>{};
+    final extra = <String, String>{
+      if ((q['code'] ?? '').isNotEmpty) 'code': q['code']!,
+      if ((q['ref'] ?? '').isNotEmpty) 'ref': q['ref']!,
+    };
+    context.push(Uri(path: '/g/${Uri.encodeComponent(slug)}', queryParameters: extra.isEmpty ? null : extra).toString());
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mine = ref.watch(_groupsMineProvider);
+    final cs = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(tr('Study groups')),
+        actions: [
+          IconButton(
+            tooltip: tr('Join with an invite link'),
+            icon: const Icon(Icons.link_rounded),
+            onPressed: () => _joinByLink(context),
+          ),
+          IconButton(
+            tooltip: tr('Create a group'),
+            icon: const Icon(Icons.group_add_rounded),
+            onPressed: () => _create(context, ref),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _create(context, ref),
+        icon: const Icon(Icons.add_rounded),
+        label: Text(tr('New group')),
+      ),
+      body: mine.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(ApiException.from(e).message, textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                OutlinedButton(onPressed: () => ref.invalidate(_groupsMineProvider), child: Text(tr('Try again'))),
+              ],
+            ),
+          ),
+        ),
+        data: (groups) => RefreshIndicator(
+          onRefresh: () async => ref.refresh(_groupsMineProvider.future),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  gradient: const LinearGradient(
+                    colors: [Brand.purpleDeep, Brand.purple],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.diversity_3_rounded, color: Colors.white, size: 38),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(tr('Up to 20 friends, one purple streak'),
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+                          const SizedBox(height: 4),
+                          Text(
+                            tr('Study groups are for school and entrance-exam tracks. Everyone sees the roster and each member\'s purple days (days they finish their scheduled exam practice).'),
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12.5, height: 1.35),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (groups.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 36),
+                  child: Column(
+                    children: [
+                      Icon(Icons.groups_rounded, size: 56, color: cs.onSurfaceVariant.withValues(alpha: 0.5)),
+                      const SizedBox(height: 12),
+                      Text(tr('No groups yet'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                      const SizedBox(height: 4),
+                      Text(tr('Create one, or join a friend\'s group with the link they shared.'),
+                          textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
+                      const SizedBox(height: 16),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          FilledButton.icon(
+                            onPressed: () => _create(context, ref),
+                            icon: const Icon(Icons.group_add_rounded),
+                            label: Text(tr('Create a group')),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => _joinByLink(context),
+                            icon: const Icon(Icons.link_rounded),
+                            label: Text(tr('Join with an invite link')),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                )
+              else ...[
+                Text(tr('Your groups'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                const SizedBox(height: 6),
+                for (final g in groups)
+                  Card(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                      leading: CircleAvatar(
+                        backgroundColor: Brand.purple.withValues(alpha: 0.15),
+                        child: Icon(g.isPrivate ? Icons.lock_rounded : Icons.groups_rounded, color: Brand.purple),
+                      ),
+                      title: Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            _Pill(text: tr('{n}/{m} members', {'n': g.memberCount, 'm': g.maxMembers}),
+                                icon: Icons.people_alt_rounded),
+                            _Pill(
+                              text: g.isPrivate ? tr('Private') : tr('Public'),
+                              icon: g.isPrivate ? Icons.lock_rounded : Icons.public_rounded,
+                            ),
+                            if (g.track != null && g.track!.isNotEmpty) _Pill(text: _trackLabel(g.track)),
+                          ],
+                        ),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () async {
+                        await context.push('/group/${g.slug}');
+                        ref.invalidate(_groupsMineProvider);
+                      },
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CreateGroupSheet extends ConsumerStatefulWidget {
+  const _CreateGroupSheet();
+  @override
+  ConsumerState<_CreateGroupSheet> createState() => _CreateGroupSheetState();
+}
+
+class _CreateGroupSheetState extends ConsumerState<_CreateGroupSheet> {
+  final _name = TextEditingController();
+  final _desc = TextEditingController();
+  String _visibility = 'public';
+  String? _track;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _track = ref.read(examTrackProvider).id;
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _desc.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final name = _name.text.trim();
+    if (name.length < 2) {
+      setState(() => _error = tr('Give your group a name (at least 2 characters)'));
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final d = await ref.read(groupsApiProvider).create(
+            name: name,
+            description: _desc.text.trim(),
+            visibility: _visibility,
+            track: _track,
+          );
+      if (mounted) Navigator.pop(context, d);
+    } catch (e) {
+      if (mounted) setState(() => _error = ApiException.from(e).message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(18, 4, 18, MediaQuery.viewInsetsOf(context).bottom + 18),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(tr('Create a study group'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+            const SizedBox(height: 4),
+            Text(tr('Your account needs a confirmed email to create a group.'),
+                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _name,
+              maxLength: 60,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(labelText: tr('Group name'), border: const OutlineInputBorder()),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _desc,
+              maxLength: 300,
+              maxLines: 3,
+              decoration: InputDecoration(
+                labelText: tr('Description (optional)'),
+                hintText: tr('What will you practise together?'),
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(tr('Who can see it'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant)),
+            const SizedBox(height: 6),
+            SegmentedButton<String>(
+              segments: [
+                ButtonSegment(value: 'public', icon: const Icon(Icons.public_rounded), label: Text(tr('Public'))),
+                ButtonSegment(value: 'private', icon: const Icon(Icons.lock_rounded), label: Text(tr('Private'))),
+              ],
+              selected: {_visibility},
+              onSelectionChanged: (s) => setState(() => _visibility = s.first),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _visibility == 'public'
+                  ? tr('Anyone with the link sees the group and can join.')
+                  : tr('Only people with the invite code can see the group and join.'),
+              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              initialValue: _track,
+              decoration: InputDecoration(labelText: tr('Track'), border: const OutlineInputBorder()),
+              items: [
+                for (final t in examTracks) DropdownMenuItem(value: t.id, child: Text(_trackLabel(t.id))),
+              ],
+              onChanged: (v) => setState(() => _track = v),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(_error!, style: TextStyle(color: cs.error, fontSize: 13)),
+            ],
+            const SizedBox(height: 14),
+            FilledButton(
+              onPressed: _busy ? null : _submit,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: _busy
+                    ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : Text(tr('Create group')),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// `/group/<slug>`: a group I'm in — roster with purple streaks, invite share, card share, leave, rotate code.
+class GroupDetailScreen extends ConsumerStatefulWidget {
+  const GroupDetailScreen({super.key, required this.slug});
+  final String slug;
+
+  @override
+  ConsumerState<GroupDetailScreen> createState() => _GroupDetailScreenState();
+}
+
+class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
+  GroupDetail? _detail;
+  String? _error;
+  bool _loading = true;
+  String? _busy;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = _detail == null;
+      _error = null;
+    });
+    try {
+      final d = await ref.read(groupsApiProvider).detail(widget.slug);
+      if (mounted) setState(() => _detail = d);
+    } catch (e) {
+      if (mounted) setState(() => _error = ApiException.from(e).message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _run(String key, Future<void> Function() job) async {
+    if (_busy != null) return;
+    setState(() => _busy = key);
+    try {
+      await job();
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  Future<void> _leave() async {
+    final d = _detail;
+    if (d == null) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(tr('Leave {name}?', {'name': d.name})),
+        content: Text(
+          d.members.length <= 1
+              ? tr('You are the last member, so the group will be deleted.')
+              : d.isOwner
+              ? tr('You are the owner. The earliest remaining member becomes the owner.')
+              : tr('You can rejoin later if someone shares the invite link with you.'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Leave group'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _run('leave', () async {
+      await ref.read(groupsApiProvider).leave(d.slug);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('You left the group'))));
+        context.pop();
+      }
+    });
+  }
+
+  Future<void> _rotate() async {
+    final d = _detail;
+    if (d == null) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(tr('Create a new invite code?')),
+        content: Text(tr('The old link and code stop working immediately. Share the new invite link with the people you want in.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('New code'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _run('rotate', () async {
+      final fresh = await ref.read(groupsApiProvider).rotateInvite(d.slug);
+      if (mounted) {
+        setState(() => _detail = fresh);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('New invite code created'))));
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = _detail;
+    final cs = Theme.of(context).colorScheme;
+    if (_loading && d == null) {
+      return Scaffold(appBar: AppBar(title: Text(tr('Study group'))), body: const Center(child: CircularProgressIndicator()));
+    }
+    if (d == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(tr('Study group'))),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.group_off_rounded, size: 52),
+                const SizedBox(height: 10),
+                Text(tr('Could not open this group'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                const SizedBox(height: 4),
+                Text(_error ?? tr('You are not a member of this group.'), textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
+                const SizedBox(height: 14),
+                OutlinedButton(onPressed: _load, child: Text(tr('Try again'))),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                _Pill(
+                  text: d.isPrivate ? tr('Private') : tr('Public'),
+                  icon: d.isPrivate ? Icons.lock_rounded : Icons.public_rounded,
+                  color: Brand.purpleDeep,
+                ),
+                _Pill(text: tr('{n}/{m} members', {'n': d.memberCount, 'm': d.maxMembers}), icon: Icons.people_alt_rounded),
+                if (d.track != null && d.track!.isNotEmpty) _Pill(text: _trackLabel(d.track)),
+                if (d.isOwner) _Pill(text: tr('Owner'), color: Brand.purpleDeep),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (d.description.isNotEmpty) ...[
+              Text(d.description, style: const TextStyle(fontSize: 14.5, height: 1.45)),
+              const SizedBox(height: 14),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () => _shareInvite(context, ref, d),
+                    icon: const Icon(Icons.share_rounded),
+                    label: Text(tr('Share invite')),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _busy == 'card' ? null : () => _run('card', () => _shareCard(context, ref, d)),
+                    icon: _busy == 'card'
+                        ? const SizedBox(height: 14, width: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.image_rounded),
+                    label: Text(tr('Story card')),
+                  ),
+                ),
+              ],
+            ),
+            if (d.isPrivate && d.inviteCode != null && d.inviteCode!.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.vpn_key_rounded, size: 16, color: cs.onSurfaceVariant),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(tr('Invite code: {code}', {'code': d.inviteCode!}),
+                          style: const TextStyle(fontWeight: FontWeight.w600, letterSpacing: 0.4)),
+                    ),
+                    IconButton(
+                      tooltip: tr('Copy invite link'),
+                      icon: const Icon(Icons.copy_rounded, size: 18),
+                      onPressed: () async {
+                        final me = ref.read(authControllerProvider).value?.user.username;
+                        await Clipboard.setData(ClipboardData(
+                          text: groupInviteLink(slug: d.slug, inviter: me, code: d.inviteCode, private: true),
+                        ));
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Invite link copied'))));
+                        }
+                      },
+                    ),
+                    if (d.isAdmin)
+                      IconButton(
+                        tooltip: tr('Create a new invite code'),
+                        icon: const Icon(Icons.autorenew_rounded, size: 18),
+                        onPressed: _busy == 'rotate' ? null : _rotate,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            Text(tr('Members'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            const SizedBox(height: 2),
+            Text(tr('Purple days are days members finish their scheduled exam practice.'),
+                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+            const SizedBox(height: 6),
+            for (final m in d.members) _memberTile(context, m),
+            const SizedBox(height: 18),
+            OutlinedButton.icon(
+              onPressed: _busy == 'leave' ? null : _leave,
+              style: OutlinedButton.styleFrom(foregroundColor: cs.error),
+              icon: const Icon(Icons.logout_rounded),
+              label: Text(tr('Leave group')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// `/g/<slug>?code=…&ref=…`: a study-group invite opened in the app (App Link). Shows the group as the
+/// public page does and lets a signed-in visitor join with one tap.
+class GroupInviteScreen extends ConsumerStatefulWidget {
+  const GroupInviteScreen({super.key, required this.slug, this.code, this.inviter});
+  final String slug;
+  final String? code;
+  final String? inviter;
+
+  @override
+  ConsumerState<GroupInviteScreen> createState() => _GroupInviteScreenState();
+}
+
+class _GroupInviteScreenState extends ConsumerState<GroupInviteScreen> {
+  PublicGroup? _pub;
+  GroupDetail? _mine;
+  String? _error;
+  bool _loading = true;
+  bool _joining = false;
+  bool _checkedMine = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final api = ref.read(groupsApiProvider);
+    try {
+      final pub = await api.publicView(widget.slug, code: widget.code);
+      GroupDetail? mine;
+      try {
+        mine = await api.detail(widget.slug);
+      } catch (_) {
+        mine = null; // 403: not a member yet
+      }
+      if (mounted) {
+        setState(() {
+          _pub = pub;
+          _mine = mine;
+          _checkedMine = true;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = ApiException.from(e).message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _join() async {
+    setState(() => _joining = true);
+    try {
+      final d = await ref.read(groupsApiProvider).join(widget.slug, code: widget.code, ref: widget.inviter);
+      if (!mounted) return;
+      setState(() => _mine = d);
+      HapticFeedback.mediumImpact();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('You joined {name}!', {'name': d.name}))));
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _joining = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final g = _pub;
+    if (_loading) {
+      return Scaffold(appBar: AppBar(title: Text(tr('Study group'))), body: const Center(child: CircularProgressIndicator()));
+    }
+    if (g == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(tr('Study group'))),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.group_off_rounded, size: 52),
+                const SizedBox(height: 10),
+                Text(tr('Group not found'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                const SizedBox(height: 4),
+                Text(_error ?? tr('This study group does not exist or was deleted. Ask your friend for a fresh invite link.'),
+                    textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton(onPressed: _load, child: Text(tr('Try again'))),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final joined = _mine != null;
+    final members = _mine?.members ?? g.members;
+    final full = g.memberCount >= g.maxMembers;
+    return Scaffold(
+      appBar: AppBar(title: Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                _Pill(text: tr('Study group'), icon: Icons.diversity_3_rounded, color: Brand.purpleDeep),
+                _Pill(
+                  text: g.isPrivate ? tr('Private') : tr('Public'),
+                  icon: g.isPrivate ? Icons.lock_rounded : Icons.public_rounded,
+                ),
+                if (g.track != null && g.track!.isNotEmpty) _Pill(text: _trackLabel(g.track)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(g.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 24, height: 1.15)),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                _avatar(g.creator.username, g.creator.avatarUrl, 13),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    tr('Created by {name} @{username}', {'name': g.creator.fullname, 'username': g.creator.username}),
+                    style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (g.description.isNotEmpty) ...[
+              Text(g.description, style: const TextStyle(fontSize: 14.5, height: 1.45)),
+              const SizedBox(height: 12),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(border: Border.all(color: cs.outlineVariant), borderRadius: BorderRadius.circular(16)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(tr('Members'), style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
+                        const SizedBox(height: 2),
+                        Text('${g.memberCount} / ${g.maxMembers}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
+                      ],
+                    ),
+                  ),
+                ),
+                if (!g.isPrivate) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(border: Border.all(color: cs.outlineVariant), borderRadius: BorderRadius.circular(16)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(tr('Purple days together'), style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
+                          const SizedBox(height: 2),
+                          Text('${g.combinedPurpleDays}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20, color: Brand.purple)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 16),
+            if (joined)
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Brand.purple.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Brand.purple.withValues(alpha: 0.35)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.check_circle_rounded, color: Brand.purple),
+                        const SizedBox(width: 8),
+                        Text(tr("You're in!"), style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.purpleDeep)),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    FilledButton.icon(
+                      onPressed: () => context.pushReplacement('/group/${g.slug}'),
+                      icon: const Icon(Icons.groups_rounded),
+                      label: Text(tr('Open group')),
+                    ),
+                  ],
+                ),
+              )
+            else if (g.isPrivate && !g.inviteValid)
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(border: Border.all(color: cs.outlineVariant), borderRadius: BorderRadius.circular(16)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.lock_rounded, size: 18),
+                        const SizedBox(width: 6),
+                        Text(tr('This group is private'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(tr('Ask a member for an invite link to see the group and join.'),
+                        style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
+                  ],
+                ),
+              )
+            else
+              FilledButton.icon(
+                onPressed: _joining || full ? null : _join,
+                icon: _joining
+                    ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.person_add_alt_1_rounded),
+                label: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Text(full ? tr('This group is full') : tr('Join group')),
+                ),
+              ),
+            if (members.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              Text(tr('Members'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              const SizedBox(height: 2),
+              Text(tr('Purple days are days members finish their scheduled exam practice.'),
+                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+              const SizedBox(height: 6),
+              for (final m in members) _memberTile(context, m),
+            ],
+            if (!_checkedMine) const SizedBox.shrink(),
+          ],
+        ),
+      ),
+    );
+  }
+}

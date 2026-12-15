@@ -1,6 +1,6 @@
 # Study groups: invite links, a public group page, group posts and accountability
 
-Status: **plan** (brainstorm 2026-12-14, from the user's notes). Nothing here is built yet.
+Status: **G1 in progress** (brainstorm 2026-12-14, from the user's notes; decisions below are final). G1 = server tables + API (`/groups`, `/public/groups/{slug}`, group card PNG), web public page + OG tags, mobile Groups screen.
 
 ## The idea in one paragraph
 
@@ -53,7 +53,7 @@ WhatsApp and Instagram previews need **Open Graph tags in the HTML**. The web ap
 
 The page shows:
 - the name, description, creator (avatar and name), member count and the members' current purple streaks;
-- a call to action: **Get the app** (APK link for now) / **Sign in to join** / **Share this group**.
+- a call to action: **Open on the website** and **Get the Android app** (APK link) — website first — / **Sign in to join** / **Share this group**.
 
 Private groups show only the name, the creator and "Private group: ask a member for an invite". With a valid `code`, the page offers *Join*.
 
@@ -77,10 +77,11 @@ The group screen's top section is a **leaderboard**: each member's purple streak
 
 1. The member writes an explanation (≤ 500 characters, moderated) within **48 h** of being asked. The appeal becomes `open`.
 2. The other members vote *Reinstate* or *Not this time* within **48 h**.
-3. **Rule (the user's words):** "if all others vote for reinstating". Interpreted as: every *active* other member votes yes, where active means signed in during the last 7 days.
-   - One *no* means denied.
-   - Not everyone voting by the deadline means expired, i.e. denied.
-   - The appeal needs at least 2 voters, so a group of 2 can't reinstate itself.
+3. **Threshold (user decision 2026-12-14):** only the *counted others* count — members other than the appellant who were active (signed in / answered) in the last **14 days**.
+   - Group with **under 5 members**: **all** counted others must vote yes (unanimous).
+   - Group with **5 or more members**: **more than 75%** of counted others must vote yes (a tie or a block of >25% means denied).
+   - One *no* doesn't automatically deny when the group has 5+ members; the tally at the deadline decides. Not enough yes votes by the deadline = expired (denied).
+   - If no other member is counted as active, the day is not reinstated.
 4. **Reinstated** sets the `ScheduleDay` to `frozen` and recomputes the purple streak. It does **not** use the member's own earned freezes. A post in the group says "The group reinstated Aman's Tuesday ❄️".
 5. **Limit:** at most **3 reinstated days per ISO week per user**, counted across all their groups.
 
@@ -112,3 +113,17 @@ The missed day stays visible as frozen, so streak data stays honest and public.
 - **Public groups** can have group-only posts: the poster picks public or group-only.
 - **Creating a group:** anyone with a confirmed email (same rule as posting).
 - **Public page button:** both the website and the APK, website first, until the Play Store release.
+
+## G1 as built (server)
+
+- Tables: `StudyGroup`, `GroupMember` (in `lib/models.py`; `create_all` makes them at startup). `Post.group_id` / `audience` come with G2.
+- Repository `src/repository/groups.py`, routes in `main.py`:
+  - `POST /groups` (confirmed email; name 2–60 chars, description ≤ 300, visibility `public`/`private`, optional `track`; slug `<name>-<6 hex>`; max 5 groups per user per day; private groups get a 12-char `invite_code`)
+  - `GET /groups/mine` — my groups with role and cached member count
+  - `GET /groups/{slug}` — member view: roster with purple streaks (settled lazily), invite code, `me.role`
+  - `POST /groups/{slug}/join` `{code?, ref?}` — confirmed email; 20-member cap (row lock on Postgres → 409), private needs the code (403), `ref` → `invited_by` only if that user is a member, 30 joins per IP hash per hour (429)
+  - `POST /groups/{slug}/leave` — owner leaving hands the group to the earliest remaining member; the last one out deletes the group
+  - `POST /groups/{slug}/invite/rotate` — owner/admin only, private only, returns a fresh code (old links stop working)
+  - `GET /public/groups/{slug}?code=` — no auth, whitelisted fields only. Public: description, roster (usernames, names, avatars, roles, purple streaks), `combined_purple_days`. Private: name, creator, member count; a valid `code` adds the description and `invite_valid: true`, roster stays hidden. Frozen accounts are left off public rosters.
+  - `GET /public/groups/{slug}/card.png?code=` — 1080×1920 PNG for stories / OG previews (name, description, creator, member count, combined purple days, link).
+- Tests: `tests/test_groups.py` (56 checks), CI step `Integration test (study groups G1)`. After the first prod deploy run `scripts/supabase-lockdown.sql` on prod + staging (new tables).

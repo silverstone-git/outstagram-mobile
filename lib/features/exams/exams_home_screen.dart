@@ -562,6 +562,18 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
             const StreakHomeCard(),
             const SizedBox(height: 12),
             const _PlanHomeCard(),
+            const SizedBox(height: 12),
+            Card(
+              margin: EdgeInsets.zero,
+              child: ListTile(
+                key: const Key('open-groups'),
+                leading: const Icon(Icons.diversity_3_rounded),
+                title: Text(tr('Study groups'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(tr('Up to 20 friends keeping their purple streak together')),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => context.push('/groups'),
+              ),
+            ),
             if (saved != null) ...[const SizedBox(height: 16), _ResumeCard(session: saved)],
             const SizedBox(height: 16),
             SegmentedButton<ExamsMode>(

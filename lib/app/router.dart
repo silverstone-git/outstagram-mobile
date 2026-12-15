@@ -26,6 +26,7 @@ import '../features/notes/notes.dart';
 import '../features/exams/offline_packs_screen.dart';
 import '../features/schedule/schedule_screen.dart';
 import '../features/feed/home_screen.dart';
+import '../features/groups/groups_screen.dart';
 import '../features/feed/post_detail_screen.dart';
 import '../features/profile/edit_profile_screen.dart';
 import '../features/profile/follow_list_screen.dart';
@@ -186,6 +187,26 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => Rooted(
           location: s.uri.toString(),
           child: ScheduleScreen(runId: int.tryParse(s.uri.queryParameters['run'] ?? '')),
+        ),
+      ),
+      // Study groups (G1): my groups, one group's member view, and the invite deep link /g/<slug>?code=…&ref=…
+      GoRoute(
+        path: '/groups',
+        builder: (_, s) => Rooted(location: s.uri.toString(), child: const GroupsScreen()),
+      ),
+      GoRoute(
+        path: '/group/:slug',
+        builder: (_, s) => Rooted(location: s.uri.toString(), child: GroupDetailScreen(slug: s.pathParameters['slug']!)),
+      ),
+      GoRoute(
+        path: '/g/:slug',
+        builder: (_, s) => Rooted(
+          location: s.uri.toString(),
+          child: GroupInviteScreen(
+            slug: s.pathParameters['slug']!,
+            code: s.uri.queryParameters['code'],
+            inviter: s.uri.queryParameters['ref'],
+          ),
         ),
       ),
       GoRoute(
