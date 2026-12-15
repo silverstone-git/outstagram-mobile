@@ -981,8 +981,17 @@ class _Section extends StatelessWidget {
         children: [
           Icon(icon, size: 18, color: cs.primary),
           const SizedBox(width: 8),
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-          if (hint != null) Text('  ·  $hint', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+          Expanded(
+            // wraps instead of running off the screen in longer languages
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  if (hint != null) TextSpan(text: '  ·  $hint', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );

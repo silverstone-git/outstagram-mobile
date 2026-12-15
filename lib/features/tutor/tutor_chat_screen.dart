@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -121,25 +122,102 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scroll.hasClients) return;
       final end = _scroll.position.maxScrollExtent;
+      _auto = true;
       if (jump) {
         _scroll.jumpTo(end);
+        _auto = false;
       } else {
-        _scroll.animateTo(end, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+        _scroll
+            .animateTo(end, duration: const Duration(milliseconds: 200), curve: Curves.easeOut)
+            .whenComplete(() => _auto = false);
       }
     });
   }
 
-  /// Follow the stream only while the user is at (or near) the bottom.
-  bool get _nearBottom => !_scroll.hasClients || _scroll.position.maxScrollExtent - _scroll.position.pixels < 120;
+  /// Reading comes first: a new question scrolls to its top and the view stays there while the answer streams.
+  /// The view follows the stream only after the student goes to the very bottom (scrolling or the arrow button);
+  /// scrolling up again stops it.
+  bool _follow = true;
+  bool _auto = false; // our own scrolls don't change _follow
+  bool _showJump = false;
+  final _lastUserKey = GlobalKey();
+
+  bool get _atBottom => !_scroll.hasClients || _scroll.position.maxScrollExtent - _scroll.position.pixels < 32;
+  bool get _nearBottom => _follow;
+
+  bool _userScrolling = false;
+
+  /// Only the student's own drags and flings change _follow: the keyboard closing after send (the viewport grows)
+  /// and our own scrolls also send scroll notifications, and must not turn following back on.
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth != 0) return false;
+    if (n is UserScrollNotification) {
+      _userScrolling = n.direction != ScrollDirection.idle;
+      if (!_userScrolling && !_auto) _follow = _atBottom; // gesture (and its fling) ended
+    } else if (n is ScrollUpdateNotification && n.dragDetails != null) {
+      _follow = _atBottom;
+    }
+    if (n is ScrollUpdateNotification || n is ScrollEndNotification) {
+      final b = _atBottom;
+      if (_showJump == b) setState(() => _showJump = !b);
+    }
+    return false;
+  }
+
+  void _syncJump() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final show = !_atBottom;
+      if (show != _showJump) setState(() => _showJump = show);
+    });
+  }
+
+  Future<void> _jumpToBottom() async {
+    HapticFeedback.selectionClick();
+    _follow = true;
+    setState(() => _showJump = false);
+    if (!_scroll.hasClients) return;
+    _auto = true;
+    await _scroll.animateTo(
+      _scroll.position.maxScrollExtent,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+    _auto = false;
+    if (mounted && _follow && !_atBottom) _toBottom(jump: true); // it grew while we scrolled
+  }
+
+  /// After sending: bring the question to the top of the view (as far as the content allows).
+  void _showQuestion() {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || !_scroll.hasClients) return;
+      _auto = true;
+      // the list builds lazily: an off-screen bubble has no context until we are near it
+      if (_lastUserKey.currentContext == null) {
+        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+        await WidgetsBinding.instance.endOfFrame;
+      }
+      final ctx = _lastUserKey.currentContext;
+      if (ctx != null && ctx.mounted) {
+        await Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 250), curve: Curves.easeOutCubic);
+      }
+      _auto = false;
+      _syncJump();
+    });
+  }
 
   /// Deltas arrive every few ms; repaint at most ~16×/s.
   void _schedulePaint() {
     if (_paint?.isActive ?? false) return;
     _paint = Timer(const Duration(milliseconds: 60), () {
       if (!mounted) return;
-      final follow = _nearBottom;
+      final follow = _follow && !_userScrolling; // don't fight a finger on the screen
       setState(() {});
-      if (follow) _toBottom(jump: true);
+      if (follow) {
+        _toBottom(jump: true);
+      } else {
+        _syncJump();
+      }
     });
   }
 
@@ -169,8 +247,9 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
       _status = null;
       _draft.clear();
       _messages.addAll([user, bot]);
+      _follow = false;
     });
-    _toBottom();
+    _showQuestion();
     final cancel = _cancel = CancelToken();
     try {
       final stream = ref
@@ -323,13 +402,14 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
     final cs = Theme.of(context).colorScheme;
     final question = widget.question ?? _questionFromAttempt();
     ref.watch(prefsProvider); // the default tutor language can change on another screen
-    final skills = ref.watch(tutorSkillsProvider).value;
+    final skills = ref.watch(tutorSkillsProvider(question?.topic)).value;
     if (skills != null && !_skillsPicked && _chosen.isEmpty) {
-      _chosen = [skills.guess(question?.topic)];
+      _chosen = skills.pick(question?.topic);
     }
     final quota = ref.watch(tutorQuotaProvider);
     final out = quota?.isOut ?? false;
     final last = _messages.lastOrNull;
+    final lastUser = _messages.where((m) => m.isUser).lastOrNull;
 
     return Scaffold(
       appBar: AppBar(
@@ -396,7 +476,11 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
                     padding: const EdgeInsets.only(right: 6),
                     child: Icon(Icons.menu_book_rounded, size: 18, color: cs.onSurfaceVariant),
                   ),
-                  for (final s in skills.skills)
+                  // the books in use first, so the student sees them without scrolling the row
+                  for (final s in [
+                    ...skills.skills.where((s) => _chosen.contains(s.skill)),
+                    ...skills.skills.where((s) => !_chosen.contains(s.skill)),
+                  ])
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: FilterChip(
@@ -414,37 +498,82 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : ListView(
-                    controller: _scroll,
-                    // jumping to a saved equation: build every reply so it can scroll itself into view
-                    // scrollCacheExtent replaces this; switch with the material_ui migration (docs/TODO.md §9)
-                    // ignore: deprecated_member_use
-                    cacheExtent: widget.focusLatex != null ? 100000 : null,
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+                : Stack(
                     children: [
-                      if (_messages.isEmpty) _Intro(chosen: _chosen, busy: _busy, onPick: _send),
-                      for (final m in _messages)
-                        if (!(m == last && !m.isUser && m.content.isEmpty && _busy))
-                          _Bubble(
-                            message: m,
-                            onPickEquation: (eq) => _equation(eq, m, question),
-                            onTapLink: _openLink,
-                            highlight: widget.focusLatex != null &&
-                                    (widget.focusMessageId == null || widget.focusMessageId == m.id)
-                                ? widget.focusLatex
-                                : null,
-                          ),
-                      if (_busy && (last?.content.isEmpty ?? true))
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                          child: Row(
-                            children: [
-                              const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                              const SizedBox(width: 10),
-                              Text(_status ?? tr('Thinking…'), style: TextStyle(color: cs.onSurfaceVariant)),
-                            ],
+                      NotificationListener<ScrollNotification>(
+                        onNotification: _onScroll,
+                        child: ListView(
+                          controller: _scroll,
+                          // jumping to a saved equation: build every reply so it can scroll itself into view
+                          // scrollCacheExtent replaces this; switch with the material_ui migration (docs/TODO.md §9)
+                          // ignore: deprecated_member_use
+                          cacheExtent: widget.focusLatex != null ? 100000 : null,
+                          padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+                          children: [
+                            if (_messages.isEmpty) _Intro(chosen: _chosen, busy: _busy, onPick: _send),
+                            for (final m in _messages)
+                              if (!(m == last && !m.isUser && m.content.isEmpty && _busy))
+                                _Bubble(
+                                  key: m.isUser && identical(m, lastUser) ? _lastUserKey : null,
+                                  message: m,
+                                  streaming: _busy && m == last && !m.isUser,
+                                  onPickEquation: (eq) => _equation(eq, m, question),
+                                  onTapLink: _openLink,
+                                  highlight: widget.focusLatex != null &&
+                                          (widget.focusMessageId == null || widget.focusMessageId == m.id)
+                                      ? widget.focusLatex
+                                      : null,
+                                ),
+                            if (_busy && (last?.content.isEmpty ?? true))
+                              Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                                child: Row(
+                                  children: [
+                                    const StreamDot(),
+                                    const SizedBox(width: 10),
+                                    Text(_status ?? tr('Thinking…'), style: TextStyle(color: cs.onSurfaceVariant)),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 12,
+                        child: Center(
+                          child: AnimatedScale(
+                            scale: _showJump ? 1 : 0.6,
+                            duration: const Duration(milliseconds: 180),
+                            curve: Curves.easeOutBack,
+                            child: AnimatedOpacity(
+                              opacity: _showJump ? 1 : 0,
+                              duration: const Duration(milliseconds: 180),
+                              child: IgnorePointer(
+                                ignoring: !_showJump,
+                                child: Material(
+                                  color: cs.surfaceContainerHighest.withValues(alpha: 0.92),
+                                  shape: CircleBorder(side: BorderSide(color: cs.outlineVariant)),
+                                  elevation: 3,
+                                  child: InkWell(
+                                    customBorder: const CircleBorder(),
+                                    onTap: _jumpToBottom,
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(8),
+                                      child: Icon(
+                                        Icons.arrow_downward_rounded,
+                                        size: 20,
+                                        semanticLabel: tr('Scroll to the bottom'),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
+                      ),
                     ],
                   ),
           ),
@@ -569,9 +698,17 @@ class _Intro extends StatelessWidget {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message, required this.onPickEquation, required this.onTapLink, this.highlight});
+  const _Bubble({
+    super.key,
+    required this.message,
+    required this.onPickEquation,
+    required this.onTapLink,
+    this.highlight,
+    this.streaming = false,
+  });
 
   final ChatMessage message;
+  final bool streaming;
   final String? highlight;
   final ValueChanged<PickedEquation> onPickEquation;
   final void Function(String) onTapLink;
@@ -615,6 +752,7 @@ class _Bubble extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           TutorMarkdown(m.content, onPickEquation: onPickEquation, onTapLink: onTapLink, highlight: highlight),
+          if (streaming) const Padding(padding: EdgeInsets.only(top: 4, bottom: 6), child: StreamDot()),
           if (m.model != null)
             Padding(
               padding: const EdgeInsets.only(top: 2),
@@ -759,4 +897,45 @@ class _Composer extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The streaming indicator: a soft dot (white on dark, black on light) that breathes.
+class StreamDot extends StatefulWidget {
+  const StreamDot({super.key, this.size = 11});
+  final double size;
+
+  @override
+  State<StreamDot> createState() => _StreamDotState();
+}
+
+class _StreamDotState extends State<StreamDot> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 700))..repeat(reverse: true);
+  late final _t = CurvedAnimation(parent: _c, curve: Curves.easeInOut);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.onSurface;
+    if (MediaQuery.of(context).disableAnimations) {
+      return _dot(color.withValues(alpha: 0.6), 1);
+    }
+    return AnimatedBuilder(
+      animation: _t,
+      builder: (_, _) => _dot(color.withValues(alpha: 0.22 + 0.63 * _t.value), 0.78 + 0.22 * _t.value),
+    );
+  }
+
+  Widget _dot(Color c, double scale) => Transform.scale(
+    scale: scale,
+    child: Container(
+      width: widget.size,
+      height: widget.size,
+      decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+    ),
+  );
 }
