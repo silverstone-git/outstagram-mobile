@@ -16,10 +16,11 @@ import 'package:outstagram/core/l10n/tr.dart';
 
 final tutorApiProvider = Provider<TutorApi>((ref) => TutorApi(ref.watch(apiProvider)));
 
-/// The tutor's knowledge-bank skills; the same for every question, so fetched once per app run.
-final tutorSkillsProvider = FutureProvider<SkillList>((ref) async {
+/// The tutor's knowledge-bank skills, with the defaults for a question's topic (the server maps topic groups to
+/// books, e.g. NEET biology -> NCERT biology). Cached per topic for the app run.
+final tutorSkillsProvider = FutureProvider.family<SkillList, String?>((ref, topic) async {
   try {
-    return await ref.watch(tutorApiProvider).skills();
+    return await ref.watch(tutorApiProvider).skills(topic: topic);
   } catch (_) {
     return const SkillList([], 'physics');
   }
@@ -133,11 +134,13 @@ class TutorApi {
     if (!done) throw TutorStreamError(tr('The answer was cut off. Please try again.'));
   }
 
-  Future<SkillList> skills() async {
-    final d = await _api.get<Map<String, dynamic>>('/ai/skills');
+  Future<SkillList> skills({String? topic}) async {
+    final t = topic == null || topic.isEmpty ? null : (topic.length > 300 ? topic.substring(0, 300) : topic);
+    final d = await _api.get<Map<String, dynamic>>('/ai/skills', query: t == null ? null : {'topic': t});
     return SkillList(
       [for (final s in (d['skills'] as List? ?? const [])) Skill.fromJson(Map<String, dynamic>.from(s as Map))],
       '${d['default'] ?? 'physics'}',
+      defaults: [for (final s in (d['defaults'] as List? ?? const [])) '$s'],
     );
   }
 

@@ -126,9 +126,15 @@ class Skill {
 }
 
 class SkillList {
-  const SkillList(this.skills, this.defaultSkill);
+  const SkillList(this.skills, this.defaultSkill, {this.defaults = const []});
   final List<Skill> skills;
   final String defaultSkill;
+
+  /// The server's skills for the question's topic (GET /ai/skills?topic=); empty from older servers.
+  final List<String> defaults;
+
+  /// What the tutor searches when the student picks nothing: the server's defaults, else the name guess.
+  List<String> pick(String? topic) => defaults.isNotEmpty ? defaults : [guess(topic)];
 
   /// The skill whose name appears in the question's topic, else the default (same rule as the web).
   String guess(String? topic) {
