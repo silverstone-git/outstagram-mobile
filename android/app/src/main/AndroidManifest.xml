@@ -60,6 +60,9 @@
                 <data android:path="${webLinkBase}/p"/>
                 <data android:path="${webLinkBase}/u/"/>
                 <data android:path="${webLinkBase}/u"/>
+                <!-- Study-group invite links: /g/<slug>?ref=…&code=… (docs/study-groups.md). -->
+                <data android:path="${webLinkBase}/g/"/>
+                <data android:path="${webLinkBase}/g"/>
             </intent-filter>
             <!-- App Links: the sign-in link in the code email (email_link_screen.dart). Per flavor: prod
                  https://outstagram.aryan.cfd/signin/, staging https://aryan.cfd/outstagram/signin/ (webLinkHost/webLinkBase in build.gradle.kts).
