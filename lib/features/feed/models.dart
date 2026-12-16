@@ -72,6 +72,9 @@ class Post {
     required this.likeCount,
     required this.commentCount,
     this.authorAvatar,
+    this.audience = 'public',
+    this.groupSlug,
+    this.groupName,
   });
 
   final String id;
@@ -85,6 +88,12 @@ class Post {
   bool isLiked;
   int likeCount;
   int commentCount;
+  /// G2: "group" = members of [groupSlug] only; public posts written in a group carry the chip.
+  final String audience;
+  final String? groupSlug;
+  final String? groupName;
+
+  bool get groupOnly => audience == 'group';
 
   factory Post.fromJson(Map<String, dynamic> j) => Post(
         id: j['post_id'] as String,
@@ -99,6 +108,9 @@ class Post {
         likeCount: (j['like_count'] as int?) ?? 0,
         commentCount: (j['comment_count'] as int?) ?? 0,
         authorAvatar: j['author_avatar_url'] as String?,
+        audience: (j['audience'] as String?) ?? 'public',
+        groupSlug: j['group_slug'] as String?,
+        groupName: j['group_name'] as String?,
       );
 }
 

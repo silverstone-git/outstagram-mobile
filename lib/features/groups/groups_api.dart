@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/net/api_client.dart';
+import '../feed/models.dart' show Post;
 
 /// Study groups, phase G1 (docs/study-groups.md; server: outstagram-server/src/repository/groups.py).
 /// A group is public or private, holds at most 20 members, and every member can share an invite link
@@ -126,8 +127,7 @@ class GroupDetail {
     inviteCode: j['invite_code'] as String?,
     creator: GroupPerson.fromJson((j['creator'] as Map?)?.cast<String, dynamic>()),
     members: [
-      for (final m in (j['members'] as List? ?? const []))
-        GroupMember.fromJson((m as Map).cast<String, dynamic>()),
+      for (final m in (j['members'] as List? ?? const [])) GroupMember.fromJson((m as Map).cast<String, dynamic>()),
     ],
     myRole: '${(j['me'] as Map?)?['role'] ?? 'member'}',
   );
@@ -169,8 +169,7 @@ class PublicGroup {
     maxMembers: (j['max_members'] as num?)?.toInt() ?? 20,
     creator: GroupPerson.fromJson((j['creator'] as Map?)?.cast<String, dynamic>()),
     members: [
-      for (final m in (j['members'] as List? ?? const []))
-        GroupMember.fromJson((m as Map).cast<String, dynamic>()),
+      for (final m in (j['members'] as List? ?? const [])) GroupMember.fromJson((m as Map).cast<String, dynamic>()),
     ],
     inviteValid: j['invite_valid'] == true,
     combinedPurpleDays: (j['combined_purple_days'] as num?)?.toInt() ?? 0,
@@ -206,6 +205,11 @@ class GroupsApi {
     ),
   );
 
+  Future<List<Post>> posts(String slug, int page) async {
+    final raw = await _api.get<List<dynamic>>('/groups/${Uri.encodeComponent(slug)}/posts', query: {'page': page});
+    return [for (final p in raw) Post.fromJson((p as Map).cast<String, dynamic>())];
+  }
+
   Future<GroupDetail> create({
     required String name,
     String description = '',
@@ -234,9 +238,11 @@ class GroupsApi {
     await _api.post<dynamic>('/groups/${Uri.encodeComponent(slug)}/leave');
   }
 
-  Future<GroupDetail> rotateInvite(String slug) async => GroupDetail.fromJson(
-    await _api.post<Map<String, dynamic>>('/groups/${Uri.encodeComponent(slug)}/invite/rotate'),
-  );
+  Future<GroupDetail> rotateInvite(String slug) async =>
+      GroupDetail.fromJson(await _api.post<Map<String, dynamic>>('/groups/${Uri.encodeComponent(slug)}/invite/rotate'));
 }
 
 final groupsApiProvider = Provider<GroupsApi>((ref) => GroupsApi(ref.read(apiProvider)));
+
+/// The groups you are in: the Groups list and the composer's "post to" picker both read it.
+final myGroupsProvider = FutureProvider.autoDispose<List<GroupSummary>>((ref) => ref.read(groupsApiProvider).mine());
