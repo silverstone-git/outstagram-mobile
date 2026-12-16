@@ -97,13 +97,14 @@ Future<ComposeDraft> draftFromShared(List<SharedMediaFile> files) async {
   return ComposeDraft(images: images, videos: videos, caption: text.isEmpty ? null : text.join('\n'));
 }
 
-/// Links the app opens itself: launcher shortcuts (`res/xml/shortcuts.xml`) and App Links to posts and
-/// profiles (`https://outstagram.aryan.cfd/p/?id=…`, `/u/?name=…`; staging under `https://aryan.cfd/outstagram/`), and email
-/// sign-in links (`…/signin/?h=…`).
-/// They're navigation, not content.
+/// Links the app opens itself: launcher shortcuts (`res/xml/shortcuts.xml`) and App Links to posts,
+/// profiles and study groups (`/p/…`, `/u/…`, `/g/<slug>`; staging under `https://aryan.cfd/outstagram/`),
+/// and email sign-in links (`…/signin/?h=…`).
+/// They're navigation, not content: the share-intent plugin also reports these VIEW intents, and a link
+/// opened in the app must not turn into a draft post.
 bool isOwnDeepLink(String s) {
   final t = s.trim();
   return t.startsWith('outstagram://') ||
-      RegExp(r'^https://aryan\.cfd/outstagram/([pu]|signin)/?\?\S*$').hasMatch(t) ||
-      RegExp(r'^https://outstagram\.aryan\.cfd/([pu]|signin)/?\?\S*$').hasMatch(t);
+      RegExp(r'^https://(outstagram\.aryan\.cfd|aryan\.cfd/outstagram)/(?:[pug](?:/|\?|$)|signin(?:/|\?|$))\S*$')
+          .hasMatch(t);
 }

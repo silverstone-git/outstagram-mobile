@@ -8,6 +8,8 @@ import '../../core/ui/avatar.dart';
 import '../../core/ui/feedback.dart';
 import '../feed/models.dart';
 import '../feed/social_api.dart';
+import '../groups/group_nudges.dart';
+import '../groups/groups_api.dart';
 import '../profile/profile_view.dart' show profileProvider;
 import 'follow_requests.dart';
 import 'package:outstagram/core/l10n/tr.dart';
@@ -20,38 +22,88 @@ class ActivityScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
     final requests = ref.watch(followRequestsProvider);
+    final nudges = ref.watch(groupNudgesProvider);
+    final reqList = requests.value ?? const <FollowRequest>[];
+    final nudgeList = nudges.value ?? const <GroupNudge>[];
+    final loading = !requests.hasValue && !nudges.hasValue && (requests.isLoading || nudges.isLoading);
+    // A failure in one of the two lists still shows the other when it loaded.
+    final error = !requests.hasValue && !nudges.hasValue && (requests.hasError || nudges.hasError)
+        ? (requests.error ?? nudges.error)
+        : null;
     return Scaffold(
       appBar: AppBar(title: Text(tr('Activity'))),
       body: RefreshIndicator(
-        onRefresh: () => ref.read(followRequestsProvider.notifier).reload(),
-        child: requests.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => ListView(children: [
-            Padding(padding: const EdgeInsets.all(40), child: Center(child: Text(ApiException.from(e).message))),
-          ]),
-          data: (list) => list.isEmpty
-              ? ListView(children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(32, 80, 32, 32),
-                    child: Column(children: [
-                      Icon(Icons.notifications_none_rounded, size: 56, color: cs.primary),
-                      const SizedBox(height: 12),
-                      Text(tr('No follow requests'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 6),
-                      Text(tr('When someone wants to follow you, it shows up here.'),
-                          textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
-                    ]),
-                  ),
-                ])
-              : ListView(children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                    child: Text(tr('Follow requests'), style: TextStyle(fontWeight: FontWeight.w800, color: cs.onSurfaceVariant)),
-                  ),
-                  for (final r in list) _RequestTile(request: r),
-                ]),
-        ),
+        onRefresh: () => Future.wait([
+          ref.read(followRequestsProvider.notifier).reload(),
+          ref.read(groupNudgesProvider.notifier).reload(),
+        ]),
+        child: loading
+            ? const Center(child: CircularProgressIndicator())
+            : error != null
+                ? ListView(children: [
+                    Padding(padding: const EdgeInsets.all(40), child: Center(child: Text(ApiException.from(error).message))),
+                  ])
+                : (reqList.isEmpty && nudgeList.isEmpty)
+                    ? ListView(children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(32, 80, 32, 32),
+                          child: Column(children: [
+                            Icon(Icons.notifications_none_rounded, size: 56, color: cs.primary),
+                            const SizedBox(height: 12),
+                            Text(tr('All quiet here'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                            const SizedBox(height: 6),
+                            Text(
+                              tr('Follow requests and nudges from your study groups show up here.'),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: cs.onSurfaceVariant),
+                            ),
+                          ]),
+                        ),
+                      ])
+                    : ListView(children: [
+                        if (nudgeList.isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                            child: Text(tr('From your study groups'),
+                                style: TextStyle(fontWeight: FontWeight.w800, color: cs.onSurfaceVariant)),
+                          ),
+                          for (final n in nudgeList) _NudgeTile(nudge: n),
+                        ],
+                        if (reqList.isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                            child: Text(tr('Follow requests'),
+                                style: TextStyle(fontWeight: FontWeight.w800, color: cs.onSurfaceVariant)),
+                          ),
+                          for (final r in reqList) _RequestTile(request: r),
+                        ],
+                      ]),
       ),
+    );
+  }
+}
+
+/// A study-group nudge (G3): "{name} is waiting for you" in {group}. Tap opens the group's board.
+class _NudgeTile extends StatelessWidget {
+  const _NudgeTile({required this.nudge});
+
+  final GroupNudge nudge;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = nudge;
+    final name = n.from.fullname.isNotEmpty ? n.from.fullname : '@${n.from.username}';
+    final at = n.at;
+    return ListTile(
+      leading: Avatar(name: n.from.username, url: n.from.avatarUrl, radius: 22),
+      title: Text(tr('{name} is waiting for you', {'name': name}), style: const TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: Text(
+        at == null
+            ? tr('{group} · do today\'s practice and keep your purple day.', {'group': n.groupName})
+            : tr('{group} · {when}', {'group': n.groupName, 'when': timeAgo(at)}),
+      ),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: () => context.push('/group/${n.groupSlug}'),
     );
   }
 }

@@ -65,6 +65,28 @@ void main() {
     expect(d.isEmpty, isTrue);
   });
 
+  test('own App Links (post, profile, group invite, sign-in) are navigation, not shared content', () async {
+    for (final link in const [
+      'https://outstagram.aryan.cfd/g/qa-group-abc123?ref=me',
+      'https://outstagram.aryan.cfd/g/qa-group-abc123',
+      'https://outstagram.aryan.cfd/p/?id=abc',
+      'https://outstagram.aryan.cfd/p/abc',
+      'https://outstagram.aryan.cfd/u/someone',
+      'https://outstagram.aryan.cfd/signin/?h=token',
+      'https://aryan.cfd/outstagram/g/qa-group-abc123?code=XYZ',
+      'https://aryan.cfd/outstagram/signin/?h=token',
+    ]) {
+      final d = await draftFromShared([SharedMediaFile(path: link, type: SharedMediaType.url)]);
+      expect(d.isEmpty, isTrue, reason: link);
+    }
+    // Other sites' links are still content someone shared.
+    expect(isOwnDeepLink('https://example.com/p/abc'), isFalse);
+    expect(isOwnDeepLink('https://outstagram.aryan.cfd/pricing'), isFalse);
+    expect(isOwnDeepLink('https://outstagram.aryan.cfd/privacy'), isFalse);
+    final d = await draftFromShared([SharedMediaFile(path: 'https://example.com/notes', type: SharedMediaType.url)]);
+    expect(d.caption, 'https://example.com/notes');
+  });
+
   test('a draft is taken once', () {
     final c = ProviderContainer();
     addTearDown(c.dispose);

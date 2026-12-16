@@ -121,6 +121,7 @@ void main() {
       'GET /follow-requests': (200, [
         {'request_id': 9, 'requester_username': 'cyto', 'datetime_requested': '2026-11-25T10:00:00'},
       ]),
+      'GET /me/nudges': (200, []),
       'POST /request-reject/9': (204, null),
     });
     await tester.pumpWidget(ProviderScope(
