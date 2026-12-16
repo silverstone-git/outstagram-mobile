@@ -1,6 +1,6 @@
 # Study groups: invite links, a public group page, group posts and accountability
 
-Status: **G3 built** (accountability board + nudges on server, web, app; on-device QA 2026-12-16; G4 next). G1 = server tables + API (`/groups`, `/public/groups/{slug}`, group card PNG), web public page + OG tags, mobile Groups screen. G2 = posts written in a group (group-only or public with a chip), the group feed, the composer's audience choice. G3 = the accountability board and nudges (Activity + local notification). Brainstorm 2026-12-14, from the user's notes; decisions below are final.
+Status: **G4 built** ("Ask why" appeals: explanation, vote, reinstatement on server, web and app; on-device QA + prod Playwright 26/26 on 2026-12-16; G5 next). G1 = server tables + API (`/groups`, `/public/groups/{slug}`, group card PNG), web public page + OG tags, mobile Groups screen. G2 = posts written in a group (group-only or public with a chip), the group feed, the composer's audience choice. G3 = the accountability board and nudges (Activity + local notification). G4 = "Ask why" appeals for a missed purple day (48 h to explain, 48 h to vote, reinstate as a streak freeze, at most 3 per ISO week). Brainstorm 2026-12-14, from the user's notes; decisions below are final.
 
 ## The idea in one paragraph
 
@@ -187,5 +187,82 @@ The missed day stays visible as frozen, so streak data stays honest and public.
   share-intent plugin reports VIEW intents too, and `isOwnDeepLink()` only knew `/p/?id=`, `/u/?name=`
   and `/signin/?h=`. It now matches `/p`, `/u`, `/g` (with a slash, query or end) on both hosts, so
   own links are navigation, not shared content.
-- **Next (G4):** "Ask why" appeals (explanation, votes, the unanimous/75% thresholds, freeze on
-  reinstate, 3 per week).
+## G4 as built (server, web, app)
+
+- **Data:** `streakappeal` (id, group_id, user_id, schedule_id, day, text, status `asking|open|reinstated|denied|expired`,
+  asked_by, created_at, opened_at, decided_at, reason; unique `(user_id, day)` across all groups) and `appealvote`
+  (appeal_id, voter_id, vote `yes|no`, created_at; a voter can change the vote until decided). Created by `create_all`
+  (`main._add_missing_columns` not needed); re-run `scripts/supabase-lockdown.sql` after the deploy.
+- **Repository:** `src/repository/appeals.py` (routes in `main.py`):
+  - `POST /groups/{slug}/appeals` `{username, day}` — members only, not muted, not yourself, target in the group.
+    The day must be a settled **delayed** day (all its ScheduleDay rows delayed = missed, zero questions) and
+    still inside 48 h of that day's end in the member's timezone (settles the member's schedules first). One
+    appeal per (member, day) across all groups (409). Creates `asking`.
+  - `POST /appeals/{id}/explain` `{text}` — the appellant only, 1–500 chars after trim, synchronously through
+    `moderation.rules` (score >= THRESHOLD -> 422). Sets text + `opened_at`, status `open`; immediately evaluates:
+    no counted others -> `denied` (`no_active`); threshold met -> reinstated.
+  - `POST /appeals/{id}/vote` `{vote: yes|no}` — member, not the appellant, and a **counted other** only
+    (403 otherwise; the appellant voting -> 400; not open -> 409). Upserts the vote, reevaluates.
+  - `GET /groups/{slug}/appeals` (members) — active first (newest first), then decided from the last 7 days;
+    each row has `id, group_slug, group_name, username, fullname, avatar_url, day, weekday, text, status, reason,
+    created_at, opened_at, decided_at, deadline, asked_by, is_mine, my_vote, can_explain, can_vote, tally
+    {yes, no, counted, needed, group_size}`. `GET /me/appeals` — appeals about me (active + decided in last 7 days).
+  - **Counted others:** current members other than the appellant who were active in the last 14 days — a refresh
+    token was issued (sign-in or token rotation) or an exam was answered (`ExamAttempt.datetime_taken`). Only
+    their votes count; inactive members get 403 on vote and are left out of `counted`/`needed`.
+  - **Threshold (`needed`):** group with fewer than 5 members -> all counted others (unanimous); 5 or more ->
+    strictly more than 75% (`(3 * counted) // 4 + 1`, e.g. 5 counted -> 4, 4 counted -> 4). Decided as soon as
+    the threshold is reached (`reinstated`) or can no longer be reached with the remaining undecided counted
+    votes (`denied`, `threshold`); at the vote deadline (48 h after the explanation) enough yes -> reinstated,
+    otherwise `expired` (`timeout`).
+  - **Deadlines settled lazily:** on every appeals read/write and `appeals.sweep()` in `_sweep_schedules`
+    (alongside `schedules.sweep()`; throttled per process, no cron). Asking with no explanation for 48 h ->
+    `expired` (`no_explanation`). Leaving the group ends your active appeals there (`expired`, `left`); deleting
+    the group deletes its appeals and votes; leaving/joining re-evaluates the remaining groups' open appeals.
+  - **Reinstated:** every delayed ScheduleDay row of that user+day becomes `frozen` (the member's own freezes
+    are untouched), the purple streak is recomputed (`purple_run`, `purple_longest` updated; a frozen day bridges
+    the run without adding to it), and a group-only post is created by the appellant: "❄️ The group reinstated
+    {First}'s {Weekday} — it counts as a streak freeze." **Limit:** at most 3 reinstated days per ISO week per
+    user (week of the missed day) across all groups -> else `denied` (`limit`).
+  - **Board:** each row gains `appealable_days` (missed delayed days in the 48 h ask window with no appeal yet,
+    newest first; empty for oneself and for a muted viewer).
+- **Web:** `/g/<slug>` board rows get an "Ask why" button when `appealable_days` is non-empty (toast "Asked
+  {first} what happened", board + appeals refresh). An **Appeals** section (members, when non-empty) shows
+  cards: `asking` (the appellant gets a textarea with 500-char counter + "Send explanation"; others see
+  "Waiting for their explanation"), `open` (explanation quote, "{yes} yes · {no} no · needs {needed} of
+  {counted} active members", time left, "Reinstate ❄️" / "Not this time" buttons for counted others with the
+  saved vote highlighted and changeable; "Your explanation is with the group..." for the appellant; "Only
+  members active in the last 14 days can vote." otherwise), and `reinstated`/`denied`/`expired` outcomes with
+  the reason. A decided appeal refreshes the board. The bell inbox lists appeals about me ("Your group asked what
+  happened on Tue", "Voting is open on your Mon explanation", reinstated / not reinstated) under "From your
+  study groups". `api.ts`: `GroupAppeal` type + `askAppeal`, `groupAppeals`, `explainAppeal`, `voteAppeal`,
+  `myAppeals`; `GroupBoardMember.appealable_days`.
+- **App:** group page board rows with `appealableDays` get an "Ask why" button under Nudge (spinner while
+  asking, snackbar "Asked {first} what happened"). An **Appeals** section between the board and Group posts
+  shows cards with a status pill (Waiting for explanation / Vote open / Reinstated ❄️ / Not reinstated /
+  Expired), time left, "Asked by {name} · {day}" or "Missed purple day · {day}", and the same state-specific
+  content as the web. "Explain what happened" opens a bottom sheet (`_ExplainAppealSheet`, 500-char counter,
+  "Send explanation"); "Reinstate ❄️" / "Not this time" buttons for counted others (saved vote filled, changeable);
+  reinstated/denied/expired cards show kind outcome copy + reason; a decided appeal reloads the board. Activity
+  shows appeals about me (active first) as tiles ("Your group asked what happened on Tue", "Voting is open on
+  your Mon explanation", "Your Tue was reinstated ❄️", "Your Tue was not reinstated this time"), tap opens
+  `/group/<slug>`. `myAppealsProvider` + `GroupAppealsPoller` (every minute in the foreground + on resume,
+  started by `AppShell`): a local notification for each new `asking` appeal this phone hasn't alerted about yet
+  ("Your group asked what happened on Tue" / "{group} · explain within 48 hours.", tap opens the group). Pull-to-
+  refresh on the group page reloads detail, board and appeals. `groups_api.dart`: `GroupAppeal`,
+  `GroupBoardMember.appealableDays`, `appeals()`, `askAppeal()`, `explainAppeal()`, `voteAppeal()`, `myAppeals()`.
+- **Tests:** `tests/test_group_appeals.py` (75 checks: ask rules/window, counted-active + inactive voters, 100%
+  under 5 and >75% at 5+, vote change, early deny on a block, no-active deny, 48 h explain + vote expiry, weekly
+  limit across weeks, leaving/deleting cleanup, frozen rows, streak recompute, announcement post) in CI
+  (`Integration test (study groups G4)`). App `test/groups_g4_test.dart` (parsing, API calls + bodies, Activity
+  appeal tiles). Web e2e fixtures mock the board's `appealable_days`, one open appeal and `/me/appeals`;
+  `group-joined` waits for the Appeals heading, Reinstate button and Ask why.
+- **Verified 2026-12-16:** prod Playwright 26/26 (Ask why → asking card, B explains → open card with tally + vote
+  buttons, Reinstate → reinstated card, streak 1 -> 2 for B, group-only reinstatement post in the feed; A's own
+  ask arrives in the bell and as an explanation box, explain from the page, B's yes reinstates A; signed-out page
+  has no board/appeals). On the phone (APK 1177, prod): Ask why from the board, open card → Reinstate ❄️ →
+  reinstated card, snackbar and streak 2; notification "Your group asked what happened on Tue" arrived within the
+  minute poll, tapping it opened the group page with "Explain what happened"; bottom sheet with keyboard, typed
+  explanation, sheet closed, card became Vote open with snackbar; B's yes reinstated A, both cards reinstated,
+  group feed showed both ❄️ posts, Activity listed "Your Tue was reinstated ❄️" and opened the group page.
+- **Next (G5):** growth — "You brought N friends", join conversion per link, best public groups on Explore.
