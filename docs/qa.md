@@ -54,12 +54,15 @@ Not yet seen: the paywall from a real tutor 429 (10 prompts in an hour on a free
 
 ## 5. Lessons from past sessions
 
-| Found by QA (2026-11-25) | Why tests missed it | Now |
+| Found by QA | Why tests missed it | Now |
 |---|---|---|
-| Prod `postcategory` enum had 5 of 10 labels: posts in Academic/Achievement/… and `/me/stats` failed (500) | CI and staging DBs are created fresh, so they have every label | Server adds missing labels at startup; check `qa.sh errors` every QA |
-| Profile post count stale after posting/deleting | No widget test covers cross-screen refresh | `profileProvider` watches `postsVersionProvider`; delete invalidates it |
-| Celebration text unreadable over the results page | Visual only | Backdrop 94% black |
-| "60 minutes left" reminder could arrive after midnight | Inexact alarm window only visible in `dumpsys alarm` | Reminders at 21:00 / 22:30, wording without exact times |
+| Prod `postcategory` enum had 5 of 10 labels: posts in Academic/Achievement/... and `/me/stats` failed (500) (2026-11-25) | CI and staging DBs are created fresh, so they have every label | Server adds missing labels at startup; check `qa.sh errors` every QA |
+| Profile post count stale after posting/deleting (2026-11-25) | No widget test covers cross-screen refresh | `profileProvider` watches `postsVersionProvider`; delete invalidates it |
+| Celebration text unreadable over the results page (2026-11-25) | Visual only | Backdrop 94% black |
+| "60 minutes left" reminder could arrive after midnight (2026-11-25) | Inexact alarm window only visible in `dumpsys alarm` | Reminders at 21:00 / 22:30, wording without exact times |
+| Group page's Post FAB opened a blank Create tab and lost the draft (2026-12-16) | Widget tests don't push shell-branch routes from a pushed page | Use `context.go('/create')` for shell tabs (never `push`) from pushed screens |
+| App Links `/g/<slug>`, `/p/<id>`, `/u/<name>` opened Chrome (2026-12-16) | `android:path` is an exact match; `/g/` never matched `/g/<slug>` | `android:pathPrefix` for the path + slash forms; verify with `adb shell am start -W -a android.intent.action.VIEW -d URL` |
+| An App Link opened while running pasted the URL into the composer (2026-12-16) | receive_sharing_intent also reports VIEW intents; `isOwnDeepLink` only knew `/p/?id=`, `/u/?name=`, `/signin/?h=` | Own links (`/p`, `/u`, `/g`, `/signin` on both hosts) are dropped from shared text; tested in `p6_share_test.dart` |
 
 Rule of thumb: **when prod and staging differ, suspect schema drift** (`create_all` never alters existing tables or
 enums). New columns go in `main._add_missing_columns`, enum labels are handled by `main._add_missing_enum_values`.
