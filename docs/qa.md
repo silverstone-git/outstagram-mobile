@@ -49,6 +49,7 @@ How to test a build on the user's phone, and what past QA sessions taught us. He
 |---|---|---|
 | 2026-11-24/25 | Claude (adb) | Exams, tutor, paywall up to Checkout, streak, gate, profile photo, offline packs, alerts, App Links, widget |
 | 2026-12-01 | the user | Email codes (register, sign-in, reset, change email), magic links open the app, streak reminders fire, feed / likes / comments, follow → approve / decline, edit profile, search, post + delete, paywall on big media, live Razorpay payment, comment avatars |
+| 2026-12-16 | Claude (adb) | Study groups on the prod APK: G2 (create group, group page, post to group — group-only and public, chip, profile/explore visibility), G3 (board, Nudge → Nudged, local nudge notification + Activity) and G4 (Ask why on the board, open card → Reinstate, streak 1→2, group-only reinstatement post, ask notification "Your group asked what happened on Tue", explanation bottom sheet from the page, card → Vote open, the other member's vote via API → reinstated cards, Activity appeal tile). Also App Links `/g/<slug>` open the app (pathPrefix) and own links never prefill the composer |
 
 Not yet seen: the paywall from a real tutor 429 (10 prompts in an hour on a free account).
 
