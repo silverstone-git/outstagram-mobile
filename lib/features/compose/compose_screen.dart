@@ -16,6 +16,7 @@ import '../billing/paywall_sheet.dart';
 import 'compose_draft.dart';
 import '../feed/models.dart';
 import '../feed/post_card.dart' show PostCaption, captionHasMath;
+import '../groups/groups_api.dart' show GroupSummary, myGroupsProvider;
 import '../feed/social_api.dart';
 import 'package:outstagram/core/l10n/tr.dart';
 
@@ -70,6 +71,11 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
   double? _progress; // non-null while posting
   List<String> _trending = const [];
 
+  /// G2: the study group this post goes to (null = a normal public post), and whether only members see it.
+  String? _groupSlug;
+  String? _groupName;
+  var _groupOnly = true;
+
   @override
   void initState() {
     super.initState();
@@ -93,6 +99,10 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
         _caption.selection = TextSelection.collapsed(offset: _caption.text.length);
       }
       if (d.category != null) _category = d.category!;
+      if (d.groupSlug != null) {
+        _groupSlug = d.groupSlug;
+        _groupName = d.groupName;
+      }
     });
     for (final v in d.videos) {
       await _addVideo(v);
@@ -298,16 +308,30 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
         );
         done += m.videoSize;
       }
-      await api.createPost(media: media, caption: _caption.text.trim(), category: _category);
+      await api.createPost(
+        media: media,
+        caption: _caption.text.trim(),
+        category: _category,
+        groupSlug: _groupSlug,
+        groupOnly: _groupOnly,
+      );
       HapticFeedback.heavyImpact();
       ref.read(postsVersionProvider.notifier).bump();
       if (!mounted) return;
+      final toGroup = _groupSlug;
+      final groupName = _groupName;
       setState(() {
         _images.clear();
         _caption.clear();
+        _groupSlug = null;
+        _groupName = null;
       });
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Posted!'))));
-      context.go('/profile');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(toGroup == null ? tr('Posted!') : tr('Posted to {name}', {'name': groupName ?? toGroup})),
+        ),
+      );
+      context.go(toGroup == null ? '/profile' : '/group/$toGroup');
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -321,6 +345,7 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
       if (d != null) _applyDraft(ref.read(composeDraftProvider.notifier).take()!);
     });
     final cs = Theme.of(context).colorScheme;
+    final myGroups = ref.watch(myGroupsProvider).value ?? const <GroupSummary>[];
     return Scaffold(
       appBar: AppBar(
         title: Text(tr('New post')),
@@ -441,6 +466,54 @@ class _ComposeScreenState extends ConsumerState<ComposeScreen> {
               ],
             ),
             const SizedBox(height: 16),
+          ],
+          // G2: post into one of your study groups (members only), group-only or with the public chip
+          if (myGroups.isNotEmpty || _groupSlug != null) ...[
+            Text(
+              tr('Post to'),
+              style: TextStyle(fontWeight: FontWeight.w700, color: cs.onSurfaceVariant),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                ChoiceChip(
+                  label: Text(tr('Everyone')),
+                  selected: _groupSlug == null,
+                  onSelected: (_) => setState(() {
+                    _groupSlug = null;
+                    _groupName = null;
+                  }),
+                ),
+                for (final g in myGroups)
+                  ChoiceChip(
+                    label: Text('👥 ${g.name}'),
+                    selected: _groupSlug == g.slug,
+                    onSelected: (_) => setState(() {
+                      _groupSlug = g.slug;
+                      _groupName = g.name;
+                    }),
+                  ),
+                // Opened from a group page while the list is still loading (or offline)
+                if (_groupSlug != null && !myGroups.any((g) => g.slug == _groupSlug))
+                  ChoiceChip(label: Text('👥 ${_groupName ?? _groupSlug}'), selected: true, onSelected: (_) {}),
+              ],
+            ),
+            if (_groupSlug != null)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr('Only group members can see this')),
+                subtitle: Text(
+                  _groupOnly
+                      ? tr('It stays on the group page: no feed, profile or search.')
+                      : tr('Everyone sees it, tagged with the group name.'),
+                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                ),
+                value: _groupOnly,
+                onChanged: (v) => setState(() => _groupOnly = v),
+              ),
+            const SizedBox(height: 8),
           ],
           Text(
             tr('Category'),

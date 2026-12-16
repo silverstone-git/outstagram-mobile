@@ -133,6 +133,39 @@ class _PostCardState extends ConsumerState<PostCard> with SingleTickerProviderSt
                   [if (p.category != null) '${p.category!.emoji} ${p.category!.display}', timeAgo(p.postedAt)].join(' · '),
                   style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
                 ),
+                // G2: written in a study group (the chip opens the group page)
+                if (p.groupSlug != null || p.groupOnly) ...[
+                  const SizedBox(height: 3),
+                  Wrap(spacing: 4, children: [
+                    if (p.groupSlug != null)
+                      GestureDetector(
+                        onTap: () => context.push('/group/${p.groupSlug}'),
+                        child: Container(
+                          constraints: const BoxConstraints(maxWidth: 170),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: cs.primary.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Text(
+                            tr('in {name}', {'name': p.groupName ?? p.groupSlug!}),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: cs.primary),
+                          ),
+                        ),
+                      ),
+                    if (p.groupOnly)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: cs.outlineVariant),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Text(tr('Group only'), style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+                      ),
+                  ]),
+                ],
               ]),
             ),
           ),
@@ -145,7 +178,8 @@ class _PostCardState extends ConsumerState<PostCard> with SingleTickerProviderSt
             },
             itemBuilder: (_) => [
               if (!widget.detail) PopupMenuItem(value: 'open', child: Text(tr('Open post'))),
-              PopupMenuItem(value: 'share', child: Text(tr('Share link'))),
+              // A group-only post's link opens for members only; don't offer it to outsiders.
+              if (!p.groupOnly) PopupMenuItem(value: 'share', child: Text(tr('Share link'))),
               if (mine) PopupMenuItem(value: 'delete', child: Text(tr('Delete'))),
             ],
           ),

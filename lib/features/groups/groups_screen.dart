@@ -15,14 +15,15 @@ import '../../core/l10n/tr.dart';
 import '../../core/net/api_client.dart';
 import '../../core/net/api_error.dart';
 import '../../core/ui/feedback.dart';
+import '../compose/compose_draft.dart';
+import '../compose/compose_screen.dart' show postsVersionProvider;
 import '../exams/exams_home_screen.dart' show examTrackProvider;
 import '../exams/tracks.dart';
+import '../feed/post_list.dart';
 import 'groups_api.dart';
 
 /// Study groups, phase G1 (docs/study-groups.md): list my groups, create one, open one from an invite link.
 /// Every group holds at most 20 members; a purple day is a day a member finished their scheduled exam practice.
-
-final _groupsMineProvider = FutureProvider.autoDispose<List<GroupSummary>>((ref) => ref.read(groupsApiProvider).mine());
 
 const _trackNames = <String, String>{
   'neet_ug': 'NEET UG',
@@ -42,12 +43,7 @@ String _todayLabel(GroupPurple p) {
 }
 
 /// The shareable invite link other people open (website page and app deep link /g/:slug).
-String groupInviteLink({
-  required String slug,
-  String? inviter,
-  String? code,
-  bool private = false,
-}) {
+String groupInviteLink({required String slug, String? inviter, String? code, bool private = false}) {
   final base = Env.webBase.replaceAll(RegExp(r'/+$'), '');
   final q = <String>[
     if (inviter != null && inviter.isNotEmpty) 'ref=${Uri.encodeQueryComponent(inviter)}',
@@ -58,13 +54,20 @@ String groupInviteLink({
 
 Future<void> _shareInvite(BuildContext context, WidgetRef ref, GroupDetail d) async {
   final me = ref.read(authControllerProvider).value?.user.username;
-  final link = groupInviteLink(slug: d.slug, inviter: me, code: d.isPrivate ? d.inviteCode : null, private: d.isPrivate);
+  final link = groupInviteLink(
+    slug: d.slug,
+    inviter: me,
+    code: d.isPrivate ? d.inviteCode : null,
+    private: d.isPrivate,
+  );
   HapticFeedback.mediumImpact();
   await SharePlus.instance.share(
-    ShareParams(text: tr('Join {name} on Outstagram — a study group of up to 20 students keeping their purple streak going together.\n{link}', {
-      'name': d.name,
-      'link': link,
-    })),
+    ShareParams(
+      text: tr(
+        'Join {name} on Outstagram — a study group of up to 20 students keeping their purple streak going together.\n{link}',
+        {'name': d.name, 'link': link},
+      ),
+    ),
   );
 }
 
@@ -113,15 +116,15 @@ class _Pill extends StatelessWidget {
     final c = color ?? cs.onSurfaceVariant;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: c.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(99),
-      ),
+      decoration: BoxDecoration(color: c.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(99)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[Icon(icon, size: 13, color: c), const SizedBox(width: 4)],
-          Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: c)),
+          Text(
+            text,
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: c),
+          ),
         ],
       ),
     );
@@ -142,8 +145,12 @@ Widget _memberTile(BuildContext context, GroupMember m, {Widget? trailing}) {
               Row(
                 children: [
                   Flexible(
-                    child: Text(m.fullname, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    child: Text(
+                      m.fullname,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
                   ),
                   if (m.role == 'owner') ...[
                     const SizedBox(width: 6),
@@ -151,7 +158,10 @@ Widget _memberTile(BuildContext context, GroupMember m, {Widget? trailing}) {
                   ],
                 ],
               ),
-              Text('@${m.username}', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              Text(
+                '@${m.username}',
+                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
             ],
           ),
         ),
@@ -163,10 +173,16 @@ Widget _memberTile(BuildContext context, GroupMember m, {Widget? trailing}) {
               children: [
                 const Icon(Icons.auto_awesome_rounded, size: 14, color: Brand.purple),
                 const SizedBox(width: 3),
-                Text('${m.purple.current}', style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.purple)),
+                Text(
+                  '${m.purple.current}',
+                  style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.purple),
+                ),
               ],
             ),
-            Text(_todayLabel(m.purple), style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            Text(
+              _todayLabel(m.purple),
+              style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ),
           ],
         ),
         ?trailing,
@@ -187,7 +203,7 @@ class GroupsScreen extends ConsumerWidget {
       builder: (_) => const _CreateGroupSheet(),
     );
     if (made != null) {
-      ref.invalidate(_groupsMineProvider);
+      ref.invalidate(myGroupsProvider);
       if (context.mounted) context.push('/group/${made.slug}');
     }
   }
@@ -201,7 +217,10 @@ class GroupsScreen extends ConsumerWidget {
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          decoration: InputDecoration(hintText: tr('Paste the link a friend shared'), border: const OutlineInputBorder()),
+          decoration: InputDecoration(
+            hintText: tr('Paste the link a friend shared'),
+            border: const OutlineInputBorder(),
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Cancel'))),
@@ -223,12 +242,14 @@ class GroupsScreen extends ConsumerWidget {
       if ((q['code'] ?? '').isNotEmpty) 'code': q['code']!,
       if ((q['ref'] ?? '').isNotEmpty) 'ref': q['ref']!,
     };
-    context.push(Uri(path: '/g/${Uri.encodeComponent(slug)}', queryParameters: extra.isEmpty ? null : extra).toString());
+    context.push(
+      Uri(path: '/g/${Uri.encodeComponent(slug)}', queryParameters: extra.isEmpty ? null : extra).toString(),
+    );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final mine = ref.watch(_groupsMineProvider);
+    final mine = ref.watch(myGroupsProvider);
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
@@ -261,13 +282,13 @@ class GroupsScreen extends ConsumerWidget {
               children: [
                 Text(ApiException.from(e).message, textAlign: TextAlign.center),
                 const SizedBox(height: 12),
-                OutlinedButton(onPressed: () => ref.invalidate(_groupsMineProvider), child: Text(tr('Try again'))),
+                OutlinedButton(onPressed: () => ref.invalidate(myGroupsProvider), child: Text(tr('Try again'))),
               ],
             ),
           ),
         ),
         data: (groups) => RefreshIndicator(
-          onRefresh: () async => ref.refresh(_groupsMineProvider.future),
+          onRefresh: () async => ref.refresh(myGroupsProvider.future),
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
             children: [
@@ -289,11 +310,15 @@ class GroupsScreen extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(tr('Up to 20 friends, one purple streak'),
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+                          Text(
+                            tr('Up to 20 friends, one purple streak'),
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16),
+                          ),
                           const SizedBox(height: 4),
                           Text(
-                            tr('Study groups are for school and entrance-exam tracks. Everyone sees the roster and each member\'s purple days (days they finish their scheduled exam practice).'),
+                            tr(
+                              'Study groups are for school and entrance-exam tracks. Everyone sees the roster and each member\'s purple days (days they finish their scheduled exam practice).',
+                            ),
                             style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12.5, height: 1.35),
                           ),
                         ],
@@ -312,8 +337,11 @@ class GroupsScreen extends ConsumerWidget {
                       const SizedBox(height: 12),
                       Text(tr('No groups yet'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                       const SizedBox(height: 4),
-                      Text(tr('Create one, or join a friend\'s group with the link they shared.'),
-                          textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
+                      Text(
+                        tr('Create one, or join a friend\'s group with the link they shared.'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: cs.onSurfaceVariant),
+                      ),
                       const SizedBox(height: 16),
                       Wrap(
                         spacing: 10,
@@ -347,8 +375,12 @@ class GroupsScreen extends ConsumerWidget {
                         backgroundColor: Brand.purple.withValues(alpha: 0.15),
                         child: Icon(g.isPrivate ? Icons.lock_rounded : Icons.groups_rounded, color: Brand.purple),
                       ),
-                      title: Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                      title: Text(
+                        g.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
                       subtitle: Padding(
                         padding: const EdgeInsets.only(top: 4),
                         child: Wrap(
@@ -356,8 +388,10 @@ class GroupsScreen extends ConsumerWidget {
                           runSpacing: 4,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            _Pill(text: tr('{n}/{m} members', {'n': g.memberCount, 'm': g.maxMembers}),
-                                icon: Icons.people_alt_rounded),
+                            _Pill(
+                              text: tr('{n}/{m} members', {'n': g.memberCount, 'm': g.maxMembers}),
+                              icon: Icons.people_alt_rounded,
+                            ),
                             _Pill(
                               text: g.isPrivate ? tr('Private') : tr('Public'),
                               icon: g.isPrivate ? Icons.lock_rounded : Icons.public_rounded,
@@ -369,7 +403,7 @@ class GroupsScreen extends ConsumerWidget {
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () async {
                         await context.push('/group/${g.slug}');
-                        ref.invalidate(_groupsMineProvider);
+                        ref.invalidate(myGroupsProvider);
                       },
                     ),
                   ),
@@ -420,12 +454,9 @@ class _CreateGroupSheetState extends ConsumerState<_CreateGroupSheet> {
       _error = null;
     });
     try {
-      final d = await ref.read(groupsApiProvider).create(
-            name: name,
-            description: _desc.text.trim(),
-            visibility: _visibility,
-            track: _track,
-          );
+      final d = await ref
+          .read(groupsApiProvider)
+          .create(name: name, description: _desc.text.trim(), visibility: _visibility, track: _track);
       if (mounted) Navigator.pop(context, d);
     } catch (e) {
       if (mounted) setState(() => _error = ApiException.from(e).message);
@@ -446,8 +477,10 @@ class _CreateGroupSheetState extends ConsumerState<_CreateGroupSheet> {
           children: [
             Text(tr('Create a study group'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
             const SizedBox(height: 4),
-            Text(tr('Your account needs a confirmed email to create a group.'),
-                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+            Text(
+              tr('Your account needs a confirmed email to create a group.'),
+              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+            ),
             const SizedBox(height: 14),
             TextField(
               controller: _name,
@@ -467,7 +500,10 @@ class _CreateGroupSheetState extends ConsumerState<_CreateGroupSheet> {
               ),
             ),
             const SizedBox(height: 8),
-            Text(tr('Who can see it'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant)),
+            Text(
+              tr('Who can see it'),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant),
+            ),
             const SizedBox(height: 6),
             SegmentedButton<String>(
               segments: [
@@ -488,9 +524,7 @@ class _CreateGroupSheetState extends ConsumerState<_CreateGroupSheet> {
             DropdownButtonFormField<String>(
               initialValue: _track,
               decoration: InputDecoration(labelText: tr('Track'), border: const OutlineInputBorder()),
-              items: [
-                for (final t in examTracks) DropdownMenuItem(value: t.id, child: Text(_trackLabel(t.id))),
-              ],
+              items: [for (final t in examTracks) DropdownMenuItem(value: t.id, child: Text(_trackLabel(t.id)))],
               onChanged: (v) => setState(() => _track = v),
             ),
             if (_error != null) ...[
@@ -599,7 +633,9 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
       context: context,
       builder: (c) => AlertDialog(
         title: Text(tr('Create a new invite code?')),
-        content: Text(tr('The old link and code stop working immediately. Share the new invite link with the people you want in.')),
+        content: Text(
+          tr('The old link and code stop working immediately. Share the new invite link with the people you want in.'),
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('New code'))),
@@ -621,7 +657,10 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
     final d = _detail;
     final cs = Theme.of(context).colorScheme;
     if (_loading && d == null) {
-      return Scaffold(appBar: AppBar(title: Text(tr('Study group'))), body: const Center(child: CircularProgressIndicator()));
+      return Scaffold(
+        appBar: AppBar(title: Text(tr('Study group'))),
+        body: const Center(child: CircularProgressIndicator()),
+      );
     }
     if (d == null) {
       return Scaffold(
@@ -634,9 +673,16 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
               children: [
                 const Icon(Icons.group_off_rounded, size: 52),
                 const SizedBox(height: 10),
-                Text(tr('Could not open this group'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                Text(
+                  tr('Could not open this group'),
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                ),
                 const SizedBox(height: 4),
-                Text(_error ?? tr('You are not a member of this group.'), textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
+                Text(
+                  _error ?? tr('You are not a member of this group.'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: cs.onSurfaceVariant),
+                ),
                 const SizedBox(height: 14),
                 OutlinedButton(onPressed: _load, child: Text(tr('Try again'))),
               ],
@@ -647,11 +693,41 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
-      body: RefreshIndicator(
+      appBar: AppBar(
+        title: Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        actions: [
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_horiz),
+            onSelected: (v) {
+              if (v == 'leave') _leave();
+            },
+            itemBuilder: (_) => [PopupMenuItem(value: 'leave', child: Text(tr('Leave group')))],
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () {
+          ref.read(composeDraftProvider.notifier).set(ComposeDraft(groupSlug: d.slug, groupName: d.name));
+          context.push('/create');
+        },
+        icon: const Icon(Icons.edit_rounded),
+        label: Text(tr('Post')),
+      ),
+      body: PostList(
+        key: ValueKey('group-${d.slug}-${ref.watch(postsVersionProvider)}'),
+        pageSize: 20,
+        loader: (page) => ref.read(groupsApiProvider).posts(d.slug, page),
         onRefresh: _load,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        empty: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+          child: Text(
+            tr('No posts yet. Be the first: share today\'s plan, a doubt or a win.'),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: cs.onSurfaceVariant),
+          ),
+        ),
+        header: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Wrap(
               spacing: 6,
@@ -662,7 +738,10 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
                   icon: d.isPrivate ? Icons.lock_rounded : Icons.public_rounded,
                   color: Brand.purpleDeep,
                 ),
-                _Pill(text: tr('{n}/{m} members', {'n': d.memberCount, 'm': d.maxMembers}), icon: Icons.people_alt_rounded),
+                _Pill(
+                  text: tr('{n}/{m} members', {'n': d.memberCount, 'm': d.maxMembers}),
+                  icon: Icons.people_alt_rounded,
+                ),
                 if (d.track != null && d.track!.isNotEmpty) _Pill(text: _trackLabel(d.track)),
                 if (d.isOwner) _Pill(text: tr('Owner'), color: Brand.purpleDeep),
               ],
@@ -706,17 +785,21 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
                     Icon(Icons.vpn_key_rounded, size: 16, color: cs.onSurfaceVariant),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(tr('Invite code: {code}', {'code': d.inviteCode!}),
-                          style: const TextStyle(fontWeight: FontWeight.w600, letterSpacing: 0.4)),
+                      child: Text(
+                        tr('Invite code: {code}', {'code': d.inviteCode!}),
+                        style: const TextStyle(fontWeight: FontWeight.w600, letterSpacing: 0.4),
+                      ),
                     ),
                     IconButton(
                       tooltip: tr('Copy invite link'),
                       icon: const Icon(Icons.copy_rounded, size: 18),
                       onPressed: () async {
                         final me = ref.read(authControllerProvider).value?.user.username;
-                        await Clipboard.setData(ClipboardData(
-                          text: groupInviteLink(slug: d.slug, inviter: me, code: d.inviteCode, private: true),
-                        ));
+                        await Clipboard.setData(
+                          ClipboardData(
+                            text: groupInviteLink(slug: d.slug, inviter: me, code: d.inviteCode, private: true),
+                          ),
+                        );
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Invite link copied'))));
                         }
@@ -735,16 +818,24 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
             const SizedBox(height: 16),
             Text(tr('Members'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
             const SizedBox(height: 2),
-            Text(tr('Purple days are days members finish their scheduled exam practice.'),
-                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+            Text(
+              tr('Purple days are days members finish their scheduled exam practice.'),
+              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+            ),
             const SizedBox(height: 6),
             for (final m in d.members) _memberTile(context, m),
             const SizedBox(height: 18),
-            OutlinedButton.icon(
-              onPressed: _busy == 'leave' ? null : _leave,
-              style: OutlinedButton.styleFrom(foregroundColor: cs.error),
-              icon: const Icon(Icons.logout_rounded),
-              label: Text(tr('Leave group')),
+            Row(
+              children: [
+                Text(tr('Group posts'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                const Spacer(),
+                Text(tr('Members only'), style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Divider(height: 1, color: cs.outlineVariant),
             ),
           ],
         ),
@@ -827,7 +918,10 @@ class _GroupInviteScreenState extends ConsumerState<GroupInviteScreen> {
     final cs = Theme.of(context).colorScheme;
     final g = _pub;
     if (_loading) {
-      return Scaffold(appBar: AppBar(title: Text(tr('Study group'))), body: const Center(child: CircularProgressIndicator()));
+      return Scaffold(
+        appBar: AppBar(title: Text(tr('Study group'))),
+        body: const Center(child: CircularProgressIndicator()),
+      );
     }
     if (g == null) {
       return Scaffold(
@@ -842,8 +936,12 @@ class _GroupInviteScreenState extends ConsumerState<GroupInviteScreen> {
                 const SizedBox(height: 10),
                 Text(tr('Group not found'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                 const SizedBox(height: 4),
-                Text(_error ?? tr('This study group does not exist or was deleted. Ask your friend for a fresh invite link.'),
-                    textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
+                Text(
+                  _error ??
+                      tr('This study group does not exist or was deleted. Ask your friend for a fresh invite link.'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: cs.onSurfaceVariant),
+                ),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   OutlinedButton(onPressed: _load, child: Text(tr('Try again'))),
@@ -902,13 +1000,19 @@ class _GroupInviteScreenState extends ConsumerState<GroupInviteScreen> {
                 Expanded(
                   child: Container(
                     padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(border: Border.all(color: cs.outlineVariant), borderRadius: BorderRadius.circular(16)),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: cs.outlineVariant),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(tr('Members'), style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
                         const SizedBox(height: 2),
-                        Text('${g.memberCount} / ${g.maxMembers}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
+                        Text(
+                          '${g.memberCount} / ${g.maxMembers}',
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
+                        ),
                       ],
                     ),
                   ),
@@ -918,13 +1022,22 @@ class _GroupInviteScreenState extends ConsumerState<GroupInviteScreen> {
                   Expanded(
                     child: Container(
                       padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(border: Border.all(color: cs.outlineVariant), borderRadius: BorderRadius.circular(16)),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: cs.outlineVariant),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(tr('Purple days together'), style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
+                          Text(
+                            tr('Purple days together'),
+                            style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+                          ),
                           const SizedBox(height: 2),
-                          Text('${g.combinedPurpleDays}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20, color: Brand.purple)),
+                          Text(
+                            '${g.combinedPurpleDays}',
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20, color: Brand.purple),
+                          ),
                         ],
                       ),
                     ),
@@ -948,7 +1061,10 @@ class _GroupInviteScreenState extends ConsumerState<GroupInviteScreen> {
                       children: [
                         const Icon(Icons.check_circle_rounded, color: Brand.purple),
                         const SizedBox(width: 8),
-                        Text(tr("You're in!"), style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.purpleDeep)),
+                        Text(
+                          tr("You're in!"),
+                          style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.purpleDeep),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -963,7 +1079,10 @@ class _GroupInviteScreenState extends ConsumerState<GroupInviteScreen> {
             else if (g.isPrivate && !g.inviteValid)
               Container(
                 padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(border: Border.all(color: cs.outlineVariant), borderRadius: BorderRadius.circular(16)),
+                decoration: BoxDecoration(
+                  border: Border.all(color: cs.outlineVariant),
+                  borderRadius: BorderRadius.circular(16),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -975,8 +1094,10 @@ class _GroupInviteScreenState extends ConsumerState<GroupInviteScreen> {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Text(tr('Ask a member for an invite link to see the group and join.'),
-                        style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
+                    Text(
+                      tr('Ask a member for an invite link to see the group and join.'),
+                      style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
+                    ),
                   ],
                 ),
               )
@@ -995,8 +1116,10 @@ class _GroupInviteScreenState extends ConsumerState<GroupInviteScreen> {
               const SizedBox(height: 20),
               Text(tr('Members'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               const SizedBox(height: 2),
-              Text(tr('Purple days are days members finish their scheduled exam practice.'),
-                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+              Text(
+                tr('Purple days are days members finish their scheduled exam practice.'),
+                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+              ),
               const SizedBox(height: 6),
               for (final m in members) _memberTile(context, m),
             ],

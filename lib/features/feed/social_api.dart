@@ -210,11 +210,18 @@ class SocialApi {
     required String caption,
     required PostCategory category,
     bool highlighted = false,
+    /// G2: post inside a study group; [groupOnly] keeps it to members (else it reaches feeds with a chip).
+    String? groupSlug,
+    bool groupOnly = true,
   }) =>
       _api.post<dynamic>('/posts', data: {
         'media_urls': media,
         'caption': caption,
         'post_category': category.label,
         'highlighted_by_author': highlighted,
+        if (groupSlug != null && groupSlug.isNotEmpty) ...{
+          'group_slug': groupSlug,
+          'audience': groupOnly ? 'group' : 'public',
+        },
       });
 }
