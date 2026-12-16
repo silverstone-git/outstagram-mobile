@@ -94,6 +94,23 @@ Future<void> _shareCard(BuildContext context, WidgetRef ref, GroupDetail d) asyn
   );
 }
 
+bool _isDark(BuildContext c) => Theme.of(c).brightness == Brightness.dark;
+
+/// Purple used for text/icons/pills: the deep purple is too dark on the dark surface, the bright
+/// purple is too pale on white. Same idea for the pending status (orange on dark, amber on light).
+Color _purpleFg(BuildContext c) => _isDark(c) ? Brand.purple : Brand.purpleDeep;
+Color _pendingFg(BuildContext c) => _isDark(c) ? Brand.flameOrange : Brand.amber;
+
+/// The shared card look of the group page: board rows, appeals, group cards.
+BoxDecoration _cardBox(BuildContext c) {
+  final cs = Theme.of(c).colorScheme;
+  return BoxDecoration(
+    color: cs.surfaceContainer,
+    borderRadius: BorderRadius.circular(16),
+    border: Border.all(color: cs.outlineVariant),
+  );
+}
+
 Widget _avatar(String name, String? url, double radius) {
   final src = (url != null && url.isNotEmpty) ? url : 'https://api.dicebear.com/7.x/avataaars/svg?seed=$name';
   return CircleAvatar(
@@ -116,7 +133,10 @@ class _Pill extends StatelessWidget {
     final c = color ?? cs.onSurfaceVariant;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(color: c.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(99)),
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: _isDark(context) ? 0.18 : 0.10),
+        borderRadius: BorderRadius.circular(99),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -154,7 +174,7 @@ Widget _memberTile(BuildContext context, GroupMember m, {Widget? trailing}) {
                   ),
                   if (m.role == 'owner') ...[
                     const SizedBox(width: 6),
-                    _Pill(text: tr('Owner'), color: Brand.purpleDeep),
+                    _Pill(text: tr('Owner'), color: _purpleFg(context)),
                   ],
                 ],
               ),
@@ -171,11 +191,11 @@ Widget _memberTile(BuildContext context, GroupMember m, {Widget? trailing}) {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.auto_awesome_rounded, size: 14, color: Brand.purple),
+                Icon(Icons.auto_awesome_rounded, size: 14, color: _purpleFg(context)),
                 const SizedBox(width: 3),
                 Text(
                   '${m.purple.current}',
-                  style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.purple),
+                  style: TextStyle(fontWeight: FontWeight.w800, color: _purpleFg(context)),
                 ),
               ],
             ),
@@ -206,14 +226,24 @@ Widget _boardTile(
   final p = m.purple;
   final done = p.todayStatus == 'done';
   final pending = p.todayStatus == 'pending';
-  final statusColor = done ? Brand.purpleDeep : (pending ? Brand.flameOrange : cs.onSurfaceVariant);
+  final statusColor = done ? _purpleFg(context) : (pending ? _pendingFg(context) : cs.onSurfaceVariant);
   final statusIcon = done
       ? Icons.check_circle_rounded
       : (pending
             ? Icons.hourglass_bottom_rounded
             : (p.todayStatus == 'rest' ? Icons.bedtime_rounded : Icons.event_busy_rounded));
-  return Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
+  final actionStyle = OutlinedButton.styleFrom(
+    foregroundColor: _purpleFg(context),
+    side: BorderSide(color: _purpleFg(context).withValues(alpha: 0.45)),
+    minimumSize: const Size(0, 32),
+    padding: const EdgeInsets.symmetric(horizontal: 10),
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    visualDensity: VisualDensity.compact,
+  );
+  return Container(
+    margin: const EdgeInsets.only(bottom: 8),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+    decoration: _cardBox(context),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -234,8 +264,8 @@ Widget _boardTile(
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  if (m.isMe) _Pill(text: tr('You'), color: Brand.purpleDeep),
-                  if (m.role == 'owner') _Pill(text: tr('Owner'), color: Brand.purpleDeep),
+                  if (m.isMe) _Pill(text: tr('You'), color: _purpleFg(context)),
+                  if (m.role == 'owner') _Pill(text: tr('Owner'), color: _purpleFg(context)),
                 ],
               ),
               Text('@${m.username}', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
@@ -259,29 +289,27 @@ Widget _boardTile(
         Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.auto_awesome_rounded, size: 14, color: Brand.purple),
-                const SizedBox(width: 3),
-                Text(
-                  '${p.current}',
-                  style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.purple),
-                ),
-              ],
+            Padding(
+              padding: const EdgeInsets.only(top: 2, right: 2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.auto_awesome_rounded, size: 14, color: _purpleFg(context)),
+                  const SizedBox(width: 3),
+                  Text(
+                    '${p.current}',
+                    style: TextStyle(fontWeight: FontWeight.w800, color: _purpleFg(context)),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 4),
+            if (m.nudgedToday || m.nudgeable || m.muted || m.appealableDays.isNotEmpty) const SizedBox(height: 5),
             if (m.nudgedToday)
               _Pill(text: tr('Nudged'), icon: Icons.check_rounded, color: cs.onSurfaceVariant)
             else if (m.nudgeable)
               OutlinedButton(
                 onPressed: onNudge,
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 32),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.compact,
-                ),
+                style: actionStyle,
                 child: nudging
                     ? const SizedBox(height: 14, width: 14, child: CircularProgressIndicator(strokeWidth: 2))
                     : Row(
@@ -289,7 +317,7 @@ Widget _boardTile(
                         children: [
                           const Icon(Icons.waving_hand_rounded, size: 14),
                           const SizedBox(width: 4),
-                          Text(tr('Nudge'), style: const TextStyle(fontSize: 12)),
+                          Text(tr('Nudge'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                         ],
                       ),
               )
@@ -300,12 +328,7 @@ Widget _boardTile(
                 padding: const EdgeInsets.only(top: 4),
                 child: OutlinedButton(
                   onPressed: onAskWhy,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 32),
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.compact,
-                  ),
+                  style: actionStyle,
                   child: asking
                       ? const SizedBox(height: 14, width: 14, child: CircularProgressIndicator(strokeWidth: 2))
                       : Row(
@@ -313,7 +336,7 @@ Widget _boardTile(
                           children: [
                             const Icon(Icons.help_outline_rounded, size: 14),
                             const SizedBox(width: 4),
-                            Text(tr('Ask why'), style: const TextStyle(fontSize: 12)),
+                            Text(tr('Ask why'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                           ],
                         ),
                 ),
@@ -343,13 +366,13 @@ Widget _appealCard(
   switch (a.status) {
     case 'asking':
       badge = tr('Waiting for explanation');
-      badgeColor = Brand.flameOrange;
+      badgeColor = _pendingFg(context);
     case 'open':
       badge = tr('Vote open');
-      badgeColor = Brand.purpleDeep;
+      badgeColor = _purpleFg(context);
     case 'reinstated':
       badge = tr('Reinstated ❄️');
-      badgeColor = Brand.purpleDeep;
+      badgeColor = _purpleFg(context);
     case 'denied':
       badge = tr('Not reinstated');
       badgeColor = cs.onSurfaceVariant;
@@ -362,38 +385,43 @@ Widget _appealCard(
   final reason = reasonText(a.reason);
   final small = TextStyle(fontSize: 12, color: cs.onSurfaceVariant, height: 1.35);
 
-  Widget voteButton(String vote, String label, {required bool filled}) {
+  Widget voteButton(String vote, String label, {required bool selected}) {
     final key = '${a.id}:$vote';
-    final style = filled
-        ? FilledButton.styleFrom(
-            minimumSize: const Size(0, 36),
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            visualDensity: VisualDensity.compact,
-          )
-        : OutlinedButton.styleFrom(
-            minimumSize: const Size(0, 36),
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            visualDensity: VisualDensity.compact,
-          );
+    final isYes = vote == 'yes';
     final child = votingKey == key
         ? const SizedBox(height: 14, width: 14, child: CircularProgressIndicator(strokeWidth: 2))
-        : Text(label, style: const TextStyle(fontSize: 12.5));
+        : Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600));
     final onPressed = votingBusy ? null : () => onVote(vote);
-    return filled
-        ? FilledButton(onPressed: onPressed, style: style, child: child)
-        : OutlinedButton(onPressed: onPressed, style: style, child: child);
+    if (selected) {
+      // yes = the app's primary accent; no = a neutral raised fill (green would read as "good")
+      final style = FilledButton.styleFrom(
+        backgroundColor: isYes ? null : cs.surfaceContainerHighest,
+        foregroundColor: isYes ? null : cs.onSurface,
+        minimumSize: const Size(0, 36),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+      );
+      return FilledButton(onPressed: onPressed, style: style, child: child);
+    }
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: isYes ? _purpleFg(context) : cs.onSurfaceVariant,
+        side: BorderSide(color: isYes ? _purpleFg(context).withValues(alpha: 0.45) : cs.outline),
+        minimumSize: const Size(0, 36),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+      ),
+      child: child,
+    );
   }
 
   return Container(
     margin: const EdgeInsets.only(bottom: 8),
     padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: cs.outlineVariant),
-      color: cs.surfaceContainerHighest.withValues(alpha: 0.25),
-    ),
+    decoration: _cardBox(context),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -405,16 +433,26 @@ Widget _appealCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    a.fullname,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          a.fullname,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                        ),
+                      ),
+                      Text(
+                        ' · ${a.weekday}',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: cs.onSurfaceVariant),
+                      ),
+                    ],
                   ),
                   Text(
-                    askedBy != null && !a.isMine
-                        ? tr('Asked by {name} · {day}', {'name': askedName, 'day': a.weekday})
-                        : tr('Missed purple day · {day}', {'day': a.weekday}),
+                    askedBy != null && !a.isMine ? tr('Asked by {name}', {'name': askedName}) : tr('Missed purple day'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
                   ),
                 ],
@@ -440,8 +478,13 @@ Widget _appealCard(
             OutlinedButton.icon(
               onPressed: onExplain,
               icon: const Icon(Icons.edit_note_rounded, size: 16),
-              label: Text(tr('Explain what happened'), style: const TextStyle(fontSize: 12.5)),
+              label: Text(
+                tr('Explain what happened'),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
               style: OutlinedButton.styleFrom(
+                foregroundColor: _purpleFg(context),
+                side: BorderSide(color: _purpleFg(context).withValues(alpha: 0.45)),
                 minimumSize: const Size(0, 36),
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -463,8 +506,8 @@ Widget _appealCard(
             Container(
               width: double.infinity,
               padding: const EdgeInsets.only(left: 10),
-              decoration: const BoxDecoration(
-                border: Border(left: BorderSide(color: Brand.purple, width: 2)),
+              decoration: BoxDecoration(
+                border: Border(left: BorderSide(color: _purpleFg(context), width: 2)),
               ),
               child: Text(
                 '“${a.text!.trim()}”',
@@ -488,8 +531,8 @@ Widget _appealCard(
               spacing: 8,
               runSpacing: 6,
               children: [
-                voteButton('yes', tr('Reinstate ❄️'), filled: a.myVote == 'yes'),
-                voteButton('no', tr('Not this time'), filled: a.myVote == 'no'),
+                voteButton('yes', tr('Reinstate ❄️'), selected: a.myVote == 'yes'),
+                voteButton('no', tr('Not this time'), selected: a.myVote == 'no'),
               ],
             ),
             if (a.myVote != null) ...[
@@ -508,7 +551,7 @@ Widget _appealCard(
               'name': name,
               'day': a.weekday,
             }),
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Brand.purpleDeep),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _purpleFg(context)),
           ),
         ],
         if (a.status == 'denied' || a.status == 'expired') ...[
@@ -788,7 +831,7 @@ class GroupsScreen extends ConsumerWidget {
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                       leading: CircleAvatar(
                         backgroundColor: Brand.purple.withValues(alpha: 0.15),
-                        child: Icon(g.isPrivate ? Icons.lock_rounded : Icons.groups_rounded, color: Brand.purple),
+                        child: Icon(g.isPrivate ? Icons.lock_rounded : Icons.groups_rounded, color: _purpleFg(context)),
                       ),
                       title: Text(
                         g.name,
@@ -1338,164 +1381,160 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
             style: TextStyle(color: cs.onSurfaceVariant),
           ),
         ),
-        header: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                _Pill(
-                  text: d.isPrivate ? tr('Private') : tr('Public'),
-                  icon: d.isPrivate ? Icons.lock_rounded : Icons.public_rounded,
-                  color: Brand.purpleDeep,
-                ),
-                _Pill(
-                  text: tr('{n}/{m} members', {'n': d.memberCount, 'm': d.maxMembers}),
-                  icon: Icons.people_alt_rounded,
-                ),
-                if (d.track != null && d.track!.isNotEmpty) _Pill(text: _trackLabel(d.track)),
-                if (d.isOwner) _Pill(text: tr('Owner'), color: Brand.purpleDeep),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (d.description.isNotEmpty) ...[
-              Text(d.description, style: const TextStyle(fontSize: 14.5, height: 1.45)),
-              const SizedBox(height: 14),
-            ],
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: () => _shareInvite(context, ref, d),
-                    icon: const Icon(Icons.share_rounded),
-                    label: Text(tr('Share invite')),
+        header: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  _Pill(
+                    text: d.isPrivate ? tr('Private') : tr('Public'),
+                    icon: d.isPrivate ? Icons.lock_rounded : Icons.public_rounded,
+                    color: _purpleFg(context),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _busy == 'card' ? null : () => _run('card', () => _shareCard(context, ref, d)),
-                    icon: _busy == 'card'
-                        ? const SizedBox(height: 14, width: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.image_rounded),
-                    label: Text(tr('Story card')),
+                  _Pill(
+                    text: tr('{n}/{m} members', {'n': d.memberCount, 'm': d.maxMembers}),
+                    icon: Icons.people_alt_rounded,
                   ),
-                ),
-              ],
-            ),
-            if (d.isPrivate && d.inviteCode != null && d.inviteCode!.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.vpn_key_rounded, size: 16, color: cs.onSurfaceVariant),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        tr('Invite code: {code}', {'code': d.inviteCode!}),
-                        style: const TextStyle(fontWeight: FontWeight.w600, letterSpacing: 0.4),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: tr('Copy invite link'),
-                      icon: const Icon(Icons.copy_rounded, size: 18),
-                      onPressed: () async {
-                        final me = ref.read(authControllerProvider).value?.user.username;
-                        await Clipboard.setData(
-                          ClipboardData(
-                            text: groupInviteLink(slug: d.slug, inviter: me, code: d.inviteCode, private: true),
-                          ),
-                        );
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Invite link copied'))));
-                        }
-                      },
-                    ),
-                    if (d.isAdmin)
-                      IconButton(
-                        tooltip: tr('Create a new invite code'),
-                        icon: const Icon(Icons.autorenew_rounded, size: 18),
-                        onPressed: _busy == 'rotate' ? null : _rotate,
-                      ),
-                  ],
-                ),
+                  if (d.track != null && d.track!.isNotEmpty) _Pill(text: _trackLabel(d.track)),
+                  if (d.isOwner) _Pill(text: tr('Owner'), color: _purpleFg(context)),
+                ],
               ),
-            ],
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Text(tr('Today\'s board'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                const Spacer(),
-                Text(
-                  tr('{n}/{m} members', {'n': d.memberCount, 'm': d.maxMembers}),
-                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+              const SizedBox(height: 12),
+              if (d.description.isNotEmpty) ...[
+                Text(d.description, style: const TextStyle(fontSize: 14.5, height: 1.45)),
+                const SizedBox(height: 14),
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () => _shareInvite(context, ref, d),
+                      icon: const Icon(Icons.share_rounded),
+                      label: Text(tr('Share invite')),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _busy == 'card' ? null : () => _run('card', () => _shareCard(context, ref, d)),
+                      icon: _busy == 'card'
+                          ? const SizedBox(height: 14, width: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.image_rounded),
+                      label: Text(tr('Story card')),
+                    ),
+                  ),
+                ],
+              ),
+              if (d.isPrivate && d.inviteCode != null && d.inviteCode!.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.vpn_key_rounded, size: 16, color: cs.onSurfaceVariant),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          tr('Invite code: {code}', {'code': d.inviteCode!}),
+                          style: const TextStyle(fontWeight: FontWeight.w600, letterSpacing: 0.4),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: tr('Copy invite link'),
+                        icon: const Icon(Icons.copy_rounded, size: 18),
+                        onPressed: () async {
+                          final me = ref.read(authControllerProvider).value?.user.username;
+                          await Clipboard.setData(
+                            ClipboardData(
+                              text: groupInviteLink(slug: d.slug, inviter: me, code: d.inviteCode, private: true),
+                            ),
+                          );
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(
+                              context,
+                            ).showSnackBar(SnackBar(content: Text(tr('Invite link copied'))));
+                          }
+                        },
+                      ),
+                      if (d.isAdmin)
+                        IconButton(
+                          tooltip: tr('Create a new invite code'),
+                          icon: const Icon(Icons.autorenew_rounded, size: 18),
+                          onPressed: _busy == 'rotate' ? null : _rotate,
+                        ),
+                    ],
+                  ),
                 ),
               ],
-            ),
-            const SizedBox(height: 2),
-            Text(
-              tr('Purple days are days members finish their scheduled exam practice.'),
-              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              tr('Nudge a friend who still has today\'s practice pending.'),
-              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-            ),
-            const SizedBox(height: 6),
-            if (_board != null)
-              for (final m in _board!.members)
-                _boardTile(
-                  context,
-                  m,
-                  nudging: _nudging == m.username,
-                  onNudge: _nudging == null && m.nudgeable && !m.nudgedToday ? () => _nudge(m) : null,
-                  asking: _asking == m.username,
-                  onAskWhy: _asking == null && m.appealableDays.isNotEmpty ? () => _askWhy(m) : null,
-                )
-            else
-              for (final m in d.members) _memberTile(context, m),
-            if (_appeals != null && _appeals!.isNotEmpty) ...[
               const SizedBox(height: 18),
-              Text(tr('Appeals'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              Text(tr('Today\'s board'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               const SizedBox(height: 2),
               Text(
-                tr('A missed purple day: the member explains, the group votes. At most 3 reinstated days a week.'),
-                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                tr('Purple days are days members finish their scheduled exam practice.'),
+                style: TextStyle(fontSize: 12, height: 1.35, color: cs.onSurfaceVariant),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                tr('Nudge a friend who still has today\'s practice pending.'),
+                style: TextStyle(fontSize: 12, height: 1.35, color: cs.onSurfaceVariant),
               ),
               const SizedBox(height: 8),
-              for (final a in _appeals!)
-                _appealCard(
-                  context,
-                  a,
-                  hoursLeft: _hoursLeft(a.deadline),
-                  reasonText: _appealReason,
-                  votingBusy: _voting != null,
-                  votingKey: _voting,
-                  onExplain: () => _explainAppeal(a),
-                  onVote: (v) => _voteAppeal(a, v),
+              if (_board != null)
+                for (final m in _board!.members)
+                  _boardTile(
+                    context,
+                    m,
+                    nudging: _nudging == m.username,
+                    onNudge: _nudging == null && m.nudgeable && !m.nudgedToday ? () => _nudge(m) : null,
+                    asking: _asking == m.username,
+                    onAskWhy: _asking == null && m.appealableDays.isNotEmpty ? () => _askWhy(m) : null,
+                  )
+              else
+                for (final m in d.members) _memberTile(context, m),
+              if (_appeals != null && _appeals!.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                Text(tr('Appeals'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                const SizedBox(height: 2),
+                Text(
+                  tr('A missed purple day: the member explains, the group votes. At most 3 reinstated days a week.'),
+                  style: TextStyle(fontSize: 12, height: 1.35, color: cs.onSurfaceVariant),
                 ),
-            ],
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Text(tr('Group posts'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                const Spacer(),
-                Text(tr('Members only'), style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+                const SizedBox(height: 8),
+                for (final a in _appeals!)
+                  _appealCard(
+                    context,
+                    a,
+                    hoursLeft: _hoursLeft(a.deadline),
+                    reasonText: _appealReason,
+                    votingBusy: _voting != null,
+                    votingKey: _voting,
+                    onExplain: () => _explainAppeal(a),
+                    onVote: (v) => _voteAppeal(a, v),
+                  ),
               ],
-            ),
-            const SizedBox(height: 4),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Divider(height: 1, color: cs.outlineVariant),
-            ),
-          ],
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Text(tr('Group posts'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  const Spacer(),
+                  Text(tr('Members only'), style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Divider(height: 1, color: cs.outlineVariant),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1625,7 +1664,7 @@ class _GroupInviteScreenState extends ConsumerState<GroupInviteScreen> {
               spacing: 6,
               runSpacing: 4,
               children: [
-                _Pill(text: tr('Study group'), icon: Icons.diversity_3_rounded, color: Brand.purpleDeep),
+                _Pill(text: tr('Study group'), icon: Icons.diversity_3_rounded, color: _purpleFg(context)),
                 _Pill(
                   text: g.isPrivate ? tr('Private') : tr('Public'),
                   icon: g.isPrivate ? Icons.lock_rounded : Icons.public_rounded,
@@ -1694,7 +1733,7 @@ class _GroupInviteScreenState extends ConsumerState<GroupInviteScreen> {
                           const SizedBox(height: 2),
                           Text(
                             '${g.combinedPurpleDays}',
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20, color: Brand.purple),
+                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 20, color: _purpleFg(context)),
                           ),
                         ],
                       ),
@@ -1717,11 +1756,11 @@ class _GroupInviteScreenState extends ConsumerState<GroupInviteScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.check_circle_rounded, color: Brand.purple),
+                        Icon(Icons.check_circle_rounded, color: _purpleFg(context)),
                         const SizedBox(width: 8),
                         Text(
                           tr("You're in!"),
-                          style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.purpleDeep),
+                          style: TextStyle(fontWeight: FontWeight.w800, color: _purpleFg(context)),
                         ),
                       ],
                     ),
