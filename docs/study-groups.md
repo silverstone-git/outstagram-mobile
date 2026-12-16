@@ -1,6 +1,6 @@
 # Study groups: invite links, a public group page, group posts and accountability
 
-Status: **G4 built** ("Ask why" appeals: explanation, vote, reinstatement on server, web and app; on-device QA + prod Playwright 26/26 on 2026-12-16; G5 next). G1 = server tables + API (`/groups`, `/public/groups/{slug}`, group card PNG), web public page + OG tags, mobile Groups screen. G2 = posts written in a group (group-only or public with a chip), the group feed, the composer's audience choice. G3 = the accountability board and nudges (Activity + local notification). G4 = "Ask why" appeals for a missed purple day (48 h to explain, 48 h to vote, reinstate as a streak freeze, at most 3 per ISO week). Brainstorm 2026-12-14, from the user's notes; decisions below are final.
+Status: **G5 built — all phases G1–G5 built** (server, web, app; G5 growth: brought counts, invite-link conversion stats for owners/admins, Best study groups on Explore; prod Playwright 18/18 on 2026-12-16; mobile G5 verified by analyze + 158 tests, on-device pass pending the phone reconnecting). G1 = server tables + API (`/groups`, `/public/groups/{slug}`, group card PNG), web public page + OG tags, mobile Groups screen. G2 = posts written in a group (group-only or public with a chip), the group feed, the composer's audience choice. G3 = the accountability board and nudges (Activity + local notification). G4 = "Ask why" appeals for a missed purple day (48 h to explain, 48 h to vote, reinstate as a streak freeze, at most 3 per ISO week). G5 = growth: "You brought N friends", join conversion per member invite link, best public groups on Explore. Brainstorm 2026-12-14, from the user's notes; decisions below are final.
 
 ## The idea in one paragraph
 
@@ -265,4 +265,55 @@ The missed day stays visible as frozen, so streak data stays honest and public.
   minute poll, tapping it opened the group page with "Explain what happened"; bottom sheet with keyboard, typed
   explanation, sheet closed, card became Vote open with snackbar; B's yes reinstated A, both cards reinstated,
   group feed showed both ❄️ posts, Activity listed "Your Tue was reinstated ❄️" and opened the group page.
-- **Next (G5):** growth — "You brought N friends", join conversion per link, best public groups on Explore.
+## G5 as built (server, web, app)
+
+- **Table:** `groupinvitevisit` (id, group_id, ref_user_id, day, ip_hash, created_at; unique
+  `(group_id, ref_user_id, ip_hash, day)`). Created by `create_all`; re-run `scripts/supabase-lockdown.sql`
+  after the deploy; deleting a group deletes its visits. Account deletion cascades by `ref_user_id`.
+- **Link opens:** `GET /public/groups/{slug}?ref=<member username>` (plus optional `code` for private
+  groups) records one visit for that member per visitor (hashed IP from `X-Forwarded-For`) per UTC day;
+  same visitor/day reloads don't count again. No ref, unknown ref, or a ref who isn't a member is
+  ignored; recording never raises (the page still loads) and the response has no growth fields.
+- **"You brought N friends":** `GET /groups/{slug}` member rows and `me` carry `brought` = current
+  members whose `invited_by` is that member; `GET /groups/mine` rows carry `brought` for my link.
+  Members never see opens or conversion (not in the detail payload).
+- **Join conversion per link:** `GET /groups/{slug}/growth` (owner/admin only; 403 for members,
+  outsiders and anonymous) -> `slug`, `name`, `total_brought`, `total_opens`, `conversion`, `members`
+  sorted by brought then opens: `username, fullname, avatar_url, role, brought, opens, conversion`.
+  Conversion = brought / opens rounded to 3 decimals and capped at 1.0 (a join whose open wasn't
+  recorded still counts), `null` when there were no opens.
+- **Best groups on Explore:** `GET /explore/groups?limit=` (default 6, max 20; auth like `/explore`).
+  Public groups with at least 2 visible (non-frozen) members that the viewer is not in, chosen from
+  the newest 30 such public groups and ranked by combined purple days, then member count, then name.
+  Fields: `slug, name, description, track, member_count, max_members, combined_purple_days, creator,
+  member_previews` (up to 3)`, created_at`. Private and solo groups never appear.
+- **Web:** the public group page calls the API with the link's `ref`; the "You're in!" box shows
+  "You brought N friends" when my link brought members; an owner/admin-only **Invite stats** section
+  (totals line + one card per member: Brought N, N link opens · X%); Explore (Feed.tsx) shows a
+  horizontal **Best study groups** row above the posts (name, by @creator, description, members +
+  purple-days pills, links to `/g/<slug>`). `api.ts`: `GroupGrowth`/`DiscoverGroup`, `brought` on
+  members/me/summary, `getPublicGroup(slug, code, ref)`, `groupGrowth`, `discoverGroups`.
+- **App:** group page header pill "You brought N friends" when my link brought members; an
+  owner/admin-only **Invite stats** section (after Appeals) with the totals line and member rows in
+  the shared card style; the invite page passes `ref` to the public API and shows "You brought N
+  friends" in the "You're in!" box; Explore (All category) gets a horizontal **Best study groups**
+  carousel above the posts (creator avatar, name, by @username, 2-line description, "{n} members ·
+  {p} purple days", chevron) whose cards open `/g/<slug>`; pull-to-refresh on Explore reloads the
+  carousel. `groups_api.dart`: `GroupGrowth`, `DiscoverGroup`, `brought` fields, `growth()`,
+  `discover()`, `discoverGroupsProvider`.
+- **Tests:** `tests/test_group_growth.py` (55 checks: brought counts in detail/mine, visit dedupe per
+  visitor/day, ref normalisation, opens/conversion/totals, admin access vs member 403, brought drop
+  on leave, private/solo exclusion, ranking by combined purple days, fields whitelist, limit bounds,
+  deletion cleanup) in CI (`Integration test (study groups G5)`). App `test/groups_g5_test.dart`
+  (brought parsing/defaults, growth + discover parsing, API calls with ref/limit). Web e2e fixtures
+  mock `/groups/.../growth` and `/explore/groups`; `group-joined` waits for "You brought 2 friends"
+  and "Invite stats"; `explore` waits for "Best study groups" + "Physics Posse".
+- **Verified 2026-12-16 (web, prod Playwright 18/18):** owner group page shows "You brought 1 friend",
+  Invite stats totals "2 joined from links · 5 link opens · 40% conversion" and per-member rows
+  (A: Brought 1 / 3 link opens · 33%; B: Brought 1 / 2 link opens · 50%; C: 0 link opens);
+  a signed-out visit to `/g/<slug>?ref=<B>` still shows the public page + join prompt and counts an
+  open for B (2 -> 3); Explore lists the QA public group under "Best study groups" with creator,
+  2 members and 5 purple days, excludes the group the viewer is in, and tapping the card opens the
+  public group page with Join group. Cleanup done (QA groups deleted, A groups [], QA groups in
+  discover []). Mobile: `flutter analyze` clean, 158 tests pass; device QA could not run because adb
+  lost the phone during the pass (reconnect and repeat the same screens).
