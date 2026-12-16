@@ -498,7 +498,8 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : Stack(
+                : LayoutBuilder(
+                    builder: (context, constraints) => Stack(
                     children: [
                       NotificationListener<ScrollNotification>(
                         onNotification: _onScroll,
@@ -508,7 +509,14 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
                           // scrollCacheExtent replaces this; switch with the material_ui migration (docs/TODO.md §9)
                           // ignore: deprecated_member_use
                           cacheExtent: widget.focusLatex != null ? 100000 : null,
-                          padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+                          // ChatGPT-style trailing space: a just-sent question can scroll to the top of the view
+                          // instead of sitting low in a short chat.
+                          padding: EdgeInsets.fromLTRB(
+                            12,
+                            12,
+                            12,
+                            constraints.maxHeight > 112 ? constraints.maxHeight - 96 : 16,
+                          ),
                           children: [
                             if (_messages.isEmpty) _Intro(chosen: _chosen, busy: _busy, onPick: _send),
                             for (final m in _messages)
@@ -575,6 +583,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
                         ),
                       ),
                     ],
+                  ),
                   ),
           ),
           _Composer(
