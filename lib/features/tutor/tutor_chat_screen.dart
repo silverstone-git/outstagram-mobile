@@ -118,10 +118,22 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
     }
   }
 
+  /// ChatGPT-style trailing space: enough for a just-sent question to scroll to the top of the view.
+  static double _padBottom(double height) => height > 112 ? height - 96 : 16;
+
+  /// Scroll offset where the messages end (bottom of the trailing padding excluded): "the bottom" for
+  /// following a stream / the jump button keeps the latest line at the bottom edge, not in blank space.
+  double get _contentEnd {
+    if (!_scroll.hasClients) return 0;
+    final p = _scroll.position;
+    final end = p.maxScrollExtent - _padBottom(p.viewportDimension);
+    return end < 0 ? 0 : end;
+  }
+
   void _toBottom({bool jump = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scroll.hasClients) return;
-      final end = _scroll.position.maxScrollExtent;
+      final end = _contentEnd;
       _auto = true;
       if (jump) {
         _scroll.jumpTo(end);
@@ -142,7 +154,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
   bool _showJump = false;
   final _lastUserKey = GlobalKey();
 
-  bool get _atBottom => !_scroll.hasClients || _scroll.position.maxScrollExtent - _scroll.position.pixels < 32;
+  bool get _atBottom => !_scroll.hasClients || _contentEnd - _scroll.position.pixels < 32;
   bool get _nearBottom => _follow;
 
   bool _userScrolling = false;
@@ -179,7 +191,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
     if (!_scroll.hasClients) return;
     _auto = true;
     await _scroll.animateTo(
-      _scroll.position.maxScrollExtent,
+      _contentEnd,
       duration: const Duration(milliseconds: 320),
       curve: Curves.easeOutCubic,
     );
@@ -511,12 +523,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
                           cacheExtent: widget.focusLatex != null ? 100000 : null,
                           // ChatGPT-style trailing space: a just-sent question can scroll to the top of the view
                           // instead of sitting low in a short chat.
-                          padding: EdgeInsets.fromLTRB(
-                            12,
-                            12,
-                            12,
-                            constraints.maxHeight > 112 ? constraints.maxHeight - 96 : 16,
-                          ),
+                          padding: EdgeInsets.fromLTRB(12, 12, 12, _padBottom(constraints.maxHeight)),
                           children: [
                             if (_messages.isEmpty) _Intro(chosen: _chosen, busy: _busy, onPick: _send),
                             for (final m in _messages)
