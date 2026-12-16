@@ -50,18 +50,20 @@
             </intent-filter>
             <!-- App Links: post and profile share links open here (router.dart maps them). Per flavor
                  (build.gradle.kts): prod https://outstagram.aryan.cfd/p/ and /u/, staging https://aryan.cfd/outstagram/p/
-                 and /u/. Exact paths: a /p prefix would also take /pricing and /privacy. Verified through each host's
-                 /.well-known/assetlinks.json (docs/environments.md). -->
+                 and /u/. pathPrefix "/p/" (not "/p") touches only /p/... , so /pricing and /privacy stay in the browser;
+                 the bare path entries take the links without a trailing slash. Android's `path` is an exact match,
+                 so a bare "path=/g/" never matched /g/<slug> (on-device QA 2026-12-16 opened Chrome instead). Verified
+                 through each host's /.well-known/assetlinks.json (docs/environments.md). -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="https" android:host="${webLinkHost}" android:path="${webLinkBase}/p/"/>
+                <data android:scheme="https" android:host="${webLinkHost}" android:pathPrefix="${webLinkBase}/p/"/>
                 <data android:path="${webLinkBase}/p"/>
-                <data android:path="${webLinkBase}/u/"/>
+                <data android:pathPrefix="${webLinkBase}/u/"/>
                 <data android:path="${webLinkBase}/u"/>
                 <!-- Study-group invite links: /g/<slug>?ref=…&code=… (docs/study-groups.md). -->
-                <data android:path="${webLinkBase}/g/"/>
+                <data android:pathPrefix="${webLinkBase}/g/"/>
                 <data android:path="${webLinkBase}/g"/>
             </intent-filter>
             <!-- App Links: the sign-in link in the code email (email_link_screen.dart). Per flavor: prod

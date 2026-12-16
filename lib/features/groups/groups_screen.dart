@@ -191,6 +191,104 @@ Widget _memberTile(BuildContext context, GroupMember m, {Widget? trailing}) {
   );
 }
 
+/// A row of the G3 accountability board: who is still to do today's practice, their purple streak,
+/// and a Nudge button for the ones the viewer can nudge (or "Nudged" once they did).
+Widget _boardTile(BuildContext context, GroupBoardMember m, {required bool nudging, VoidCallback? onNudge}) {
+  final cs = Theme.of(context).colorScheme;
+  final p = m.purple;
+  final done = p.todayStatus == 'done';
+  final pending = p.todayStatus == 'pending';
+  final statusColor = done ? Brand.purpleDeep : (pending ? Brand.flameOrange : cs.onSurfaceVariant);
+  final statusIcon = done
+      ? Icons.check_circle_rounded
+      : (pending ? Icons.hourglass_bottom_rounded : (p.todayStatus == 'rest' ? Icons.bedtime_rounded : Icons.event_busy_rounded));
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _avatar(m.username, m.avatarUrl, 18),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 6,
+                runSpacing: 2,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    m.fullname,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  if (m.isMe) _Pill(text: tr('You'), color: Brand.purpleDeep),
+                  if (m.role == 'owner') _Pill(text: tr('Owner'), color: Brand.purpleDeep),
+                ],
+              ),
+              Text('@${m.username}', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+              const SizedBox(height: 2),
+              Row(
+                children: [
+                  Icon(statusIcon, size: 13, color: statusColor),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      _todayLabel(p),
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: statusColor),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 6),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.auto_awesome_rounded, size: 14, color: Brand.purple),
+                const SizedBox(width: 3),
+                Text('${p.current}', style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.purple)),
+              ],
+            ),
+            const SizedBox(height: 4),
+            if (m.nudgedToday)
+              _Pill(text: tr('Nudged'), icon: Icons.check_rounded, color: cs.onSurfaceVariant)
+            else if (m.nudgeable)
+              OutlinedButton(
+                onPressed: onNudge,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                ),
+                child: nudging
+                    ? const SizedBox(height: 14, width: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.waving_hand_rounded, size: 14),
+                          const SizedBox(width: 4),
+                          Text(tr('Nudge'), style: const TextStyle(fontSize: 12)),
+                        ],
+                      ),
+              )
+            else if (m.muted)
+              _Pill(text: tr('Muted'), icon: Icons.notifications_off_rounded, color: cs.onSurfaceVariant),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
 /// `/groups`: the signed-in user's study groups, with create and join-by-link.
 class GroupsScreen extends ConsumerWidget {
   const GroupsScreen({super.key});
@@ -559,9 +657,11 @@ class GroupDetailScreen extends ConsumerStatefulWidget {
 
 class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
   GroupDetail? _detail;
+  GroupBoard? _board;
   String? _error;
   bool _loading = true;
   String? _busy;
+  String? _nudging;
 
   @override
   void initState() {
@@ -575,12 +675,55 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
       _error = null;
     });
     try {
-      final d = await ref.read(groupsApiProvider).detail(widget.slug);
-      if (mounted) setState(() => _detail = d);
+      final api = ref.read(groupsApiProvider);
+      final d = await api.detail(widget.slug);
+      GroupBoard? b;
+      try {
+        b = await api.board(widget.slug);
+      } catch (_) {
+        // The group page still works without the board (roster from the detail shows instead).
+      }
+      if (mounted) {
+        setState(() {
+          _detail = d;
+          _board = b;
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => _error = ApiException.from(e).message);
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _nudge(GroupBoardMember m) async {
+    if (_nudging != null) return;
+    setState(() => _nudging = m.username);
+    try {
+      final duplicate = await ref.read(groupsApiProvider).nudge(widget.slug, m.username);
+      HapticFeedback.lightImpact();
+      if (!mounted) return;
+      setState(() {
+        final b = _board;
+        if (b != null) {
+          _board = b.copyWith(members: [
+            for (final x in b.members) x.username == m.username ? x.copyWith(nudgedToday: true) : x,
+          ]);
+        }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            duplicate
+                ? tr('You already nudged {name} today', {'name': m.fullname})
+                : tr('Nudge sent to {name}', {'name': m.fullname}),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _nudging = null);
     }
   }
 
@@ -708,7 +851,9 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
           ref.read(composeDraftProvider.notifier).set(ComposeDraft(groupSlug: d.slug, groupName: d.name));
-          context.push('/create');
+          // `/create` is a shell tab, so `go` (like the other composer entry points), not `push`: pushing a
+          // branch route on top of this page left a blank shell with no page in it, and the draft was lost.
+          context.go('/create');
         },
         icon: const Icon(Icons.edit_rounded),
         label: Text(tr('Post')),
@@ -816,14 +961,37 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
               ),
             ],
             const SizedBox(height: 16),
-            Text(tr('Members'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            Row(
+              children: [
+                Text(tr('Today\'s board'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                const Spacer(),
+                Text(
+                  tr('{n}/{m} members', {'n': d.memberCount, 'm': d.maxMembers}),
+                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                ),
+              ],
+            ),
             const SizedBox(height: 2),
             Text(
               tr('Purple days are days members finish their scheduled exam practice.'),
               style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
             ),
+            const SizedBox(height: 2),
+            Text(
+              tr('Nudge a friend who still has today\'s practice pending.'),
+              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+            ),
             const SizedBox(height: 6),
-            for (final m in d.members) _memberTile(context, m),
+            if (_board != null)
+              for (final m in _board!.members)
+                _boardTile(
+                  context,
+                  m,
+                  nudging: _nudging == m.username,
+                  onNudge: _nudging == null && m.nudgeable && !m.nudgedToday ? () => _nudge(m) : null,
+                )
+            else
+              for (final m in d.members) _memberTile(context, m),
             const SizedBox(height: 18),
             Row(
               children: [

@@ -1,6 +1,6 @@
 # Study groups: invite links, a public group page, group posts and accountability
 
-Status: **G1 in progress** (brainstorm 2026-12-14, from the user's notes; decisions below are final). G1 = server tables + API (`/groups`, `/public/groups/{slug}`, group card PNG), web public page + OG tags, mobile Groups screen.
+Status: **G3 built** (accountability board + nudges on server, web, app; on-device QA 2026-12-16; G4 next). G1 = server tables + API (`/groups`, `/public/groups/{slug}`, group card PNG), web public page + OG tags, mobile Groups screen. G2 = posts written in a group (group-only or public with a chip), the group feed, the composer's audience choice. G3 = the accountability board and nudges (Activity + local notification). Brainstorm 2026-12-14, from the user's notes; decisions below are final.
 
 ## The idea in one paragraph
 
@@ -101,7 +101,7 @@ The missed day stays visible as frozen, so streak data stays honest and public.
 
 1. **G1: groups and links.** Tables, create/join/leave, invite links with `ref`, the public page with OG tags, the group card image, and an app Groups screen.
 2. **G2: group posts.** `group_id` and `audience` on posts, the group feed, and the composer audience choice.
-3. **G3: accountability.** The leaderboard, nudges (Activity plus local notification), and *Ask why*.
+3. **G3: accountability.** The board (leaderboard) and nudges (Activity plus local notification). *Ask why* opens an appeal, so it ships with G4.
 4. **G4: appeals.** Explanation, votes, deadlines (a settle job alongside the schedule settling), reinstate as `frozen`, the 3-per-week cap.
 5. **G5: growth.** "You brought N friends", join conversion per link, and the best groups on Explore (public ones only).
 
@@ -127,3 +127,65 @@ The missed day stays visible as frozen, so streak data stays honest and public.
   - `GET /public/groups/{slug}?code=` — no auth, whitelisted fields only. Public: description, roster (usernames, names, avatars, roles, purple streaks), `combined_purple_days`. Private: name, creator, member count; a valid `code` adds the description and `invite_valid: true`, roster stays hidden. Frozen accounts are left off public rosters.
   - `GET /public/groups/{slug}/card.png?code=` — 1080×1920 PNG for stories / OG previews (name, description, creator, member count, combined purple days, link).
 - Tests: `tests/test_groups.py` (56 checks), CI step `Integration test (study groups G1)`. After the first prod deploy run `scripts/supabase-lockdown.sql` on prod + staging (new tables).
+
+## G2 as built (server, web, app)
+
+- **Data:** `Post.group_id` (FK `studygroup.id`, cascade) and `Post.audience` (`"public"` default, `"group"` = members only). `main._add_missing_columns` adds both to prod idempotently.
+- **Creating:** `POST /posts` takes `group_slug` (any of your groups; muted members refused, 403) and `audience` (`"group"` without a group is a 422). Group posts may be text-only (no media).
+- **Visibility:** a group-only post never leaves its group: it is filtered out of feeds, explore, profiles and the profile post count, and every read path (post by id, likes, comments, like/comment writes) answers 404 to outsiders. Public group posts keep an `in {group}` chip (`group_slug`/`group_name` are in `PostPublic`).
+- **Group feed:** `GET /groups/{slug}/posts?page=` (members only, 403 otherwise), newest first, both audiences.
+- **Moderation:** a group's owner/admin can `DELETE /posts/{id}` for any post in their group (the author always can).
+- **Web:** the composer has a "Post to" picker plus a "Only group members can see this" switch (text-only allowed); `/g/<slug>` shows the group feed to members with a "Post to this group" button; feeds/explore show the chip. `api.ts`: `myGroups()`, `groupPosts()`, `group_slug`/`audience`.
+- **App:** the composer has a "Post to" chip row and a "Only group members can see this" switch; the group page is now a `PostList` with the group header on top and a Post button (FAB); a group page's overflow menu has Leave group. Cards show the chip; group-only posts are marked "Group only" and hide "Share link".
+- **Tests:** `tests/test_group_posts.py` (40 checks) in CI (`Integration test (study groups G2)`).
+
+## G3 as built (server, web, app)
+
+- **Board:** `GET /groups/{slug}/board` (members only) returns `today`, `member_count`, `max_members`
+  and one row per member: `username`, `fullname`, `avatar_url`, `role`, `is_me`, `muted`,
+  `purple` (current/longest, `today_status` = done/pending/rest, `today_questions`), `nudgeable`
+  (someone else, day pending, and the viewer isn't muted) and `nudged_today`. Sorted: still-to-do
+  first, then longest streak, then questions today.
+- **Nudge:** `POST /groups/{slug}/nudge/{username}`. Members only, never yourself, only towards a
+  member whose day is **pending** (`409` when they are done or have nothing scheduled), at most once
+  per sender per recipient per day (a repeat answers `duplicate: true`, so a double tap is harmless),
+  and at most 10 per sender per day (`429`). Muted members can't nudge.
+- **Delivery:** `GET /me/nudges` returns the last two days' nudges to me (`group_slug`, `group_name`,
+  `from`, `created_at`). The app polls it like follow requests; no push server.
+- **Table:** `groupnudge` (`group_id`, `sender_id`, `recipient_id`, `day`, `created_at`) with a unique
+  (group, sender, recipient, day). Created by `create_all`; deleting a group also deletes its nudges
+  (along with its posts) in `leave`. Re-run `scripts/supabase-lockdown.sql` after the deploy.
+- **Web:** `/g/<slug>` shows members "Today's board" (status icon + streak + Nudge button, or
+  "Nudged today"/"Muted") in place of the plain roster, which visitors still see. The bell inbox
+  (`Requests.tsx`) lists "From your study groups" nudges above follow requests; tapping one opens
+  the group page. `api.ts`: `groupBoard()`, `nudgeMember()`, `myNudges()` and the board/nudge types.
+- **App:** the group page's "Members" section is now "Today's board" (loaded with the group detail,
+  pull-to-refresh reloads both): avatar, name, You/Owner pills, "@username", status icon + label
+  (done / `x/y questions today` / rest / no plan), purple streak and a Nudge button for pending
+  members; after a tap it becomes a "Nudged" pill and the snackbar confirms ("You already nudged
+  {name} today" on a repeat). Nudges are parsed in `groups_api.dart` (`GroupBoard`, `GroupNudge`,
+  `board()`, `nudge()`, `myNudges()`). `group_nudges.dart` holds `groupNudgesProvider` and
+  `GroupNudgesPoller` (every minute in the foreground + on resume, started by `AppShell`, same as
+  follow requests): a local notification for each nudge this phone hasn't alerted about yet (first
+  run only remembers what was waiting), tapping it opens `/group/<slug>`. Activity shows a
+  "From your study groups" section with "{name} is waiting for you" tiles above follow requests;
+  the empty state mentions both. No badge change (badge stays pending follow requests).
+- **Tests:** `tests/test_group_board.py` (28 checks, incl. group deletion removing nudges) in CI
+  (`Integration test (study groups G3)`); app `test/groups_g3_test.dart` (parsing, API calls, Activity
+  nudge tile).
+
+### QA fixes found on the phone (2026-12-16)
+
+- **Group page's Post FAB went to a blank Create tab and lost the group draft:** it used
+  `context.push('/create')` on a shell-branch route; now `context.go('/create')` like the other
+  composer entry points (draft preselected on the group works).
+- **App Links to `/g/<slug>` (and `/p/<id>`, `/u/<name>`) opened Chrome:** the manifest used
+  `android:path="/g/"`, which is an exact match, so it only matched `/g/` itself. Now
+  `android:pathPrefix` for `/p/`, `/u/`, `/g/` (plus the bare `path` entries); on-device the links
+  open the app again.
+- **An App Link opened while the app ran pre-filled the composer with the URL:** the
+  share-intent plugin reports VIEW intents too, and `isOwnDeepLink()` only knew `/p/?id=`, `/u/?name=`
+  and `/signin/?h=`. It now matches `/p`, `/u`, `/g` (with a slash, query or end) on both hosts, so
+  own links are navigation, not shared content.
+- **Next (G4):** "Ask why" appeals (explanation, votes, the unanimous/75% thresholds, freeze on
+  reinstate, 3 per week).

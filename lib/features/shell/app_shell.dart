@@ -15,6 +15,7 @@ import '../exams/exam_api.dart';
 import '../exams/exams_home_screen.dart' show attemptsProvider;
 import '../exams/offline_library.dart';
 import '../exams/offline_packs.dart';
+import '../groups/group_nudges.dart';
 import '../i18n/languages.dart';
 import '../i18n/question_texts.dart';
 import '../schedule/schedule_api.dart';
@@ -42,6 +43,7 @@ class AppShell extends ConsumerStatefulWidget {
 /// The tabs exist only while signed in, so this is where follow requests are polled (badge + notification).
 class _AppShellState extends ConsumerState<AppShell> {
   late final _poller = FollowRequestsPoller(() => ref.read(followRequestsProvider.notifier).reload());
+  late final _nudgePoller = GroupNudgesPoller(() => ref.read(groupNudgesProvider.notifier).reload());
   late final AppLifecycleListener _life;
   Timer? _uploads;
 
@@ -49,14 +51,20 @@ class _AppShellState extends ConsumerState<AppShell> {
   void initState() {
     super.initState();
     _poller.start();
+    _nudgePoller.start();
     _life = AppLifecycleListener(
       onResume: () {
         ref.read(followRequestsProvider.notifier).reload();
         _poller.start();
+        ref.read(groupNudgesProvider.notifier).reload();
+        _nudgePoller.start();
         _uploadPending();
         if ((ref.read(languagesProvider).value?.length ?? 0) <= 1) ref.invalidate(languagesProvider); // was offline
       },
-      onPause: _poller.stop,
+      onPause: () {
+        _poller.stop();
+        _nudgePoller.stop();
+      },
     );
     // Questions saved for offline use also keep their texts in the user's exam and explanation languages.
     OfflineExtras.translate = (ids) async {
@@ -143,6 +151,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void dispose() {
     _poller.stop();
+    _nudgePoller.stop();
     _uploads?.cancel();
     PendingAttempts.instance.uploaded.removeListener(_onUploaded);
     _life.dispose();
@@ -163,7 +172,10 @@ class _AppShellState extends ConsumerState<AppShell> {
         selectedIndex: shell.currentIndex,
         onDestinationSelected: (i) {
           HapticFeedback.selectionClick();
-          if (i == AppShell._activity) ref.read(followRequestsProvider.notifier).reload();
+          if (i == AppShell._activity) {
+            ref.read(followRequestsProvider.notifier).reload();
+            ref.read(groupNudgesProvider.notifier).reload();
+          }
           // Tapping the current tab pops it to its root, like every big social app.
           shell.goBranch(i, initialLocation: i == shell.currentIndex);
         },

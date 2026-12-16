@@ -185,6 +185,102 @@ class PublicGroup {
   bool get isPrivate => visibility == 'private';
 }
 
+/// One row of the accountability board (G3, GET /groups/{slug}/board): a member with today's status,
+/// their purple streak, and whether the viewer can nudge them (or already did today).
+class GroupBoardMember {
+  const GroupBoardMember({
+    required this.username,
+    required this.fullname,
+    this.avatarUrl,
+    required this.role,
+    required this.isMe,
+    required this.muted,
+    required this.purple,
+    required this.nudgeable,
+    required this.nudgedToday,
+  });
+
+  factory GroupBoardMember.fromJson(Map<String, dynamic> j) => GroupBoardMember(
+    username: '${j['username'] ?? ''}',
+    fullname: '${j['fullname'] ?? ''}',
+    avatarUrl: j['avatar_url'] as String?,
+    role: '${j['role'] ?? 'member'}',
+    isMe: j['is_me'] == true,
+    muted: j['muted'] == true,
+    purple: GroupPurple.fromJson((j['purple'] as Map?)?.cast<String, dynamic>() ?? const {}),
+    nudgeable: j['nudgeable'] == true,
+    nudgedToday: j['nudged_today'] == true,
+  );
+
+  final String username, fullname, role;
+  final String? avatarUrl;
+  final bool isMe, muted, nudgeable, nudgedToday;
+  final GroupPurple purple;
+
+  GroupBoardMember copyWith({bool? nudgedToday}) => GroupBoardMember(
+    username: username,
+    fullname: fullname,
+    avatarUrl: avatarUrl,
+    role: role,
+    isMe: isMe,
+    muted: muted,
+    purple: purple,
+    nudgeable: nudgeable,
+    nudgedToday: nudgedToday ?? this.nudgedToday,
+  );
+}
+
+/// The group's board, already sorted by the server: the members still to do today first, then streak.
+class GroupBoard {
+  const GroupBoard({
+    required this.today,
+    required this.memberCount,
+    required this.maxMembers,
+    required this.members,
+  });
+
+  factory GroupBoard.fromJson(Map<String, dynamic> j) => GroupBoard(
+    today: '${j['today'] ?? ''}',
+    memberCount: (j['member_count'] as num?)?.toInt() ?? 0,
+    maxMembers: (j['max_members'] as num?)?.toInt() ?? 20,
+    members: [
+      for (final m in (j['members'] as List? ?? const []))
+        GroupBoardMember.fromJson((m as Map).cast<String, dynamic>()),
+    ],
+  );
+
+  final String today;
+  final int memberCount, maxMembers;
+  final List<GroupBoardMember> members;
+
+  GroupBoard copyWith({List<GroupBoardMember>? members}) =>
+      GroupBoard(today: today, memberCount: memberCount, maxMembers: maxMembers, members: members ?? this.members);
+}
+
+/// A "we're waiting for you" nudge sent to me by a group mate (GET /me/nudges).
+class GroupNudge {
+  const GroupNudge({
+    required this.id,
+    required this.groupSlug,
+    required this.groupName,
+    required this.from,
+    required this.at,
+  });
+
+  factory GroupNudge.fromJson(Map<String, dynamic> j) => GroupNudge(
+    id: (j['id'] as num?)?.toInt() ?? 0,
+    groupSlug: '${j['group_slug'] ?? ''}',
+    groupName: '${j['group_name'] ?? ''}',
+    from: GroupPerson.fromJson((j['from'] as Map?)?.cast<String, dynamic>()),
+    at: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
+  );
+
+  final int id;
+  final String groupSlug, groupName;
+  final GroupPerson from;
+  final DateTime? at;
+}
+
 class GroupsApi {
   GroupsApi(this._api);
 
@@ -240,6 +336,25 @@ class GroupsApi {
 
   Future<GroupDetail> rotateInvite(String slug) async =>
       GroupDetail.fromJson(await _api.post<Map<String, dynamic>>('/groups/${Uri.encodeComponent(slug)}/invite/rotate'));
+
+  /// G3: the accountability board (members only).
+  Future<GroupBoard> board(String slug) async =>
+      GroupBoard.fromJson(await _api.get<Map<String, dynamic>>('/groups/${Uri.encodeComponent(slug)}/board'));
+
+  /// G3: nudge a member whose practice is still pending. Returns true when it was already sent today
+  /// (a harmless repeat), false when this call sent it.
+  Future<bool> nudge(String slug, String username) async {
+    final r = await _api.post<Map<String, dynamic>>(
+      '/groups/${Uri.encodeComponent(slug)}/nudge/${Uri.encodeComponent(username)}',
+    );
+    return r['duplicate'] == true;
+  }
+
+  /// G3: nudges sent to me in the last two days (Activity items).
+  Future<List<GroupNudge>> myNudges() async {
+    final raw = await _api.get<List<dynamic>>('/me/nudges');
+    return [for (final x in raw) GroupNudge.fromJson((x as Map).cast<String, dynamic>())];
+  }
 }
 
 final groupsApiProvider = Provider<GroupsApi>((ref) => GroupsApi(ref.read(apiProvider)));
