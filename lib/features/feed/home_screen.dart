@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/theme.dart';
 import '../auth/brand_mark.dart';
+import '../groups/groups_api.dart';
 import '../streak/streak_api.dart';
 import '../streak/streak_visuals.dart';
 import '../compose/compose_screen.dart';
@@ -47,8 +49,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   dividerColor: Colors.transparent,
                   labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                   tabs: [
-                    Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Following')))),
-                    Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Explore')))),
+                    Tab(
+                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Following'))),
+                    ),
+                    Tab(
+                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Explore'))),
+                    ),
                   ],
                 ),
                 SizedBox(
@@ -80,6 +86,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               pageSize: 20,
               loader: (page) => api.explore(page, category: _category),
               cached: () => api.cachedExplore(category: _category),
+              header: _category == null ? const _DiscoverGroupsHeader() : null,
+              onRefresh: _category == null
+                  ? () async {
+                      ref.invalidate(discoverGroupsProvider);
+                      try {
+                        await ref.read(discoverGroupsProvider.future);
+                      } catch (_) {
+                        // keep the list as it was
+                      }
+                    }
+                  : null,
               empty: Padding(
                 padding: EdgeInsets.all(48),
                 child: Center(child: Text(tr('Nothing here yet. Be the first to post!'))),
@@ -128,4 +145,154 @@ class _EmptyFeed extends StatelessWidget {
       ],
     ),
   );
+}
+
+Color _groupsPurple(BuildContext c) => Theme.of(c).brightness == Brightness.dark ? Brand.purple : Brand.purpleDeep;
+
+/// G5: a horizontal "Best study groups" row at the top of Explore (public groups the user isn't
+/// in, best first). Tapping a card opens its public page in the app (`/g/<slug>`) to join.
+class _DiscoverGroupsHeader extends ConsumerWidget {
+  const _DiscoverGroupsHeader();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final groups = ref.watch(discoverGroupsProvider).value ?? const <DiscoverGroup>[];
+    if (groups.isEmpty) return const SizedBox.shrink();
+    final cs = Theme.of(context).colorScheme;
+    final purple = _groupsPurple(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Icon(Icons.diversity_3_rounded, size: 18, color: purple),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    tr('Best study groups'),
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                  ),
+                ),
+                Text(tr('Public groups you can join'), style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 136,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: groups.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (context, i) => _DiscoverGroupCard(group: groups[i], purple: purple),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DiscoverGroupCard extends StatelessWidget {
+  const _DiscoverGroupCard({required this.group, required this.purple});
+
+  final DiscoverGroup group;
+  final Color purple;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final g = group;
+    final initial = g.creator.username.isEmpty ? '?' : g.creator.username[0].toUpperCase();
+    final meta = g.combinedPurpleDays > 0
+        ? tr('{n} members · {p} purple days', {'n': g.memberCount, 'p': g.combinedPurpleDays})
+        : tr('{n} members', {'n': g.memberCount});
+    return SizedBox(
+      width: 244,
+      child: Material(
+        color: cs.surfaceContainer,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: cs.outlineVariant),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.push('/g/${g.slug}'),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 14,
+                      backgroundColor: purple.withValues(alpha: 0.18),
+                      foregroundImage: (g.creator.avatarUrl ?? '').isNotEmpty
+                          ? NetworkImage(g.creator.avatarUrl!)
+                          : null,
+                      child: Text(
+                        initial,
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: purple),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            g.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                          ),
+                          Text(
+                            tr('by @{username}', {'username': g.creator.username}),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Expanded(
+                  child: Text(
+                    g.description.isEmpty ? tr('A public study group you can join.') : g.description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, height: 1.3, color: cs.onSurfaceVariant),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(Icons.people_alt_rounded, size: 13, color: purple),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        meta,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: cs.onSurface),
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, size: 18, color: cs.onSurfaceVariant),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

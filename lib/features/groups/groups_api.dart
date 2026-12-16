@@ -38,6 +38,7 @@ class GroupMember {
     this.avatarUrl,
     required this.role,
     required this.purple,
+    this.brought = 0,
   });
 
   factory GroupMember.fromJson(Map<String, dynamic> j) => GroupMember(
@@ -46,11 +47,15 @@ class GroupMember {
     avatarUrl: j['avatar_url'] as String?,
     role: '${j['role'] ?? 'member'}',
     purple: GroupPurple.fromJson((j['purple'] as Map?)?.cast<String, dynamic>() ?? const {}),
+    brought: (j['brought'] as num?)?.toInt() ?? 0,
   );
 
   final String username, fullname, role;
   final String? avatarUrl;
   final GroupPurple purple;
+
+  /// G5: current members who joined via this member's invite link.
+  final int brought;
 }
 
 class GroupPerson {
@@ -78,6 +83,7 @@ class GroupSummary {
     required this.maxMembers,
     required this.role,
     required this.creator,
+    this.brought = 0,
   });
 
   factory GroupSummary.fromJson(Map<String, dynamic> j) => GroupSummary(
@@ -90,12 +96,16 @@ class GroupSummary {
     maxMembers: (j['max_members'] as num?)?.toInt() ?? 20,
     role: '${j['role'] ?? 'member'}',
     creator: GroupPerson.fromJson((j['creator'] as Map?)?.cast<String, dynamic>()),
+    brought: (j['brought'] as num?)?.toInt() ?? 0,
   );
 
   final String slug, name, description, visibility, role;
   final String? track;
   final int memberCount, maxMembers;
   final GroupPerson creator;
+
+  /// G5: members I brought into this group via my invite link.
+  final int brought;
 
   bool get isPrivate => visibility == 'private';
 }
@@ -114,27 +124,35 @@ class GroupDetail {
     required this.creator,
     required this.members,
     required this.myRole,
+    this.meBrought = 0,
   });
 
-  factory GroupDetail.fromJson(Map<String, dynamic> j) => GroupDetail(
-    slug: '${j['slug'] ?? ''}',
-    name: '${j['name'] ?? ''}',
-    description: '${j['description'] ?? ''}',
-    visibility: '${j['visibility'] ?? 'public'}',
-    track: j['track'] as String?,
-    memberCount: (j['member_count'] as num?)?.toInt() ?? 0,
-    maxMembers: (j['max_members'] as num?)?.toInt() ?? 20,
-    inviteCode: j['invite_code'] as String?,
-    creator: GroupPerson.fromJson((j['creator'] as Map?)?.cast<String, dynamic>()),
-    members: [
-      for (final m in (j['members'] as List? ?? const [])) GroupMember.fromJson((m as Map).cast<String, dynamic>()),
-    ],
-    myRole: '${(j['me'] as Map?)?['role'] ?? 'member'}',
-  );
+  factory GroupDetail.fromJson(Map<String, dynamic> j) {
+    final me = (j['me'] as Map?)?.cast<String, dynamic>() ?? const {};
+    return GroupDetail(
+      slug: '${j['slug'] ?? ''}',
+      name: '${j['name'] ?? ''}',
+      description: '${j['description'] ?? ''}',
+      visibility: '${j['visibility'] ?? 'public'}',
+      track: j['track'] as String?,
+      memberCount: (j['member_count'] as num?)?.toInt() ?? 0,
+      maxMembers: (j['max_members'] as num?)?.toInt() ?? 20,
+      inviteCode: j['invite_code'] as String?,
+      creator: GroupPerson.fromJson((j['creator'] as Map?)?.cast<String, dynamic>()),
+      members: [
+        for (final m in (j['members'] as List? ?? const [])) GroupMember.fromJson((m as Map).cast<String, dynamic>()),
+      ],
+      myRole: '${me['role'] ?? 'member'}',
+      meBrought: (me['brought'] as num?)?.toInt() ?? 0,
+    );
+  }
 
   final String slug, name, description, visibility, myRole;
   final String? track, inviteCode;
   final int memberCount, maxMembers;
+
+  /// G5: members I brought into this group via my invite link.
+  final int meBrought;
   final GroupPerson creator;
   final List<GroupMember> members;
 
@@ -366,6 +384,101 @@ class GroupAppeal {
   bool get isActive => status == 'asking' || status == 'open';
 }
 
+/// G5: invite-link growth for the group's owner/admins (GET /groups/{slug}/growth).
+class GroupGrowthMember {
+  const GroupGrowthMember({
+    required this.username,
+    required this.fullname,
+    this.avatarUrl,
+    required this.role,
+    required this.brought,
+    required this.opens,
+    this.conversion,
+  });
+
+  factory GroupGrowthMember.fromJson(Map<String, dynamic> j) => GroupGrowthMember(
+    username: '${j['username'] ?? ''}',
+    fullname: '${j['fullname'] ?? ''}',
+    avatarUrl: j['avatar_url'] as String?,
+    role: '${j['role'] ?? 'member'}',
+    brought: (j['brought'] as num?)?.toInt() ?? 0,
+    opens: (j['opens'] as num?)?.toInt() ?? 0,
+    conversion: (j['conversion'] as num?)?.toDouble(),
+  );
+
+  final String username, fullname, role;
+  final String? avatarUrl;
+  final int brought, opens;
+  final double? conversion; // 0..1, null when the link was never opened
+}
+
+class GroupGrowth {
+  const GroupGrowth({
+    required this.slug,
+    required this.name,
+    required this.totalBrought,
+    required this.totalOpens,
+    this.conversion,
+    required this.members,
+  });
+
+  factory GroupGrowth.fromJson(Map<String, dynamic> j) => GroupGrowth(
+    slug: '${j['slug'] ?? ''}',
+    name: '${j['name'] ?? ''}',
+    totalBrought: (j['total_brought'] as num?)?.toInt() ?? 0,
+    totalOpens: (j['total_opens'] as num?)?.toInt() ?? 0,
+    conversion: (j['conversion'] as num?)?.toDouble(),
+    members: [
+      for (final m in (j['members'] as List? ?? const []))
+        GroupGrowthMember.fromJson((m as Map).cast<String, dynamic>()),
+    ],
+  );
+
+  final String slug, name;
+  final int totalBrought, totalOpens;
+  final double? conversion;
+  final List<GroupGrowthMember> members;
+}
+
+/// G5: a "best group" card on Explore (GET /explore/groups; public groups only).
+class DiscoverGroup {
+  const DiscoverGroup({
+    required this.slug,
+    required this.name,
+    required this.description,
+    this.track,
+    required this.memberCount,
+    required this.maxMembers,
+    required this.combinedPurpleDays,
+    required this.creator,
+    required this.memberPreviews,
+    this.createdAt,
+  });
+
+  factory DiscoverGroup.fromJson(Map<String, dynamic> j) => DiscoverGroup(
+    slug: '${j['slug'] ?? ''}',
+    name: '${j['name'] ?? ''}',
+    description: '${j['description'] ?? ''}',
+    track: j['track'] as String?,
+    memberCount: (j['member_count'] as num?)?.toInt() ?? 0,
+    maxMembers: (j['max_members'] as num?)?.toInt() ?? 20,
+    combinedPurpleDays: (j['combined_purple_days'] as num?)?.toInt() ?? 0,
+    creator: GroupPerson.fromJson((j['creator'] as Map?)?.cast<String, dynamic>()),
+    memberPreviews: [
+      for (final p in (j['member_previews'] as List? ?? const []))
+        GroupPerson.fromJson((p as Map).cast<String, dynamic>()),
+    ],
+    createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
+  );
+
+  final String slug, name, description;
+  final String? track;
+  final int memberCount, maxMembers, combinedPurpleDays;
+  final GroupPerson creator;
+  final List<GroupPerson> memberPreviews;
+  final DateTime? createdAt;
+}
+
 class GroupsApi {
   GroupsApi(this._api);
 
@@ -379,10 +492,12 @@ class GroupsApi {
   Future<GroupDetail> detail(String slug) async =>
       GroupDetail.fromJson(await _api.get<Map<String, dynamic>>('/groups/${Uri.encodeComponent(slug)}'));
 
-  Future<PublicGroup> publicView(String slug, {String? code}) async => PublicGroup.fromJson(
+  /// The public group page. `ref` (a member's username from the invite link) counts one invite-link
+  /// open per visitor per day, for the invite stats (G5).
+  Future<PublicGroup> publicView(String slug, {String? code, String? ref}) async => PublicGroup.fromJson(
     await _api.get<Map<String, dynamic>>(
       '/public/groups/${Uri.encodeComponent(slug)}',
-      query: {if (code != null && code.isNotEmpty) 'code': code},
+      query: {if (code != null && code.isNotEmpty) 'code': code, if (ref != null && ref.isNotEmpty) 'ref': ref},
     ),
   );
 
@@ -468,9 +583,24 @@ class GroupsApi {
     final raw = await _api.get<List<dynamic>>('/me/appeals');
     return [for (final x in raw) GroupAppeal.fromJson((x as Map).cast<String, dynamic>())];
   }
+
+  /// G5: invite-link growth for the group's owner/admins (brought, link opens, conversion).
+  Future<GroupGrowth> growth(String slug) async =>
+      GroupGrowth.fromJson(await _api.get<Map<String, dynamic>>('/groups/${Uri.encodeComponent(slug)}/growth'));
+
+  /// G5: best public groups for Explore (public, 2+ members, ones I'm not in), best first.
+  Future<List<DiscoverGroup>> discover({int limit = 6}) async {
+    final raw = await _api.get<List<dynamic>>('/explore/groups', query: {'limit': limit});
+    return [for (final x in raw) DiscoverGroup.fromJson((x as Map).cast<String, dynamic>())];
+  }
 }
 
 final groupsApiProvider = Provider<GroupsApi>((ref) => GroupsApi(ref.read(apiProvider)));
 
 /// The groups you are in: the Groups list and the composer's "post to" picker both read it.
 final myGroupsProvider = FutureProvider.autoDispose<List<GroupSummary>>((ref) => ref.read(groupsApiProvider).mine());
+
+/// G5: the "Best study groups" cards on the Explore tab (public groups only, not mine).
+final discoverGroupsProvider = FutureProvider.autoDispose<List<DiscoverGroup>>(
+  (ref) => ref.read(groupsApiProvider).discover(),
+);
