@@ -1,6 +1,6 @@
 # Study groups: invite links, a public group page, group posts and accountability
 
-Status: **G5 built — all phases G1–G5 built** (server, web, app; G5 growth: brought counts, invite-link conversion stats for owners/admins, Best study groups on Explore; prod Playwright 18/18 on 2026-12-16; mobile G5 verified by analyze + 158 tests, on-device pass pending the phone reconnecting). G1 = server tables + API (`/groups`, `/public/groups/{slug}`, group card PNG), web public page + OG tags, mobile Groups screen. G2 = posts written in a group (group-only or public with a chip), the group feed, the composer's audience choice. G3 = the accountability board and nudges (Activity + local notification). G4 = "Ask why" appeals for a missed purple day (48 h to explain, 48 h to vote, reinstate as a streak freeze, at most 3 per ISO week). G5 = growth: "You brought N friends", join conversion per member invite link, best public groups on Explore. Brainstorm 2026-12-14, from the user's notes; decisions below are final.
+Status: **G5 built — all phases G1–G5 built** (server, web, app; G5 growth: brought counts, invite-link conversion stats for owners/admins, Best study groups on Explore; prod Playwright 18/18 + on-device APK QA on 2026-12-16). G1 = server tables + API (`/groups`, `/public/groups/{slug}`, group card PNG), web public page + OG tags, mobile Groups screen. G2 = posts written in a group (group-only or public with a chip), the group feed, the composer's audience choice. G3 = the accountability board and nudges (Activity + local notification). G4 = "Ask why" appeals for a missed purple day (48 h to explain, 48 h to vote, reinstate as a streak freeze, at most 3 per ISO week). G5 = growth: "You brought N friends", join conversion per member invite link, best public groups on Explore. Brainstorm 2026-12-14, from the user's notes; decisions below are final.
 
 ## The idea in one paragraph
 
@@ -315,5 +315,12 @@ The missed day stays visible as frozen, so streak data stays honest and public.
   open for B (2 -> 3); Explore lists the QA public group under "Best study groups" with creator,
   2 members and 5 purple days, excludes the group the viewer is in, and tapping the card opens the
   public group page with Join group. Cleanup done (QA groups deleted, A groups [], QA groups in
-  discover []). Mobile: `flutter analyze` clean, 158 tests pass; device QA could not run because adb
-  lost the phone during the pass (reconnect and repeat the same screens).
+  discover []). On the phone (APK 1180, prod): Explore showed the "Best study groups" carousel with
+  the QA group's card (creator avatar + name, by @username, 2-line description, "2 members · 5 purple
+  days"); tapping the card opened `/g/<slug>` with "Join group" and the public roster (no Invite
+  stats for a non-member); the growth group's invite page showed "You brought 1 friend" in the
+  "You're in!" box; "Open group" showed the header pill "You brought 1 friend" and the Invite stats
+  section ("2 joined from links · 5 link opens · 40% conversion" + rows: QA Tester Brought 1 / 3
+  link opens · 33%, QA B Brought 1 / 2 link opens · 50%, QA C Brought 0 / 0 link opens); opening the
+  group's invite App Link with `?ref=<B>` on the phone counted an open for B (2 -> 3). Cleanup done
+  (QA groups deleted, throwaway accounts deleted, A groups [], QA groups in discover []).
