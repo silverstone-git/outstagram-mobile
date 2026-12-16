@@ -192,8 +192,16 @@ Widget _memberTile(BuildContext context, GroupMember m, {Widget? trailing}) {
 }
 
 /// A row of the G3 accountability board: who is still to do today's practice, their purple streak,
-/// and a Nudge button for the ones the viewer can nudge (or "Nudged" once they did).
-Widget _boardTile(BuildContext context, GroupBoardMember m, {required bool nudging, VoidCallback? onNudge}) {
+/// and a Nudge button for the ones the viewer can nudge (or "Nudged" once they did). G4 adds an
+/// "Ask why" button for a missed purple day still inside the 48 h window.
+Widget _boardTile(
+  BuildContext context,
+  GroupBoardMember m, {
+  required bool nudging,
+  VoidCallback? onNudge,
+  bool asking = false,
+  VoidCallback? onAskWhy,
+}) {
   final cs = Theme.of(context).colorScheme;
   final p = m.purple;
   final done = p.todayStatus == 'done';
@@ -201,7 +209,9 @@ Widget _boardTile(BuildContext context, GroupBoardMember m, {required bool nudgi
   final statusColor = done ? Brand.purpleDeep : (pending ? Brand.flameOrange : cs.onSurfaceVariant);
   final statusIcon = done
       ? Icons.check_circle_rounded
-      : (pending ? Icons.hourglass_bottom_rounded : (p.todayStatus == 'rest' ? Icons.bedtime_rounded : Icons.event_busy_rounded));
+      : (pending
+            ? Icons.hourglass_bottom_rounded
+            : (p.todayStatus == 'rest' ? Icons.bedtime_rounded : Icons.event_busy_rounded));
   return Padding(
     padding: const EdgeInsets.symmetric(vertical: 6),
     child: Row(
@@ -254,7 +264,10 @@ Widget _boardTile(BuildContext context, GroupBoardMember m, {required bool nudgi
               children: [
                 const Icon(Icons.auto_awesome_rounded, size: 14, color: Brand.purple),
                 const SizedBox(width: 3),
-                Text('${p.current}', style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.purple)),
+                Text(
+                  '${p.current}',
+                  style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.purple),
+                ),
               ],
             ),
             const SizedBox(height: 4),
@@ -282,11 +295,315 @@ Widget _boardTile(BuildContext context, GroupBoardMember m, {required bool nudgi
               )
             else if (m.muted)
               _Pill(text: tr('Muted'), icon: Icons.notifications_off_rounded, color: cs.onSurfaceVariant),
+            if (m.appealableDays.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: OutlinedButton(
+                  onPressed: onAskWhy,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 32),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: asking
+                      ? const SizedBox(height: 14, width: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.help_outline_rounded, size: 14),
+                            const SizedBox(width: 4),
+                            Text(tr('Ask why'), style: const TextStyle(fontSize: 12)),
+                          ],
+                        ),
+                ),
+              ),
           ],
         ),
       ],
     ),
   );
+}
+
+/// G4: one "Ask why" appeal card on the group page: the ask (explain), the open vote, or the outcome.
+Widget _appealCard(
+  BuildContext context,
+  GroupAppeal a, {
+  required String hoursLeft,
+  required String Function(String?) reasonText,
+  required bool votingBusy,
+  required String? votingKey,
+  required VoidCallback onExplain,
+  required void Function(String vote) onVote,
+}) {
+  final cs = Theme.of(context).colorScheme;
+  final name = _GroupDetailScreenState._firstName(a.fullname, a.username);
+  final String badge;
+  final Color badgeColor;
+  switch (a.status) {
+    case 'asking':
+      badge = tr('Waiting for explanation');
+      badgeColor = Brand.flameOrange;
+    case 'open':
+      badge = tr('Vote open');
+      badgeColor = Brand.purpleDeep;
+    case 'reinstated':
+      badge = tr('Reinstated ❄️');
+      badgeColor = Brand.purpleDeep;
+    case 'denied':
+      badge = tr('Not reinstated');
+      badgeColor = cs.onSurfaceVariant;
+    default:
+      badge = tr('Expired');
+      badgeColor = cs.onSurfaceVariant;
+  }
+  final askedBy = a.askedBy;
+  final askedName = askedBy == null ? '' : (askedBy.fullname.isNotEmpty ? askedBy.fullname : '@${askedBy.username}');
+  final reason = reasonText(a.reason);
+  final small = TextStyle(fontSize: 12, color: cs.onSurfaceVariant, height: 1.35);
+
+  Widget voteButton(String vote, String label, {required bool filled}) {
+    final key = '${a.id}:$vote';
+    final style = filled
+        ? FilledButton.styleFrom(
+            minimumSize: const Size(0, 36),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.compact,
+          )
+        : OutlinedButton.styleFrom(
+            minimumSize: const Size(0, 36),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.compact,
+          );
+    final child = votingKey == key
+        ? const SizedBox(height: 14, width: 14, child: CircularProgressIndicator(strokeWidth: 2))
+        : Text(label, style: const TextStyle(fontSize: 12.5));
+    final onPressed = votingBusy ? null : () => onVote(vote);
+    return filled
+        ? FilledButton(onPressed: onPressed, style: style, child: child)
+        : OutlinedButton(onPressed: onPressed, style: style, child: child);
+  }
+
+  return Container(
+    margin: const EdgeInsets.only(bottom: 8),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: cs.outlineVariant),
+      color: cs.surfaceContainerHighest.withValues(alpha: 0.25),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            _avatar(a.username, a.avatarUrl, 16),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    a.fullname,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  ),
+                  Text(
+                    askedBy != null && !a.isMine
+                        ? tr('Asked by {name} · {day}', {'name': askedName, 'day': a.weekday})
+                        : tr('Missed purple day · {day}', {'day': a.weekday}),
+                    style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            _Pill(text: badge, color: badgeColor),
+          ],
+        ),
+        if ((a.status == 'asking' || a.status == 'open') && hoursLeft.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(hoursLeft, style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+          ),
+        if (a.status == 'asking') ...[
+          const SizedBox(height: 8),
+          if (a.canExplain) ...[
+            Text(
+              tr('Your group asked what happened on {day}. Explain within 48 hours.', {'day': a.weekday}),
+              style: const TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: onExplain,
+              icon: const Icon(Icons.edit_note_rounded, size: 16),
+              label: Text(tr('Explain what happened'), style: const TextStyle(fontSize: 12.5)),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 36),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+          ] else
+            Text(
+              tr('{name} was asked what happened on {day}. Waiting for their explanation.', {
+                'name': name,
+                'day': a.weekday,
+              }),
+              style: small,
+            ),
+        ],
+        if (a.status == 'open') ...[
+          if ((a.text ?? '').trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.only(left: 10),
+              decoration: const BoxDecoration(
+                border: Border(left: BorderSide(color: Brand.purple, width: 2)),
+              ),
+              child: Text(
+                '“${a.text!.trim()}”',
+                style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: cs.onSurfaceVariant, height: 1.35),
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            tr('{yes} yes · {no} no · needs {needed} of {counted} active members', {
+              'yes': a.tallyYes,
+              'no': a.tallyNo,
+              'needed': a.tallyNeeded,
+              'counted': a.tallyCounted,
+            }),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant),
+          ),
+          const SizedBox(height: 8),
+          if (a.canVote) ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                voteButton('yes', tr('Reinstate ❄️'), filled: a.myVote == 'yes'),
+                voteButton('no', tr('Not this time'), filled: a.myVote == 'no'),
+              ],
+            ),
+            if (a.myVote != null) ...[
+              const SizedBox(height: 6),
+              Text(tr('Your vote is saved. You can change it until the vote closes.'), style: small),
+            ],
+          ] else if (a.isMine)
+            Text(tr('Your explanation is with the group. The vote closes in 48 hours.'), style: small)
+          else
+            Text(tr('Only members active in the last 14 days can vote.'), style: small),
+        ],
+        if (a.status == 'reinstated') ...[
+          const SizedBox(height: 8),
+          Text(
+            tr("The group reinstated {name}'s {day} ❄️ — it counts as a streak freeze.", {
+              'name': name,
+              'day': a.weekday,
+            }),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Brand.purpleDeep),
+          ),
+        ],
+        if (a.status == 'denied' || a.status == 'expired') ...[
+          const SizedBox(height: 8),
+          Text(
+            "${tr("The group didn't reinstate {name}'s {day} this time.", {'name': name, 'day': a.weekday})}${reason.isEmpty ? '' : ' $reason'}",
+            style: small,
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// G4: the bottom sheet where the appellant writes what happened (<= 500 chars, moderated).
+class _ExplainAppealSheet extends StatefulWidget {
+  const _ExplainAppealSheet({required this.appeal, required this.onSubmit});
+
+  final GroupAppeal appeal;
+  final Future<GroupAppeal> Function(String text) onSubmit;
+
+  @override
+  State<_ExplainAppealSheet> createState() => _ExplainAppealSheetState();
+}
+
+class _ExplainAppealSheetState extends State<_ExplainAppealSheet> {
+  final _c = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final text = _c.text.trim();
+    if (text.isEmpty || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final next = await widget.onSubmit(text);
+      if (mounted) Navigator.pop(context, next);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _busy = false);
+        showError(context, e);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('What happened on {day}?', {'day': widget.appeal.weekday}),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            tr('Your group will see this together with the vote. Keep it short and honest.'),
+            style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _c,
+            maxLength: 500,
+            minLines: 3,
+            maxLines: 5,
+            enabled: !_busy,
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: tr('What happened? Keep it short and honest.'),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: _busy ? null : _send,
+              child: _busy
+                  ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Text(tr('Send explanation')),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// `/groups`: the signed-in user's study groups, with create and join-by-link.
@@ -658,10 +975,13 @@ class GroupDetailScreen extends ConsumerStatefulWidget {
 class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
   GroupDetail? _detail;
   GroupBoard? _board;
+  List<GroupAppeal>? _appeals;
   String? _error;
   bool _loading = true;
   String? _busy;
   String? _nudging;
+  String? _asking;
+  String? _voting;
 
   @override
   void initState() {
@@ -683,16 +1003,163 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
       } catch (_) {
         // The group page still works without the board (roster from the detail shows instead).
       }
+      List<GroupAppeal>? ap;
+      try {
+        ap = await api.appeals(widget.slug);
+      } catch (_) {
+        // ... and without the appeals section.
+      }
       if (mounted) {
         setState(() {
           _detail = d;
           _board = b;
+          _appeals = ap ?? _appeals;
         });
       }
     } catch (e) {
       if (mounted) setState(() => _error = ApiException.from(e).message);
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loadAppeals() async {
+    try {
+      final l = await ref.read(groupsApiProvider).appeals(widget.slug);
+      if (mounted) setState(() => _appeals = l);
+    } catch (_) {
+      // keep what we have
+    }
+  }
+
+  Future<void> _reloadBoard() async {
+    try {
+      final b = await ref.read(groupsApiProvider).board(widget.slug);
+      if (mounted) setState(() => _board = b);
+    } catch (_) {
+      // keep what we have
+    }
+  }
+
+  static String _firstName(String fullname, String username) {
+    final n = (fullname.trim().isNotEmpty ? fullname : username).trim();
+    return n.isEmpty ? username : n.split(RegExp(r'\s+')).first;
+  }
+
+  String _hoursLeft(DateTime? deadline) {
+    if (deadline == null) return '';
+    final d = deadline.difference(DateTime.now());
+    if (d.isNegative) return '';
+    final h = (d.inMinutes / 60).ceil().clamp(1, 999);
+    return tr('{n}h left', {'n': h});
+  }
+
+  String _appealReason(String? reason) {
+    switch (reason) {
+      case 'limit':
+        return tr('The 3 reinstatements a week limit was already used for that week.');
+      case 'no_active':
+        return tr('No other member was active in the last 14 days to vote.');
+      case 'threshold':
+        return tr('Not enough yes votes.');
+      case 'timeout':
+        return tr('The 48-hour vote window ended without enough yes votes.');
+      case 'no_explanation':
+        return tr('No explanation came within 48 hours.');
+      case 'left':
+        return tr('The member left the group.');
+      default:
+        return '';
+    }
+  }
+
+  /// G4: ask a member why they missed a purple day (their newest appealable day).
+  Future<void> _askWhy(GroupBoardMember m) async {
+    if (_asking != null || m.appealableDays.isEmpty) return;
+    setState(() => _asking = m.username);
+    try {
+      await ref.read(groupsApiProvider).askAppeal(widget.slug, m.username, m.appealableDays.first);
+      HapticFeedback.lightImpact();
+      if (!mounted) return;
+      setState(() {
+        final b = _board;
+        if (b != null) {
+          _board = b.copyWith(
+            members: [for (final x in b.members) x.username == m.username ? x.copyWith(appealableDays: const []) : x],
+          );
+        }
+      });
+      await _loadAppeals();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Asked {name} what happened', {'name': _firstName(m.fullname, m.username)}))),
+        );
+      }
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _asking = null);
+    }
+  }
+
+  void _applyAppeal(GroupAppeal next) {
+    setState(() {
+      final list = _appeals == null ? <GroupAppeal>[] : [..._appeals!];
+      final i = list.indexWhere((x) => x.id == next.id);
+      if (i >= 0) {
+        list[i] = next;
+      } else {
+        list.insert(0, next);
+      }
+      _appeals = list;
+    });
+    if (!next.isActive) _reloadBoard(); // a reinstated day changes the streak on the board
+  }
+
+  Future<void> _explainAppeal(GroupAppeal a) async {
+    final next = await showModalBottomSheet<GroupAppeal>(
+      context: context,
+      isScrollControlled: true,
+      builder: (c) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(c).viewInsets.bottom),
+        child: _ExplainAppealSheet(
+          appeal: a,
+          onSubmit: (text) => ref.read(groupsApiProvider).explainAppeal(a.id, text),
+        ),
+      ),
+    );
+    if (next == null || !mounted) return;
+    _applyAppeal(next);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          next.status == 'denied' && next.reason == 'no_active'
+              ? tr('Explanation sent. No other member is active to vote.')
+              : tr('Explanation sent to the group'),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _voteAppeal(GroupAppeal a, String vote) async {
+    if (_voting != null) return;
+    setState(() => _voting = '${a.id}:$vote');
+    try {
+      final next = await ref.read(groupsApiProvider).voteAppeal(a.id, vote);
+      HapticFeedback.lightImpact();
+      if (!mounted) return;
+      _applyAppeal(next);
+      final name = _firstName(a.fullname, a.username);
+      final msg = next.status == 'reinstated'
+          ? tr("The group reinstated {name}'s {day} ❄️", {'name': name, 'day': a.weekday})
+          : (next.status == 'denied' || next.status == 'expired')
+          ? tr("The group didn't reinstate {name}'s {day} this time", {'name': name, 'day': a.weekday})
+          : tr('Vote saved');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _voting = null);
     }
   }
 
@@ -706,9 +1173,9 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
       setState(() {
         final b = _board;
         if (b != null) {
-          _board = b.copyWith(members: [
-            for (final x in b.members) x.username == m.username ? x.copyWith(nudgedToday: true) : x,
-          ]);
+          _board = b.copyWith(
+            members: [for (final x in b.members) x.username == m.username ? x.copyWith(nudgedToday: true) : x],
+          );
         }
       });
       ScaffoldMessenger.of(context).showSnackBar(
@@ -989,9 +1456,32 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
                   m,
                   nudging: _nudging == m.username,
                   onNudge: _nudging == null && m.nudgeable && !m.nudgedToday ? () => _nudge(m) : null,
+                  asking: _asking == m.username,
+                  onAskWhy: _asking == null && m.appealableDays.isNotEmpty ? () => _askWhy(m) : null,
                 )
             else
               for (final m in d.members) _memberTile(context, m),
+            if (_appeals != null && _appeals!.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Text(tr('Appeals'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              const SizedBox(height: 2),
+              Text(
+                tr('A missed purple day: the member explains, the group votes. At most 3 reinstated days a week.'),
+                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+              ),
+              const SizedBox(height: 8),
+              for (final a in _appeals!)
+                _appealCard(
+                  context,
+                  a,
+                  hoursLeft: _hoursLeft(a.deadline),
+                  reasonText: _appealReason,
+                  votingBusy: _voting != null,
+                  votingKey: _voting,
+                  onExplain: () => _explainAppeal(a),
+                  onVote: (v) => _voteAppeal(a, v),
+                ),
+            ],
             const SizedBox(height: 18),
             Row(
               children: [

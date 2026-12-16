@@ -152,6 +152,7 @@ void main() {
           'created_at': '2026-12-16T03:00:00Z',
         },
       ]),
+      'GET /me/appeals': (200, []),
     });
     final api = Api(Dio(BaseOptions(baseUrl: 'https://api.test'))..httpClientAdapter = r);
     await tester.pumpWidget(ProviderScope(

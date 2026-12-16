@@ -198,6 +198,7 @@ class GroupBoardMember {
     required this.purple,
     required this.nudgeable,
     required this.nudgedToday,
+    this.appealableDays = const [],
   });
 
   factory GroupBoardMember.fromJson(Map<String, dynamic> j) => GroupBoardMember(
@@ -210,14 +211,19 @@ class GroupBoardMember {
     purple: GroupPurple.fromJson((j['purple'] as Map?)?.cast<String, dynamic>() ?? const {}),
     nudgeable: j['nudgeable'] == true,
     nudgedToday: j['nudged_today'] == true,
+    appealableDays: [for (final d in (j['appealable_days'] as List? ?? const [])) '$d'],
   );
 
   final String username, fullname, role;
   final String? avatarUrl;
   final bool isMe, muted, nudgeable, nudgedToday;
+
+  /// G4: missed days the viewer can still "Ask why" about (ISO dates, newest first; empty for
+  /// oneself or a muted viewer).
+  final List<String> appealableDays;
   final GroupPurple purple;
 
-  GroupBoardMember copyWith({bool? nudgedToday}) => GroupBoardMember(
+  GroupBoardMember copyWith({bool? nudgedToday, List<String>? appealableDays}) => GroupBoardMember(
     username: username,
     fullname: fullname,
     avatarUrl: avatarUrl,
@@ -227,17 +233,13 @@ class GroupBoardMember {
     purple: purple,
     nudgeable: nudgeable,
     nudgedToday: nudgedToday ?? this.nudgedToday,
+    appealableDays: appealableDays ?? this.appealableDays,
   );
 }
 
 /// The group's board, already sorted by the server: the members still to do today first, then streak.
 class GroupBoard {
-  const GroupBoard({
-    required this.today,
-    required this.memberCount,
-    required this.maxMembers,
-    required this.members,
-  });
+  const GroupBoard({required this.today, required this.memberCount, required this.maxMembers, required this.members});
 
   factory GroupBoard.fromJson(Map<String, dynamic> j) => GroupBoard(
     today: '${j['today'] ?? ''}',
@@ -279,6 +281,89 @@ class GroupNudge {
   final String groupSlug, groupName;
   final GroupPerson from;
   final DateTime? at;
+}
+
+/// G4: an "Ask why" appeal for a missed purple day: the member explains (48 h), the counted others
+/// vote (48 h), enough yes votes reinstate the day as a streak freeze (`frozen`).
+class GroupAppeal {
+  const GroupAppeal({
+    required this.id,
+    required this.groupSlug,
+    required this.groupName,
+    required this.username,
+    required this.fullname,
+    this.avatarUrl,
+    required this.day,
+    required this.weekday,
+    this.text,
+    required this.status,
+    this.reason,
+    this.createdAt,
+    this.openedAt,
+    this.decidedAt,
+    this.deadline,
+    this.askedBy,
+    required this.isMine,
+    this.myVote,
+    required this.canExplain,
+    required this.canVote,
+    required this.tallyYes,
+    required this.tallyNo,
+    required this.tallyCounted,
+    required this.tallyNeeded,
+    required this.tallyGroupSize,
+  });
+
+  factory GroupAppeal.fromJson(Map<String, dynamic> j) {
+    final tally = (j['tally'] as Map?)?.cast<String, dynamic>() ?? const {};
+    DateTime? at(Object? v) => v is String && v.isNotEmpty ? DateTime.tryParse(v)?.toLocal() : null;
+    return GroupAppeal(
+      id: (j['id'] as num?)?.toInt() ?? 0,
+      groupSlug: '${j['group_slug'] ?? ''}',
+      groupName: '${j['group_name'] ?? ''}',
+      username: '${j['username'] ?? ''}',
+      fullname: '${j['fullname'] ?? ''}',
+      avatarUrl: j['avatar_url'] as String?,
+      day: '${j['day'] ?? ''}',
+      weekday: '${j['weekday'] ?? ''}',
+      text: j['text'] as String?,
+      status: '${j['status'] ?? 'asking'}',
+      reason: j['reason'] as String?,
+      createdAt: at(j['created_at']),
+      openedAt: at(j['opened_at']),
+      decidedAt: at(j['decided_at']),
+      deadline: at(j['deadline']),
+      askedBy: j['asked_by'] == null ? null : GroupPerson.fromJson((j['asked_by'] as Map).cast<String, dynamic>()),
+      isMine: j['is_mine'] == true,
+      myVote: j['my_vote'] as String?,
+      canExplain: j['can_explain'] == true,
+      canVote: j['can_vote'] == true,
+      tallyYes: (tally['yes'] as num?)?.toInt() ?? 0,
+      tallyNo: (tally['no'] as num?)?.toInt() ?? 0,
+      tallyCounted: (tally['counted'] as num?)?.toInt() ?? 0,
+      tallyNeeded: (tally['needed'] as num?)?.toInt() ?? 1,
+      tallyGroupSize: (tally['group_size'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  final int id;
+  final String groupSlug, groupName, username, fullname;
+  final String? avatarUrl;
+  final String day, weekday;
+  final String? text, reason; // status: asking | open | reinstated | denied | expired
+  final String status;
+  final DateTime? createdAt, openedAt, decidedAt, deadline;
+  final GroupPerson? askedBy;
+  final bool isMine, canExplain, canVote;
+  final String? myVote; // yes | no
+  final int tallyYes, tallyNo, tallyCounted, tallyNeeded, tallyGroupSize;
+
+  String get firstName {
+    final n = (fullname.trim().isNotEmpty ? fullname : username).trim();
+    return n.isEmpty ? username : n.split(RegExp(r'\s+')).first;
+  }
+
+  bool get isActive => status == 'asking' || status == 'open';
 }
 
 class GroupsApi {
@@ -354,6 +439,34 @@ class GroupsApi {
   Future<List<GroupNudge>> myNudges() async {
     final raw = await _api.get<List<dynamic>>('/me/nudges');
     return [for (final x in raw) GroupNudge.fromJson((x as Map).cast<String, dynamic>())];
+  }
+
+  /// G4: the group's appeals (members only): active ones to explain / vote on, then recent outcomes.
+  Future<List<GroupAppeal>> appeals(String slug) async {
+    final raw = await _api.get<List<dynamic>>('/groups/${Uri.encodeComponent(slug)}/appeals');
+    return [for (final x in raw) GroupAppeal.fromJson((x as Map).cast<String, dynamic>())];
+  }
+
+  /// G4: ask why about a member's missed purple day.
+  Future<GroupAppeal> askAppeal(String slug, String username, String day) async => GroupAppeal.fromJson(
+    await _api.post<Map<String, dynamic>>(
+      '/groups/${Uri.encodeComponent(slug)}/appeals',
+      data: {'username': username, 'day': day},
+    ),
+  );
+
+  /// G4: the appellant explains what happened (within 48 h of being asked).
+  Future<GroupAppeal> explainAppeal(int id, String text) async =>
+      GroupAppeal.fromJson(await _api.post<Map<String, dynamic>>('/appeals/$id/explain', data: {'text': text}));
+
+  /// G4: a counted other votes yes (reinstate) or no (not this time).
+  Future<GroupAppeal> voteAppeal(int id, String vote) async =>
+      GroupAppeal.fromJson(await _api.post<Map<String, dynamic>>('/appeals/$id/vote', data: {'vote': vote}));
+
+  /// G4: appeals about me (asks, open votes on my explanation, recent outcomes) for Activity.
+  Future<List<GroupAppeal>> myAppeals() async {
+    final raw = await _api.get<List<dynamic>>('/me/appeals');
+    return [for (final x in raw) GroupAppeal.fromJson((x as Map).cast<String, dynamic>())];
   }
 }
 

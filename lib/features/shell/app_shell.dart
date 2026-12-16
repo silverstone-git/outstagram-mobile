@@ -15,6 +15,7 @@ import '../exams/exam_api.dart';
 import '../exams/exams_home_screen.dart' show attemptsProvider;
 import '../exams/offline_library.dart';
 import '../exams/offline_packs.dart';
+import '../groups/group_appeals.dart';
 import '../groups/group_nudges.dart';
 import '../i18n/languages.dart';
 import '../i18n/question_texts.dart';
@@ -44,6 +45,7 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   late final _poller = FollowRequestsPoller(() => ref.read(followRequestsProvider.notifier).reload());
   late final _nudgePoller = GroupNudgesPoller(() => ref.read(groupNudgesProvider.notifier).reload());
+  late final _appealPoller = GroupAppealsPoller(() => ref.read(myAppealsProvider.notifier).reload());
   late final AppLifecycleListener _life;
   Timer? _uploads;
 
@@ -52,18 +54,22 @@ class _AppShellState extends ConsumerState<AppShell> {
     super.initState();
     _poller.start();
     _nudgePoller.start();
+    _appealPoller.start();
     _life = AppLifecycleListener(
       onResume: () {
         ref.read(followRequestsProvider.notifier).reload();
         _poller.start();
         ref.read(groupNudgesProvider.notifier).reload();
         _nudgePoller.start();
+        ref.read(myAppealsProvider.notifier).reload();
+        _appealPoller.start();
         _uploadPending();
         if ((ref.read(languagesProvider).value?.length ?? 0) <= 1) ref.invalidate(languagesProvider); // was offline
       },
       onPause: () {
         _poller.stop();
         _nudgePoller.stop();
+        _appealPoller.stop();
       },
     );
     // Questions saved for offline use also keep their texts in the user's exam and explanation languages.
@@ -111,7 +117,9 @@ class _AppShellState extends ConsumerState<AppShell> {
     ref.read(streakProvider.notifier).reload();
     ref.read(schedulesProvider.notifier).reload();
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(content: Text(tr("You're back online. Exams you finished offline are uploaded and count for your streak."))),
+      SnackBar(
+        content: Text(tr("You're back online. Exams you finished offline are uploaded and count for your streak.")),
+      ),
     );
   }
 
@@ -120,7 +128,10 @@ class _AppShellState extends ConsumerState<AppShell> {
     if (subject == null || !subjects.contains(subject)) return;
     final api = ref.read(examApiProvider);
     try {
-      await QuizStash.instance.refresh(subject, (n) async => OfflineExtras.ofConfig(await api.practice(subject, count: n)));
+      await QuizStash.instance.refresh(
+        subject,
+        (n) async => OfflineExtras.ofConfig(await api.practice(subject, count: n)),
+      );
       await _backfillOffline();
     } catch (_) {
       // offline: try again next launch
@@ -152,6 +163,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   void dispose() {
     _poller.stop();
     _nudgePoller.stop();
+    _appealPoller.stop();
     _uploads?.cancel();
     PendingAttempts.instance.uploaded.removeListener(_onUploaded);
     _life.dispose();
@@ -168,13 +180,16 @@ class _AppShellState extends ConsumerState<AppShell> {
       body: shell,
       bottomNavigationBar: NavigationBar(
         // other scripts run wider: a smaller label keeps "Profile" in Tamil on one line
-        labelTextStyle: latinUi ? null : const WidgetStatePropertyAll(TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600)),
+        labelTextStyle: latinUi
+            ? null
+            : const WidgetStatePropertyAll(TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600)),
         selectedIndex: shell.currentIndex,
         onDestinationSelected: (i) {
           HapticFeedback.selectionClick();
           if (i == AppShell._activity) {
             ref.read(followRequestsProvider.notifier).reload();
             ref.read(groupNudgesProvider.notifier).reload();
+            ref.read(myAppealsProvider.notifier).reload();
           }
           // Tapping the current tab pops it to its root, like every big social app.
           shell.goBranch(i, initialLocation: i == shell.currentIndex);
@@ -189,7 +204,9 @@ class _AppShellState extends ConsumerState<AppShell> {
                   ? Badge(label: Text(pending > 9 ? '9+' : '$pending'), child: Icon(selected))
                   : Icon(selected),
               label: label,
-              tooltip: i == AppShell._activity && pending > 0 ? tr('{label}, {pending} follow requests', {'label': label, 'pending': pending}) : null,
+              tooltip: i == AppShell._activity && pending > 0
+                  ? tr('{label}, {pending} follow requests', {'label': label, 'pending': pending})
+                  : null,
             ),
         ],
       ),
