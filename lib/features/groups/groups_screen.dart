@@ -211,6 +211,54 @@ Widget _memberTile(BuildContext context, GroupMember m, {Widget? trailing}) {
   );
 }
 
+/// G5: one member's row in the owner/admin "Invite stats": how many they brought, link opens, conversion.
+Widget _growthTile(BuildContext context, GroupGrowthMember m) {
+  final cs = Theme.of(context).colorScheme;
+  final opens = m.opens == 1 ? tr('1 link open') : tr('{n} link opens', {'n': m.opens});
+  final pct = m.conversion == null ? '' : ' · ${(m.conversion! * 100).round()}%';
+  return Container(
+    margin: const EdgeInsets.only(bottom: 8),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+    decoration: _cardBox(context),
+    child: Row(
+      children: [
+        _avatar(m.username, m.avatarUrl, 16),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                m.fullname,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              Text(
+                '@${m.username}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              m.brought == 1 ? tr('Brought 1') : tr('Brought {n}', {'n': m.brought}),
+              style: TextStyle(fontWeight: FontWeight.w700, color: _purpleFg(context)),
+            ),
+            Text('$opens$pct', style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
 /// A row of the G3 accountability board: who is still to do today's practice, their purple streak,
 /// and a Nudge button for the ones the viewer can nudge (or "Nudged" once they did). G4 adds an
 /// "Ask why" button for a missed purple day still inside the 48 h window.
@@ -1019,6 +1067,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
   GroupDetail? _detail;
   GroupBoard? _board;
   List<GroupAppeal>? _appeals;
+  GroupGrowth? _growth;
   String? _error;
   bool _loading = true;
   String? _busy;
@@ -1052,11 +1101,20 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
       } catch (_) {
         // ... and without the appeals section.
       }
+      GroupGrowth? gr;
+      if (d.isAdmin) {
+        try {
+          gr = await api.growth(widget.slug); // G5: invite stats for the owner/admins only
+        } catch (_) {
+          // ... and without the invite stats.
+        }
+      }
       if (mounted) {
         setState(() {
           _detail = d;
           _board = b;
           _appeals = ap ?? _appeals;
+          _growth = gr;
         });
       }
     } catch (e) {
@@ -1115,6 +1173,13 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
         return '';
     }
   }
+
+  String _growthSummary(GroupGrowth g) =>
+      tr('{brought} joined from links · {opens} link opens · {conversion} conversion', {
+        'brought': g.totalBrought,
+        'opens': g.totalOpens,
+        'conversion': g.conversion == null ? '—' : '${(g.conversion! * 100).round()}%',
+      });
 
   /// G4: ask a member why they missed a purple day (their newest appealable day).
   Future<void> _askWhy(GroupBoardMember m) async {
@@ -1401,6 +1466,14 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
                   ),
                   if (d.track != null && d.track!.isNotEmpty) _Pill(text: _trackLabel(d.track)),
                   if (d.isOwner) _Pill(text: tr('Owner'), color: _purpleFg(context)),
+                  if (d.meBrought > 0)
+                    _Pill(
+                      text: d.meBrought == 1
+                          ? tr('You brought 1 friend')
+                          : tr('You brought {n} friends', {'n': d.meBrought}),
+                      icon: Icons.person_add_alt_1_rounded,
+                      color: _purpleFg(context),
+                    ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -1520,6 +1593,19 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
                     onVote: (v) => _voteAppeal(a, v),
                   ),
               ],
+              if (_growth != null && d.isAdmin) ...[
+                const SizedBox(height: 18),
+                Text(tr('Invite stats'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                const SizedBox(height: 2),
+                Text(
+                  tr("Link opens from each member's invite link, and how many joined."),
+                  style: TextStyle(fontSize: 12, height: 1.35, color: cs.onSurfaceVariant),
+                ),
+                const SizedBox(height: 8),
+                Text(_growthSummary(_growth!), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                for (final m in _growth!.members) _growthTile(context, m),
+              ],
               const SizedBox(height: 18),
               Row(
                 children: [
@@ -1574,7 +1660,7 @@ class _GroupInviteScreenState extends ConsumerState<GroupInviteScreen> {
     });
     final api = ref.read(groupsApiProvider);
     try {
-      final pub = await api.publicView(widget.slug, code: widget.code);
+      final pub = await api.publicView(widget.slug, code: widget.code, ref: widget.inviter);
       GroupDetail? mine;
       try {
         mine = await api.detail(widget.slug);
@@ -1764,6 +1850,15 @@ class _GroupInviteScreenState extends ConsumerState<GroupInviteScreen> {
                         ),
                       ],
                     ),
+                    if (_mine != null && _mine!.meBrought > 0) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        _mine!.meBrought == 1
+                            ? tr('You brought 1 friend')
+                            : tr('You brought {n} friends', {'n': _mine!.meBrought}),
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _purpleFg(context)),
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     FilledButton.icon(
                       onPressed: () => context.pushReplacement('/group/${g.slug}'),
