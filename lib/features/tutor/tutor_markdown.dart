@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:markdown/markdown.dart' as md;
 
+import '../../core/l10n/tr.dart';
 import '../../core/ui/equation_menu.dart';
 
 /// An equation the student long-pressed.
@@ -169,6 +172,7 @@ class TutorMarkdown extends StatelessWidget {
         'math': _MathBuilder(display: false, onPick: onPickEquation, highlight: highlight),
         'mathblock': _MathBuilder(display: true, onPick: onPickEquation, highlight: highlight),
       },
+      imageBuilder: (uri, title, alt) => TutorFigure(uri, alt: alt),
       onTapLink: (_, href, _) {
         if (href != null) onTapLink?.call(href);
       },
@@ -191,6 +195,111 @@ class TutorMarkdown extends StatelessWidget {
         tableBorder: TableBorder.all(color: cs.outlineVariant),
         tableBody: base.copyWith(fontSize: 13.5),
         tableHead: base.copyWith(fontSize: 13.5, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+
+/// A figure the tutor drew (server `lib/tutor_figures.py`): SVG or PNG behind a presigned URL, on a white card so
+/// dark-on-transparent drawings stay readable in dark mode. Tap to zoom. Cached by object path (the URL's signature
+/// changes on every fetch).
+class TutorFigure extends StatelessWidget {
+  const TutorFigure(this.uri, {super.key, this.alt});
+
+  final Uri uri;
+  final String? alt;
+
+  bool get _svg => uri.path.toLowerCase().endsWith('.svg');
+
+  Widget _image({BoxFit fit = BoxFit.contain}) {
+    final url = uri.toString();
+    final fallback = Padding(
+      padding: const EdgeInsets.all(12),
+      child: Text(alt?.isNotEmpty == true ? alt! : tr('Figure'), style: const TextStyle(color: Colors.black54)),
+    );
+    if (_svg) {
+      return SvgPicture.network(
+        url,
+        fit: fit,
+        placeholderBuilder: (_) =>
+            const SizedBox(height: 120, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
+        errorBuilder: (_, _, _) => fallback,
+      );
+    }
+    return CachedNetworkImage(
+      imageUrl: url,
+      cacheKey: uri.path,
+      fit: fit,
+      placeholder: (_, _) =>
+          const SizedBox(height: 120, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
+      errorWidget: (_, _, _) => fallback,
+    );
+  }
+
+  void _zoom(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog.fullscreen(
+        backgroundColor: Colors.white,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: InteractiveViewer(maxScale: 8, child: Center(child: _image())),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: IconButton(
+                tooltip: tr('Close'),
+                icon: const Icon(Icons.close, color: Colors.black87),
+                onPressed: () => Navigator.of(ctx).pop(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (uri.scheme != 'https' && uri.scheme != 'http') {
+      return Text(alt?.isNotEmpty == true ? '[${alt!}]' : '');
+    }
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            image: true,
+            label: alt,
+            button: true,
+            child: GestureDetector(
+              onTap: () => _zoom(context),
+              child: Container(
+                constraints: const BoxConstraints(maxHeight: 320),
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: cs.outlineVariant),
+                ),
+                child: _image(),
+              ),
+            ),
+          ),
+          if (alt?.isNotEmpty == true)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                alt!,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
+              ),
+            ),
+        ],
       ),
     );
   }
