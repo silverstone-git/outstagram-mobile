@@ -34,7 +34,7 @@ It has no `pg_physics` group and no posts or users of note.
 
   ```python
   import psycopg2
-  url = next(l.split('=',1)[1].strip() for l in open('../env.supabase.txt') if l.startswith('POSTGRES_URL_STAGING='))  # or POSTGRES_URL= for prod
+  url = next(l.split('=',1)[1].strip() for l in open('../env/env.supabase.txt') if l.startswith('POSTGRES_URL_STAGING='))  # or POSTGRES_URL= for prod
   c = psycopg2.connect(url); c.autocommit = True
   c.cursor().execute(open('outstagram-server/scripts/supabase-lockdown.sql').read())
   ```
@@ -61,15 +61,15 @@ versioning, so the bucket only ever holds one APK (~55 MB). It goes to the **pub
 `https://outsiebucket.aryan.cfd` (its r2.dev URL is disabled). `outstagram` = private user content (post media and
 avatars under `outstagram/`), no public domain: the server hands out presigned links, re-signed on read. Don't make it
 public and don't set `S3_PUBLIC_BASE_URL` to a public domain for it. Both buckets also hold some old copies of each
-other's objects. `../env.r2api.txt` has a separate R2 token (S3 API only, no Cloudflare API rights).
+other's objects. `../env/env.r2api.txt` has a separate R2 token (S3 API only, no Cloudflare API rights).
 
 Secrets (repo → Settings → Secrets → Actions); the job is skipped with a notice until they exist:
 | Secret | Value |
 |---|---|
 | `ANDROID_SIGNING_KEYSTORE_B64` | `base64 -w0 ~/.android/debug.keystore` from **this machine**: same SHA-1 as local builds, so CI and local APKs update each other and Google sign-in keeps working |
-| `APK_S3_ENDPOINT` | `R2_S3_ENDPOINT` from `../env.r2api.txt` (account root, **without** a bucket path) |
+| `APK_S3_ENDPOINT` | `R2_S3_ENDPOINT` from `../env/env.r2api.txt` (account root, **without** a bucket path) |
 | `APK_S3_BUCKET` | `pariksha` |
-| `APK_S3_ACCESS_KEY_ID` / `APK_S3_SECRET_ACCESS_KEY` | `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` from `../env.r2api.txt` (separate from the server's key) |
+| `APK_S3_ACCESS_KEY_ID` / `APK_S3_SECRET_ACCESS_KEY` | `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` from `../env/env.r2api.txt` (separate from the server's key) |
 
 Because CI build numbers start at 1001, a local build (`+1`) is a "downgrade": install it with `adb install -r -d`.
 

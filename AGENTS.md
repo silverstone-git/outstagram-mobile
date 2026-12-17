@@ -35,7 +35,7 @@ Last updated: 2026-12-01 (user's on-device QA passed; languages plan; docs clean
 
 **Don't**
 - Don't commit `.env`, `client_secret_*.json`, keystores or `key.properties` (all git-ignored). `config/*.json` must only ever hold **public** values; they end up inside the APK.
-- Don't print or paste secrets: the workspace root holds `env.supabase.txt`, `.env.outstagram*` and `env.razorpay.txt` with real DB passwords and keys. Read them inside scripts only, never `cat` them.
+- Don't print or paste secrets: the workspace `env/` folder holds `env.supabase.txt`, `env.outstagram.txt` and `env.razorpay.txt` with real DB passwords and keys. Read them inside scripts only, never `cat` them.
 - Don't push to `silverstone-git/outstagram-app`. It's the user's **old public** Kotlin/Compose app (Feb 2025). This app lives in **`silverstone-git/outstagram-mobile`** (private).
 - Don't use the Desktop OAuth client (the `client_secret_*.json` / `.env` value) anywhere. The app's `serverClientId` is the **Web** client (`docs/auth.md`).
 - Don't add a Razorpay checkout to a Play Store build. Sideloaded APKs use Razorpay (prod = **live** keys since
@@ -47,7 +47,7 @@ Last updated: 2026-12-01 (user's on-device QA passed; languages plan; docs clean
 - **Merging is allowed** in outstagram-server, outstagram-web, pariksha and outstagram-mobile (PR → merge, no need
   to ask). outstagram-server `main` auto-deploys prod; say what you deploy. Prod server and prod DB changes are allowed.
 - **agentcyto: no PRs.** Commit straight to `main` there (that's what the box runs).
-- **Direct Postgres** (prod + staging) is allowed: "play it safe" = full backup first (`db_backup.py` → `../db_backups/`)
+- **Direct Postgres** (prod + staging) is allowed: "play it safe" = full backup first (`../scripts/db/db_backup.py` → `../db_backups/`)
   before deleting anything, and commit/backup before risky changes. Read-only probes print aggregates, never rows.
 - **Ask before setting GitHub repo secrets** (the user stopped one such call).
 - **Testing happens on prod** (friends use the prod APK); clean test data before release.
