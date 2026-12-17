@@ -174,28 +174,30 @@ Widget _memberTile(BuildContext context, GroupMember m, {Widget? trailing}) {
               ),
               Text(
                 '@${m.username}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
+              // Today's status sits under the name (not beside it): long translations used to squeeze
+              // the name down to "QA ...".
+              Text(
+                _todayLabel(m.purple),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             ],
           ),
         ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
+        const SizedBox(width: 8),
+        Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.auto_awesome_rounded, size: 14, color: _purpleFg(context)),
-                const SizedBox(width: 3),
-                Text(
-                  '${m.purple.current}',
-                  style: TextStyle(fontWeight: FontWeight.w800, color: _purpleFg(context)),
-                ),
-              ],
-            ),
+            Icon(Icons.auto_awesome_rounded, size: 14, color: _purpleFg(context)),
+            const SizedBox(width: 3),
             Text(
-              _todayLabel(m.purple),
-              style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              '${m.purple.current}',
+              style: TextStyle(fontWeight: FontWeight.w800, color: _purpleFg(context)),
             ),
           ],
         ),
