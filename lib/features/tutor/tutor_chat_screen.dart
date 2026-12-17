@@ -285,6 +285,10 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
             bot.model = model;
             _status = null;
             _schedulePaint();
+          case TutorNotice():
+            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+              SnackBar(content: Text(tr("Couldn't draw that figure. The answer explains it in words."))),
+            );
           case TutorDelta(:final text):
             bot.content += text;
             _status = null;

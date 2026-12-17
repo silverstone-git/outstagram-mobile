@@ -279,6 +279,12 @@ class TutorMeta extends TutorEvent {
   final String? model;
 }
 
+/// A drawing tool failed ("couldn't draw that"); the text answer still comes.
+class TutorNotice extends TutorEvent {
+  const TutorNotice(this.text);
+  final String text;
+}
+
 class TutorDelta extends TutorEvent {
   const TutorDelta(this.text);
   final String text;
@@ -296,6 +302,7 @@ TutorEvent? tutorEventFrom(String event, Map<String, dynamic> data) => switch (e
   'status' => TutorStatus('${data['text'] ?? ''}'),
   'meta' => TutorMeta(_citations(data['citations']), model: data['model'] as String?),
   'delta' => TutorDelta('${data['text'] ?? ''}'),
+  'notice' => TutorNotice('${data['text'] ?? ''}'),
   'done' => TutorDone(
     ChatMessage.fromJson(_map(data['message'])),
     data['quota'] is Map ? Quota.fromJson(_map(data['quota'])) : null,

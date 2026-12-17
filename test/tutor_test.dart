@@ -237,4 +237,17 @@ void main() {
     expect(err.status, 502);
     expect(err.message, isNotEmpty);
   });
+
+  test('notice events map to TutorNotice', () {
+    expect(tutorEventFrom('notice', {'text': "couldn't draw that"}), isA<TutorNotice>());
+  });
+
+  testWidgets('tutor figures: images become a TutorFigure; unresolved references show their caption', (t) async {
+    await t.pumpWidget(const MaterialApp(
+      home: Scaffold(body: SingleChildScrollView(child: TutorMarkdown('Graph:\n\n![Ohm graph](fig:abc.svg)'))),
+    ));
+    expect(find.byType(TutorFigure), findsOneWidget);
+    expect(find.text('[Ohm graph]'), findsOneWidget);
+    expect(TutorFigure(Uri.parse('https://r2.example/b/tutor-figures/a.svg?sig=1')).uri.path.endsWith('.svg'), isTrue);
+  });
 }
