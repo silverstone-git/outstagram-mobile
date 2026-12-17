@@ -29,6 +29,12 @@ How to test a build on the user's phone, and what past QA sessions taught us. He
 - **Password managers** (Keepass) pop "save?" sheets after text fields; dismiss with "No, thanks".
 - **BACK twice** can leave the app and land in another (it did: staging → prod app). Use one BACK and look.
 - Samsung blanks screenshots while a secure keyboard or Google's account sheet is up (AGENTS.md gotcha 13).
+- **Keeping the phone awake during a long session** (2026-12-17): when the user leaves the phone plugged in for
+  QA, run a background loop that taps an empty spot every 9 minutes (under the screen timeout):
+  `while true; do sleep 540; adb -s <serial> shell input tap 540 1170 >/dev/null 2>&1 || echo "tap failed $(date +%T)"; done`.
+  Pick a spot that's inert on the current screen, and stop the loop when the user unplugs the phone.
+  (`adb shell svc power stayon usb` also works while it's on USB, but it changes a system setting, so restore it
+  afterwards with `svc power stayon false`.)
 - **Wireless adb may list the phone twice** (mDNS name and `ip:port`): `export ANDROID_SERIAL=<one>` before
   `qa.sh`, or every call fails with "more than one device" (AGENTS.md gotcha 45).
 
