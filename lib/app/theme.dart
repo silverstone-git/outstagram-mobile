@@ -26,6 +26,8 @@ abstract final class Brand {
   // purple streak (scheduled exams with > 20 questions)
   static const purple = Color(0xFFB15CFF);
   static const purpleDeep = Color(0xFF6A2BD9);
+  // purple text on dark purple-tinted cards (>= 4.5:1 there; Brand.purple was ~4.1:1)
+  static const purpleSoft = Color(0xFFC58BFF);
   static const logoGreen = Color(0xFF39F56B);
   static const logoLime = Color(0xFFB7FF39);
   static const logoTeal = Color(0xFF00C98B);
