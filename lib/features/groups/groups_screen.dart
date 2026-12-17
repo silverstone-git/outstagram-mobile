@@ -14,6 +14,7 @@ import '../../core/config/env.dart';
 import '../../core/l10n/tr.dart';
 import '../../core/net/api_client.dart';
 import '../../core/net/api_error.dart';
+import '../../core/ui/avatar.dart';
 import '../../core/ui/feedback.dart';
 import '../compose/compose_draft.dart';
 import '../compose/compose_screen.dart' show postsVersionProvider;
@@ -98,7 +99,7 @@ bool _isDark(BuildContext c) => Theme.of(c).brightness == Brightness.dark;
 
 /// Purple used for text/icons/pills: the deep purple is too dark on the dark surface, the bright
 /// purple is too pale on white. Same idea for the pending status (orange on dark, amber on light).
-Color _purpleFg(BuildContext c) => _isDark(c) ? Brand.purple : Brand.purpleDeep;
+Color _purpleFg(BuildContext c) => _isDark(c) ? Brand.purpleSoft : Brand.purpleDeep;
 Color _pendingFg(BuildContext c) => _isDark(c) ? Brand.flameOrange : Brand.amber;
 
 /// The shared card look of the group page: board rows, appeals, group cards.
@@ -111,15 +112,8 @@ BoxDecoration _cardBox(BuildContext c) {
   );
 }
 
-Widget _avatar(String name, String? url, double radius) {
-  final src = (url != null && url.isNotEmpty) ? url : 'https://api.dicebear.com/7.x/avataaars/svg?seed=$name';
-  return CircleAvatar(
-    radius: radius,
-    backgroundColor: Brand.purple.withValues(alpha: 0.15),
-    foregroundImage: NetworkImage(src),
-    child: Text(name.isEmpty ? '?' : name[0].toUpperCase()),
-  );
-}
+/// The app's shared avatar: profile photo, else a coloured letter (the old SVG fallback never rendered).
+Widget _avatar(String name, String? url, double radius) => Avatar(name: name, url: url, radius: radius);
 
 class _Pill extends StatelessWidget {
   const _Pill({required this.text, this.icon, this.color});
@@ -211,11 +205,10 @@ Widget _memberTile(BuildContext context, GroupMember m, {Widget? trailing}) {
   );
 }
 
-/// G5: one member's row in the owner/admin "Invite stats": how many they brought, link opens, conversion.
+/// G5: one member in "Friends brought in" (owner/admins): who joined through their invite link.
+/// Students care about friends, not funnels: no link-open counts or percentages here.
 Widget _growthTile(BuildContext context, GroupGrowthMember m) {
   final cs = Theme.of(context).colorScheme;
-  final opens = m.opens == 1 ? tr('1 link open') : tr('{n} link opens', {'n': m.opens});
-  final pct = m.conversion == null ? '' : ' · ${(m.conversion! * 100).round()}%';
   return Container(
     margin: const EdgeInsets.only(bottom: 8),
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
@@ -244,15 +237,11 @@ Widget _growthTile(BuildContext context, GroupGrowthMember m) {
           ),
         ),
         const SizedBox(width: 8),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              m.brought == 1 ? tr('Brought 1') : tr('Brought {n}', {'n': m.brought}),
-              style: TextStyle(fontWeight: FontWeight.w700, color: _purpleFg(context)),
-            ),
-            Text('$opens$pct', style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
-          ],
+        Icon(Icons.group_add_rounded, size: 18, color: _purpleFg(context)),
+        const SizedBox(width: 4),
+        Text(
+          m.brought == 1 ? tr('Brought 1 friend') : tr('Brought {n} friends', {'n': m.brought}),
+          style: TextStyle(fontWeight: FontWeight.w700, color: _purpleFg(context)),
         ),
       ],
     ),
@@ -1174,12 +1163,11 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
     }
   }
 
-  String _growthSummary(GroupGrowth g) =>
-      tr('{brought} joined from links · {opens} link opens · {conversion} conversion', {
-        'brought': g.totalBrought,
-        'opens': g.totalOpens,
-        'conversion': g.conversion == null ? '—' : '${(g.conversion! * 100).round()}%',
-      });
+  String _growthSummary(GroupGrowth g) => g.totalBrought == 0
+      ? tr('No one has joined with an invite link yet. Share yours!')
+      : g.totalBrought == 1
+          ? tr('1 friend joined with an invite link')
+          : tr('{n} friends joined with an invite link', {'n': g.totalBrought});
 
   /// G4: ask a member why they missed a purple day (their newest appealable day).
   Future<void> _askWhy(GroupBoardMember m) async {
@@ -1595,16 +1583,16 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
               ],
               if (_growth != null && d.isAdmin) ...[
                 const SizedBox(height: 18),
-                Text(tr('Invite stats'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                Text(tr('Friends brought in'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                 const SizedBox(height: 2),
                 Text(
-                  tr("Link opens from each member's invite link, and how many joined."),
-                  style: TextStyle(fontSize: 12, height: 1.35, color: cs.onSurfaceVariant),
+                  _growthSummary(_growth!),
+                  style: TextStyle(fontSize: 12.5, height: 1.35, color: cs.onSurfaceVariant),
                 ),
                 const SizedBox(height: 8),
-                Text(_growthSummary(_growth!), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 8),
-                for (final m in _growth!.members) _growthTile(context, m),
+                for (final m in [..._growth!.members.where((m) => m.brought > 0)]
+                  ..sort((a, b) => b.brought.compareTo(a.brought)))
+                  _growthTile(context, m),
               ],
               const SizedBox(height: 18),
               Row(
