@@ -135,7 +135,7 @@ lib/
                                  profile_photo.dart (tap your avatar: gallery / camera / remove → PUT|DELETE /me/avatar),
                                  follow_list_screen.dart (/u/:u/followers|following, unfollow, remove follower),
                                  edit_profile_screen.dart (/profile/edit: name, bio → PUT /me)
-    activity/activity_screen.dart follow requests + approve
+    activity/activity_screen.dart follow requests + approve, study-group nudges/appeals, unread AI tutor answers
     activity/follow_requests.dart followRequestsProvider (polled every minute in the foreground by AppShell, on resume),
                                  badge count, local notification for requests this phone hasn't seen (no push server)
     compose/compose_screen.dart  pick/camera → WebP (plan's media limit) → /media-upload/bulk → /posts; postsVersionProvider
@@ -191,7 +191,8 @@ lib/
       tutor_markdown.dart        TutorMarkdown (flutter_markdown_plus + $ math syntaxes), normalizeMath (web port), long-press pick
       tutor_chat_screen.dart     /tutor/:attemptId/:questionId[?eq=&mid=]: header, skill chips, streaming bubbles, citations, voice, quota
       ai_options.dart            Pro/Contributor tutor settings (GET /ai/options): model, thinking level, BYOK (key in the keystore)
-      tutor_library_screen.dart  /tutor: Chats (usage bar, delete) and Equations (copy, delete, open chat)
+      tutor_library_screen.dart  /tutor: Chats (usage bar, delete, 'still writing') and Equations (copy, delete, open chat)
+      tutor_answers.dart         answers finished after leaving the chat: GET /me/tutor-answers, read marks, notification, Activity poller
 test/auth_test.dart              interceptor/refresh/sign-in/ApiException tests with a fake Dio adapter
 test/exam_engine_test.dart       golden tests: must match outstagram-web's engine.ts exactly (fixtures/exam_golden.json)
 test/math_text_test.dart         LaTeX clean-up/parsing

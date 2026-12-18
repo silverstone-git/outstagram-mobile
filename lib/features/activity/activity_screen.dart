@@ -12,6 +12,7 @@ import '../groups/group_appeals.dart';
 import '../groups/group_nudges.dart';
 import '../groups/groups_api.dart';
 import '../profile/profile_view.dart' show profileProvider;
+import '../tutor/tutor_answers.dart';
 import 'follow_requests.dart';
 import 'package:outstagram/core/l10n/tr.dart';
 
@@ -24,13 +25,15 @@ class ActivityScreen extends ConsumerWidget {
     final requests = ref.watch(followRequestsProvider);
     final nudges = ref.watch(groupNudgesProvider);
     final appeals = ref.watch(myAppealsProvider);
+    final answers = ref.watch(tutorAnswersProvider);
+    final answerList = answers.value ?? const <TutorAnswer>[];
     final reqList = requests.value ?? const <FollowRequest>[];
     final nudgeList = nudges.value ?? const <GroupNudge>[];
     // G4: active appeals first (the ask needs an explanation, an open vote is waiting on the group),
     // then recent outcomes.
     final allAppeals = appeals.value ?? const <GroupAppeal>[];
     final appealList = [...allAppeals.where((a) => a.isActive), ...allAppeals.where((a) => !a.isActive)];
-    final anyValue = requests.hasValue || nudges.hasValue || appeals.hasValue;
+    final anyValue = requests.hasValue || nudges.hasValue || appeals.hasValue || answers.hasValue;
     final loading = !anyValue && (requests.isLoading || nudges.isLoading || appeals.isLoading);
     // A failure in one list still shows the others when they loaded.
     final error = !anyValue && (requests.hasError || nudges.hasError || appeals.hasError)
@@ -43,6 +46,7 @@ class ActivityScreen extends ConsumerWidget {
           ref.read(followRequestsProvider.notifier).reload(),
           ref.read(groupNudgesProvider.notifier).reload(),
           ref.read(myAppealsProvider.notifier).reload(),
+          ref.read(tutorAnswersProvider.notifier).reload(),
         ]),
         child: loading
             ? const Center(child: CircularProgressIndicator())
@@ -55,7 +59,7 @@ class ActivityScreen extends ConsumerWidget {
                   ),
                 ],
               )
-            : (reqList.isEmpty && nudgeList.isEmpty && appealList.isEmpty)
+            : (reqList.isEmpty && nudgeList.isEmpty && appealList.isEmpty && answerList.isEmpty)
             ? ListView(
                 children: [
                   Padding(
@@ -67,7 +71,7 @@ class ActivityScreen extends ConsumerWidget {
                         Text(tr('All quiet here'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 6),
                         Text(
-                          tr('Follow requests, nudges and appeals from your study groups show up here.'),
+                          tr('Follow requests, study group nudges and appeals, and AI tutor answers show up here.'),
                           textAlign: TextAlign.center,
                           style: TextStyle(color: cs.onSurfaceVariant),
                         ),
@@ -78,6 +82,16 @@ class ActivityScreen extends ConsumerWidget {
               )
             : ListView(
                 children: [
+                  if (answerList.isNotEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                      child: Text(
+                        tr('From your AI tutor'),
+                        style: TextStyle(fontWeight: FontWeight.w800, color: cs.onSurfaceVariant),
+                      ),
+                    ),
+                    for (final a in answerList) _AnswerTile(answer: a),
+                  ],
                   if (nudgeList.isNotEmpty || appealList.isNotEmpty) ...[
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -102,6 +116,38 @@ class ActivityScreen extends ConsumerWidget {
                 ],
               ),
       ),
+    );
+  }
+}
+
+/// An AI tutor answer the student hasn't read (it finished after they left the chat). Tap opens the chat.
+class _AnswerTile extends ConsumerWidget {
+  const _AnswerTile({required this.answer});
+
+  final TutorAnswer answer;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = answer;
+    final cs = Theme.of(context).colorScheme;
+    final q = a.question.replaceAll(RegExp(r'\s+'), ' ').replaceAll(RegExp(r'[$*#`]'), '').trim();
+    return ListTile(
+      leading: CircleAvatar(
+        radius: 22,
+        backgroundColor: cs.primaryContainer,
+        child: Icon(Icons.auto_awesome_rounded, color: cs.onPrimaryContainer),
+      ),
+      title: Text(tr('Your AI tutor answered'), style: const TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: Text(
+        [if (q.isNotEmpty) q, if (a.at != null) timeAgo(a.at!)].join(' · '),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: () {
+        ref.read(tutorAnswersProvider.notifier).markRead([a.id]);
+        context.push(a.route);
+      },
     );
   }
 }

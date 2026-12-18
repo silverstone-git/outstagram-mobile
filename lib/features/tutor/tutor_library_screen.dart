@@ -169,6 +169,18 @@ class _Chats extends ConsumerWidget {
                                     ),
                                   ],
                                 ),
+                                if (t.pending)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Row(
+                                      children: [
+                                        const StreamDot(),
+                                        const SizedBox(width: 8),
+                                        Text(tr('Tutor is still writing…'),
+                                            style: TextStyle(fontSize: 12, color: cs.primary)),
+                                      ],
+                                    ),
+                                  ),
                                 const SizedBox(height: 6),
                                 MathText(
                                   t.question.isEmpty ? '(question)' : t.question,

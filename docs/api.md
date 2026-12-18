@@ -168,6 +168,16 @@ Same endpoints the web uses; see `outstagram-server/README.md` "Exam attempts an
 "Billing", and the web implementation in `outstagram-web/src/features/exams/` (`engine.ts` is the scoring source
 of truth, `examApi.ts`, `QuestionChat.tsx` for SSE parsing) and `src/features/billing/`.
 
+**Answers outlive the chat screen (2026-12-18, outstagram#97):** `POST /exam-attempts/{id}/chat/stream` saves the
+question first and writes the answer in its own server task, so closing the stream doesn't stop it (the reply is
+saved; a failure before any text drops the question and refunds the prompt). The stream sends `: ping` comments
+every 20 s while a slow model is silent. `GET /ai/chats` threads carry `pending` (last message is the student's,
+< 10 min old). `GET /me/tutor-answers` → `[{id, attempt_id, question_id, exam_title, question, preview, at}]`, the
+last 3 days, newest first. The app keeps reading the stream after the student leaves the chat and raises a local
+notification on `done` (`tutor_answers.dart`, ids 10300+); Activity lists unread answers ("From your AI tutor",
+polled every minute like nudges); the library shows "Tutor is still writing…" and an opened chat polls until the
+answer lands. Outsie runs with CPU throttling, so if the app is killed mid-answer the server finishes it slowly.
+
 Content on prod (2026-11-24): question bank 46 topics / ~1,105 questions (group `pg_physics`), 49 community exams
 (`GET /pariksha?page=n`, 10 per page; each `exam_json_str` embeds its questions), 0 server exam presets.
 Web presets (GATE, CSIR NET, TIFR, BARC) and quick practice sample by **topic name → slug**

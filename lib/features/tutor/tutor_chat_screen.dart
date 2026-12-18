@@ -19,6 +19,7 @@ import '../i18n/language_widgets.dart';
 import '../i18n/languages.dart';
 import 'ai_options.dart';
 import 'models.dart';
+import 'tutor_answers.dart';
 import 'tutor_api.dart';
 import 'tutor_markdown.dart';
 import 'package:outstagram/core/l10n/tr.dart';
@@ -84,6 +85,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
   bool _skillsPicked = false; // the user changed them; don't re-guess
   CancelToken? _cancel;
   Timer? _paint;
+  Timer? _waiting; // the last question is still being answered (asked before the student left): poll for it
   bool _listening = false;
   String _beforeVoice = '';
 
@@ -97,8 +99,11 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
 
   @override
   void dispose() {
-    _cancel?.cancel(tr('left the chat'));
+    // An answer being written keeps streaming after the student leaves: it is saved, the library and Activity
+    // show it, and a notification says it's ready (in _send).
+    if (!_busy) _cancel?.cancel(tr('left the chat'));
     _paint?.cancel();
+    _waiting?.cancel();
     if (_listening) _stt.stop();
     _draft.dispose();
     _scroll.dispose();
@@ -111,12 +116,53 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
       if (!mounted) return;
       setState(() => _messages.addAll(m));
       if (widget.focusLatex == null) _toBottom(jump: true); // else the equation scrolls itself into view
+      _read(m);
+      _waitIfPending(m);
     } catch (e) {
       if (mounted) setState(() => _error = ApiException.from(e).message);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
+
+  /// Answers on screen are read: they leave Activity and won't raise a notification.
+  void _read(List<ChatMessage> m) {
+    final ids = [for (final x in m) if (!x.isUser && x.id != null) x.id!];
+    if (ids.isNotEmpty) unawaited(ref.read(tutorAnswersProvider.notifier).markRead(ids));
+  }
+
+  /// The last message is the student's and recent: the answer is still being written (they left mid-answer).
+  /// Show that and reload every few seconds until it's there (or 10 minutes passed, as on the server).
+  void _waitIfPending(List<ChatMessage> m) {
+    if (m.isEmpty || !m.last.isUser || DateTime.now().difference(m.last.sentAt) > const Duration(minutes: 10)) return;
+    setState(() => _status = tr('Tutor is still writing…'));
+    var tries = 0;
+    _waiting = Timer.periodic(const Duration(seconds: 6), (t) async {
+      if (_busy || ++tries > 100) {
+        t.cancel();
+        if (mounted && !_busy) setState(() => _status = null);
+        return;
+      }
+      try {
+        final fresh = await ref.read(tutorApiProvider).chat(widget.attemptId, widget.questionId);
+        if (!mounted || _busy || fresh.isEmpty || fresh.last.isUser) return;
+        t.cancel();
+        setState(() {
+          _messages
+            ..clear()
+            ..addAll(fresh);
+          _status = null;
+        });
+        _read(fresh);
+        ref.invalidate(tutorThreadsProvider);
+        if (_nearBottom) _toBottom();
+      } catch (_) {
+        // offline for a moment: next tick
+      }
+    });
+  }
+
+  bool get _pendingShown => _waiting?.isActive ?? false;
 
   /// ChatGPT-style trailing space: enough for a just-sent question to scroll to the top of the view.
   static double _padBottom(double height) => height > 112 ? height - 96 : 16;
@@ -236,6 +282,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
   Future<void> _send(String text) async {
     final msg = text.trim();
     if (msg.isEmpty || _busy) return;
+    _waiting?.cancel();
     final quota = ref.read(tutorQuotaProvider);
     if (quota != null && quota.isOut) {
       setState(() => _error = tr('You\'ve used all {p0} AI prompts for this hour.{p1}', {'p0': quota.limit, 'p1': quota.resetHint}));
@@ -263,6 +310,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
     });
     _showQuestion();
     final cancel = _cancel = CancelToken();
+    final container = ProviderScope.containerOf(context, listen: false); // still usable after the student leaves
     try {
       final stream = ref
           .read(tutorApiProvider)
@@ -276,7 +324,14 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
             cancel: cancel,
           );
       await for (final ev in stream) {
-        if (!mounted) return;
+        if (!mounted) {
+          // the student left: keep reading so the answer finishes, then tell them it's ready
+          if (ev is TutorDone && ev.message.id != null) {
+            unawaited(TutorAnswerMarks.notifyReady(
+                id: ev.message.id!, route: tutorPath(widget.attemptId, widget.questionId), question: msg));
+          }
+          continue;
+        }
         switch (ev) {
           case TutorStatus(:final text):
             setState(() => _status = text);
@@ -299,10 +354,11 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
             bot.id = message.id;
             bot.model = model ?? bot.model;
             if (quota != null && !quota.byok) ref.read(tutorQuotaProvider.notifier).set(quota); // BYOK: own cap
+            if (message.id != null) unawaited(container.read(tutorAnswersProvider.notifier).markRead([message.id!]));
         }
       }
-      HapticFeedback.mediumImpact();
-      ref.invalidate(tutorThreadsProvider); // the library's message counts / order
+      if (mounted) HapticFeedback.mediumImpact();
+      container.invalidate(tutorThreadsProvider); // the library's message counts / order
     } catch (e) {
       if (!mounted || cancel.isCancelled) return;
       final err = ApiException.from(e is TutorStreamError ? ApiException(e.message) : e);
@@ -543,7 +599,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
                                       ? widget.focusLatex
                                       : null,
                                 ),
-                            if (_busy && (last?.content.isEmpty ?? true))
+                            if ((_busy && (last?.content.isEmpty ?? true)) || _pendingShown)
                               Padding(
                                 padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
                                 child: Row(
