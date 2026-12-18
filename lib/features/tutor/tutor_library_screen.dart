@@ -105,7 +105,7 @@ class _Chats extends ConsumerWidget {
                             ),
                           ),
                           Text(
-                            u.plan == 'pro' ? 'Pro' : tr('Free plan'),
+                            switch (u.plan) { 'pro' => 'Pro', 'contributor' => 'Contributor', _ => tr('Free plan') },
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.primary),
                           ),
                         ],

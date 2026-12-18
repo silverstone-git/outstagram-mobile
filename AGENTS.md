@@ -11,6 +11,7 @@ status, the repository map and the commands. Deep dives live in `docs/`:
 | `docs/TODO.md` | Open work for the app (most important first) + a short done log |
 | `docs/i18n.md` | **Next big feature:** languages (Hinglish first): registry, translation jobs, phases 0–3 |
 | `docs/review-mix.md` | **Plan:** daily review 2.0 (half recall cards + equation cards from mistakes, half 'opportunity' topics) |
+| `docs/podcast.md` | **Plan:** Mistake Podcast / Weekly Recap (script from last week's misses → on-device TTS → offline background audio; tiers; maybe-list of mistake-fix features) |
 | `docs/study-groups.md` | **Plan:** study groups (invite links, public page, group posts, nudges, explanation votes → freezes) |
 | `docs/next-plan.md` | Video compression plan (track B; track A web parity is done) |
 | `docs/qa.md` | On-device QA loop, rules (the phone is the user's), what can't be tested, lessons (helpers: `tool/qa/qa.sh`) |
