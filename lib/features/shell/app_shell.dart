@@ -21,6 +21,7 @@ import '../i18n/languages.dart';
 import '../i18n/question_texts.dart';
 import '../schedule/schedule_api.dart';
 import '../streak/streak_api.dart';
+import '../tutor/tutor_answers.dart';
 import 'package:outstagram/core/l10n/tr.dart';
 
 class AppShell extends ConsumerStatefulWidget {
@@ -46,6 +47,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   late final _poller = FollowRequestsPoller(() => ref.read(followRequestsProvider.notifier).reload());
   late final _nudgePoller = GroupNudgesPoller(() => ref.read(groupNudgesProvider.notifier).reload());
   late final _appealPoller = GroupAppealsPoller(() => ref.read(myAppealsProvider.notifier).reload());
+  late final _answerPoller = TutorAnswersPoller(() => ref.read(tutorAnswersProvider.notifier).reload());
   late final AppLifecycleListener _life;
   Timer? _uploads;
 
@@ -55,6 +57,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     _poller.start();
     _nudgePoller.start();
     _appealPoller.start();
+    _answerPoller.start();
+    ref.read(tutorAnswersProvider); // first load (marks old answers read on first run)
     _life = AppLifecycleListener(
       onResume: () {
         ref.read(followRequestsProvider.notifier).reload();
@@ -63,6 +67,8 @@ class _AppShellState extends ConsumerState<AppShell> {
         _nudgePoller.start();
         ref.read(myAppealsProvider.notifier).reload();
         _appealPoller.start();
+        ref.read(tutorAnswersProvider.notifier).reload();
+        _answerPoller.start();
         _uploadPending();
         if ((ref.read(languagesProvider).value?.length ?? 0) <= 1) ref.invalidate(languagesProvider); // was offline
       },
@@ -70,6 +76,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         _poller.stop();
         _nudgePoller.stop();
         _appealPoller.stop();
+        _answerPoller.stop();
       },
     );
     // Questions saved for offline use also keep their texts in the user's exam and explanation languages.
@@ -164,6 +171,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     _poller.stop();
     _nudgePoller.stop();
     _appealPoller.stop();
+    _answerPoller.stop();
     _uploads?.cancel();
     PendingAttempts.instance.uploaded.removeListener(_onUploaded);
     _life.dispose();
@@ -175,7 +183,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     ref.watch(uiLangProvider); // nav labels follow the app language
     final shell = widget.shell;
-    final pending = ref.watch(pendingFollowRequestsProvider);
+    final pending = ref.watch(pendingFollowRequestsProvider) + (ref.watch(tutorAnswersProvider).value?.length ?? 0);
     return Scaffold(
       body: shell,
       bottomNavigationBar: NavigationBar(
@@ -190,6 +198,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             ref.read(followRequestsProvider.notifier).reload();
             ref.read(groupNudgesProvider.notifier).reload();
             ref.read(myAppealsProvider.notifier).reload();
+            ref.read(tutorAnswersProvider.notifier).reload();
           }
           // Tapping the current tab pops it to its root, like every big social app.
           shell.goBranch(i, initialLocation: i == shell.currentIndex);

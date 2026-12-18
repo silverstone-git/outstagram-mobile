@@ -9,6 +9,7 @@ import 'package:outstagram/core/net/api_client.dart';
 import 'package:outstagram/core/net/api_error.dart';
 import 'package:outstagram/features/tutor/models.dart';
 import 'package:outstagram/features/tutor/sse.dart';
+import 'package:outstagram/features/tutor/tutor_answers.dart';
 import 'package:outstagram/features/tutor/tutor_api.dart';
 import 'package:outstagram/features/tutor/tutor_markdown.dart';
 
@@ -164,6 +165,15 @@ void main() {
   });
 
   group('models', () {
+    test('tutor answers and pending threads parse', () {
+      final a = TutorAnswer.fromJson({'id': 7, 'attempt_id': 'a 1', 'question_id': 'q1', 'exam_title': 'Mock',
+          'question': 'Why?', 'preview': '### Step', 'at': '2026-12-18T07:00:00'});
+      expect(a.route, '/tutor/a%201/q1');
+      expect(a.at!.toUtc(), DateTime.utc(2026, 12, 18, 7));
+      final t = ChatThread.fromJson({'attempt_id': 'a', 'question_id': 'q', 'pending': true});
+      expect(t.pending, isTrue);
+      expect(ChatThread.fromJson({'attempt_id': 'a', 'question_id': 'q'}).pending, isFalse);
+    });
     test('skill guess follows the topic, else the default', () {
       const list = SkillList([Skill(skill: 'physics', title: 'Physics'), Skill(skill: 'organic-chemistry', title: 'Organic')], 'physics');
       expect(list.guess('Organic Chemistry: SN2'), 'organic-chemistry');

@@ -11,6 +11,7 @@ import '../exams/offline_library.dart' show onlineOr;
 import '../streak/local_alerts.dart';
 import 'models.dart';
 import 'sse.dart';
+import 'tutor_answers.dart';
 import 'tutor_store.dart';
 import 'package:outstagram/core/l10n/tr.dart';
 
@@ -163,6 +164,12 @@ class TutorApi {
     if (online) unawaited(keepChatsOffline(list.threads));
     return list;
   }
+
+  /// Answers from the last 3 days (Activity + notifications for ones written after the student left).
+  Future<List<TutorAnswer>> recentAnswers() async => [
+    for (final a in await _api.get<List<dynamic>>('/me/tutor-answers'))
+      TutorAnswer.fromJson(Map<String, dynamic>.from(a as Map)),
+  ];
 
   Future<void> deleteThread(String attemptId, String questionId) async {
     await _api.delete<dynamic>('/ai/chats', query: {'attempt_id': attemptId, 'question_id': questionId});

@@ -157,6 +157,7 @@ class ChatThread {
     required this.bytes,
     this.lastAt,
     required this.lastPreview,
+    this.pending = false,
   });
 
   factory ChatThread.fromJson(Map<String, dynamic> j) => ChatThread(
@@ -169,6 +170,7 @@ class ChatThread {
     bytes: (j['bytes'] as num?)?.toInt() ?? 0,
     lastAt: parseServerTime(j['last_at']),
     lastPreview: '${j['last_preview'] ?? ''}',
+    pending: j['pending'] == true,
   );
 
   final String attemptId;
@@ -180,6 +182,9 @@ class ChatThread {
   final int bytes;
   final DateTime? lastAt;
   final String lastPreview;
+
+  /// The student's last question is still being answered (it carries on after they leave the chat).
+  final bool pending;
 }
 
 class ThreadUsage {
