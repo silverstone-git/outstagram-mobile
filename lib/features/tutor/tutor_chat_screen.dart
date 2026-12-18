@@ -336,6 +336,8 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
           case TutorStatus(:final text):
             setState(() => _status = text);
           case TutorMeta(:final citations, :final model):
+            // the server saved the question before this: the library under this screen shows "still writing"
+            container.invalidate(tutorThreadsProvider);
             bot.citations = citations;
             bot.model = model;
             _status = null;
