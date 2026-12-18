@@ -840,7 +840,7 @@ class _Bubble extends StatelessWidget {
             const SizedBox(height: 8),
             Divider(height: 1, color: cs.outlineVariant),
             const SizedBox(height: 6),
-            for (final (j, c) in m.citations.indexed)
+            for (final (nums, title) in groupCitations(m.citations))
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Row(
@@ -853,7 +853,7 @@ class _Bubble extends StatelessWidget {
                     const SizedBox(width: 6),
                     Expanded(
                       child: MathText(
-                        '[${c.n ?? j + 1}] ${c.title}',
+                        '[$nums] $title',
                         style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
                       ),
                     ),

@@ -31,6 +31,32 @@ class Citation {
   }
 }
 
+/// Citations that share a title (several passages of one section) as one line: ("9, 13–16", title), in order of
+/// first appearance. Numbers stay the ones the answer cites; runs of 3+ consecutive numbers collapse to "a–b".
+List<(String, String)> groupCitations(List<Citation> cs) {
+  final order = <String>[];
+  final nums = <String, List<int>>{};
+  for (final (j, c) in cs.indexed) {
+    final t = c.title;
+    if (!nums.containsKey(t)) order.add(t);
+    (nums[t] ??= []).add(c.n ?? j + 1);
+  }
+  String label(List<int> ns) {
+    final s = ns.toSet().toList()..sort();
+    final parts = <String>[];
+    for (var i = 0; i < s.length;) {
+      var k = i;
+      while (k + 1 < s.length && s[k + 1] == s[k] + 1) {
+        k++;
+      }
+      parts.add(k - i >= 2 ? '${s[i]}–${s[k]}' : [for (var x = i; x <= k; x++) '${s[x]}'].join(', '));
+      i = k + 1;
+    }
+    return parts.join(', ');
+  }
+  return [for (final t in order) (label(nums[t]!), t)];
+}
+
 List<Citation> _citations(Object? v) =>
     v is List ? [for (final c in v) if (c is Map) Citation.fromJson(_map(c))] : const [];
 
