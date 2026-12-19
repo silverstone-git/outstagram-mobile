@@ -11,6 +11,7 @@ import '../features/profile/profile_view.dart' show profileProvider, myStatsProv
 import '../features/compose/share_intent.dart';
 import '../features/exams/attempt_store.dart';
 import '../features/exams/flashcards.dart';
+import '../features/exams/equation_cards.dart';
 import '../features/tutor/tutor_store.dart';
 import '../features/streak/streak_api.dart';
 import '../features/streak/streak_reminders.dart';
@@ -69,6 +70,7 @@ class _OutstagramAppState extends ConsumerState<OutstagramApp> {
         AttemptStore.instance.clear(); // and so do the saved past attempts
         TutorStore.instance.clear(); // and the saved tutor chats / equations
         Flashcards.instance.clear(); // and flashcard progress
+        EquationCards.instance.clear();
       }
     });
     // App text language (docs/i18n.md Phase 3): a change rebuilds everything below (KeyedSubtree).

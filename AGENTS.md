@@ -10,7 +10,7 @@ status, the repository map and the commands. Deep dives live in `docs/`:
 | `docs/environments.md` | Staging vs prod, flavors, configs, deploys, databases, devices, release signing |
 | `docs/TODO.md` | Open work for the app (most important first) + a short done log |
 | `docs/i18n.md` | **Next big feature:** languages (Hinglish first): registry, translation jobs, phases 0–3 |
-| `docs/review-mix.md` | **Plan:** daily review 2.0 (half recall cards + equation cards from mistakes, half 'opportunity' topics) |
+| `docs/review-mix.md` | **Phases 1-3 built:** daily review 2.0 (half recall cards + equation cards from mistakes, half 'opportunity' topics) |
 | `docs/podcast.md` | **Plan:** Mistake Podcast / Weekly Recap (script from last week's misses → on-device TTS → offline background audio; tiers; maybe-list of mistake-fix features) |
 | `docs/study-groups.md` | **Plan:** study groups (invite links, public page, group posts, nudges, explanation votes → freezes) |
 | `docs/next-plan.md` | Video compression plan (track B; track A web parity is done) |
@@ -158,9 +158,11 @@ lib/
       attempt_store.dart         AttemptStore: last 40 attempts (list + detail) on disk, so history and reviews open offline;
                                  cleared on account change. Pending (offline) attempts have ids `pending:<micros>`;
                                  every upload sends a `client_id` UUID (server dedupes repeats, outstagram#56)
-      flashcards.dart            /exams/flashcards: wrong answers from AttemptStore as Leitner cards (1/3/7/14/30 days),
+      flashcards.dart            /exams/flashcards (tabs Questions | Equations): wrong answers from AttemptStore as Leitner cards (1/3/7/14/30 days),
                                  progress in prefs `flashcards_v1`; works offline; explanations in the explain language
                                  (QuestionTextStore)
+      equation_cards.dart        Equations tab: server equation cards (GET /me/recall?kind=equation; formulas of missed
+                                 questions + saved equations), Again/Hard/Good, offline cache + queued grades
     notes/notes.dart             NCERT chapter notes (server GET /notes?group=, /notes/{topic_id}?lang=; written by
                                  outstagram-server scripts/chapter_notes.py): /notes/:group list with "Save all for offline",
                                  /notes/:group/:topicId reader; files under <docs>/notes/<lang>/. Shown on school tracks only.
