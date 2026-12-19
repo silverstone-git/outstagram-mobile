@@ -267,7 +267,7 @@ monthly schedule later):
   back to one voice + music interludes.
 - **Music interludes:** calm, slightly somber instrumental music between topics (not between every sentence),
   plus an intro and an outro. **Made 2026-12-19** (podcast-music.md §5, `assets/podcast/cues.json`): intro/outro
-  15 s (fade 10-15, speech at 12), interlude_01-03 20 s (fade 15-20, speech at 17), interlude_04 a 2 s sting
+  15 s (fade 10-15; speech at 12 over the intro, none over the outro, which follows the conclusion), interlude_01-03 20 s (fade 15-20, speech at 17), interlude_04 a 2 s sting
   (between two points of one topic), interlude_05 17 s (**always the last interlude, before the conclusion**). They are pre-made once and **bundled as assets** (small, ~6-8
   clips), not generated per episode. Source: the user generates them with Google's music tools on their phone
   from [podcast-music.md](podcast-music.md); we check the terms, normalise the loudness to the voice and trim.

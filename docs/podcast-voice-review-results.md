@@ -46,7 +46,9 @@ No meaning errors anywhere: "not zero", "half of h bar omega" and "twice" surviv
    the same mechanism as the math words.
 2. **Register:** template catalog (§2a) and script prompts use the spoken forms above (Tamil especially: colloquial,
    not literary).
-3. **Pass 2** (only ml/ta/te + the hi fix): re-make the files with the new texts and respellings, and send them
-   **with this brief pasted as the prompt and the file names in the message**, so the scores are anchored.
+3. **Pass 2** (only ml/ta/te + the hi fix): files made 2026-12-19, see podcast-voice-review.md §2b and
+   `data/podcast/p0b-pass2-2026-12-19/PROMPT.txt`. Waiting for the user to run it in Gemini.
+   Finding while making them: the engine reads ക് and ക്ക് identically (byte-identical WAV), so Malayalam
+   respellings must change the sound, not just the virama; B tries the Latin-script English word instead.
 4. **Proposal, needs the user's OK:** until pass 2, offer Bengali; ml/ta/te only after the text fixes, behind an
    "AI voice, beta" note.
