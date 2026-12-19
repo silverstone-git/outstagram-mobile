@@ -41,8 +41,43 @@ void main() {
     expect(s.voiceLocale, 'en-IN');
     expect(s.segments.map((x) => x.kind), ['intro', 'topic', 'topic', 'outro']);
     expect(s.segments[1].parts.map((p) => p.questionId), ['q1', 'q2']);
-    final info = PodcastInfo.fromJson({'id': 'pod_1', 'status': 'ready', 'week_start': '2026-12-14', 'script': _script()});
+    final info = PodcastInfo.fromJson({
+      'id': 'pod_1',
+      'status': 'ready',
+      'week_start': '2026-12-14',
+      'script': _script(),
+    });
     expect(info.script!.title, 'Your week in review');
+  });
+
+  test('read-along: show data (LaTeX) for questions, old manifests still load', () {
+    final j = _script();
+    final seg = (j['segments'] as List)[1] as Map;
+    final parts = seg['parts'] as List;
+    seg['parts'] = <Object>[...parts];
+    (seg['parts'] as List)[0] = <String, dynamic>{
+      ...(parts[0] as Map),
+      'show': <String, dynamic>{
+        'n': 1,
+        'qtype': 'MCQ',
+        'stem': r'Energy of $\hbar\omega$?',
+        'picked': ['0'],
+        'right': [r'$\hbar\omega/2$'],
+        'equations': [
+          {'name': 'levels', 'latex': r'E_n=\hbar\omega(n+\tfrac12)'},
+        ],
+      },
+    };
+    final plans = planChapters(PodcastScript.fromJson(j));
+    final items = plans[1].readAlong;
+    expect(items[0].show, isNull, reason: 'topic line is plain');
+    final q = items[1].show!;
+    expect(q.right.single, contains(r'\hbar'));
+    expect(q.equations.single.latex, startsWith('E_n'));
+    expect(items[2].show, isNull, reason: 'older parts without show fall back to the spoken text');
+    final round = ReadItem.fromJson(items[1].toJson());
+    expect(round.show!.stem, q.stem);
+    expect(ReadItem.fromJson('plain old string').text, 'plain old string');
   });
 
   test('chunks stay under the limit at sentence ends', () {
@@ -62,11 +97,18 @@ void main() {
     final plans = planChapters(PodcastScript.fromJson(_script()));
     expect(plans.map((p) => p.title), ['Intro', 'Quantum Mechanics', 'Optics', 'Wrap-up']);
     final intro = plans[0].steps;
-    expect(intro.first, isA<MusicStep>().having((m) => m.cue, 'cue', 'intro').having((m) => m.underNext, 'under', true));
+    expect(
+      intro.first,
+      isA<MusicStep>().having((m) => m.cue, 'cue', 'intro').having((m) => m.underNext, 'under', true),
+    );
     final qm = plans[1].steps;
     expect((qm.first as MusicStep).cue, 'interlude_01');
     expect((plans[2].steps.first as MusicStep).cue, 'interlude_02');
-    expect(qm.whereType<MusicStep>().where((m) => m.cue == 'interlude_04').length, 1, reason: 'sting between 2 questions');
+    expect(
+      qm.whereType<MusicStep>().where((m) => m.cue == 'interlude_04').length,
+      1,
+      reason: 'sting between 2 questions',
+    );
     expect(qm.whereType<SpeechStep>().length, 3);
     expect(plans[1].readAlong.length, 3);
     final outro = plans[3].steps;

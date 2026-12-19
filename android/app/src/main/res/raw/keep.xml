@@ -1,3 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Resources only referenced by name from Dart (flutter_local_notifications): keep them in shrunk release builds. -->
-<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/ic_stat_streak" />
+<!-- Resources only referenced by name (flutter_local_notifications from Dart; audio_service looks up its notification
+     action icons with getIdentifier): keep them in shrunk release builds. Without audio_service_* every playback
+     state update threw "You must specify an icon resource id to build a CustomAction" and the podcast never played. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/ic_stat_streak,@drawable/audio_service_*" />

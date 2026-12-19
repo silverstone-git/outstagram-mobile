@@ -71,8 +71,7 @@ Int16List silence(int ms, [int rate = episodeRate]) => Int16List(rate * ms ~/ 10
 
 /// Music with speech laid over it from [speechAt] seconds. The music is ducked under the speech
 /// ([duck], fading in over 0.3 s) and the result runs to whichever ends later.
-Int16List mixOver(Int16List music, Int16List speech, double speechAt,
-    {double duck = 0.45, int rate = episodeRate}) {
+Int16List mixOver(Int16List music, Int16List speech, double speechAt, {double duck = 0.45, int rate = episodeRate}) {
   final start = (speechAt * rate).round().clamp(0, music.length);
   final len = math.max(music.length, start + speech.length);
   final out = Int16List(len);

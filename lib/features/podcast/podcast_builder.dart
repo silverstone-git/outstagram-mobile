@@ -84,9 +84,14 @@ class EpisodeChapter {
   final String title;
   final String file; // absolute path
   final double seconds;
-  final List<String> readAlong;
+  final List<ReadItem> readAlong;
 
-  Map<String, dynamic> toJson() => {'title': title, 'file': file.split('/').last, 'seconds': seconds, 'read_along': readAlong};
+  Map<String, dynamic> toJson() => {
+    'title': title,
+    'file': file.split('/').last,
+    'seconds': seconds,
+    'read_along': [for (final r in readAlong) r.toJson()],
+  };
 }
 
 class Episode {
@@ -141,7 +146,7 @@ class Episode {
             title: '${c['title']}',
             file: '${d.path}/${c['file']}',
             seconds: (c['seconds'] as num).toDouble(),
-            readAlong: [for (final t in c['read_along'] as List? ?? const []) '$t'],
+            readAlong: [for (final t in c['read_along'] as List? ?? const []) ReadItem.fromJson(t)],
           ),
       ];
       if (chapters.isEmpty || chapters.any((c) => !File(c.file).existsSync())) return null;
@@ -220,8 +225,10 @@ class PodcastBuilder {
     final vs = (await _voices()).where((v) => _norm(v['locale']) == locale.toLowerCase() && _offline(v)).toList()
       ..sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
     if (vs.isEmpty) throw NoVoiceException(locale);
-    return vs.firstWhere((v) => v['name'] == defaultVoices[locale],
-        orElse: () => vs.firstWhere((v) => '${v['name']}'.endsWith('-local'), orElse: () => vs.first));
+    return vs.firstWhere(
+      (v) => v['name'] == defaultVoices[locale],
+      orElse: () => vs.firstWhere((v) => '${v['name']}'.endsWith('-local'), orElse: () => vs.first),
+    );
   }
 
   Future<Map<String, double>> _cues() async {
@@ -229,7 +236,8 @@ class PodcastBuilder {
     final j = jsonDecode(await rootBundle.loadString('assets/podcast/cues.json')) as Map<String, dynamic>;
     return _speechAt = {
       for (final e in j.entries)
-        e.key: ((e.value as Map)['speech_at_s'] as num?)?.toDouble() ?? ((e.value as Map)['duration_s'] as num).toDouble(),
+        e.key:
+            ((e.value as Map)['speech_at_s'] as num?)?.toDouble() ?? ((e.value as Map)['duration_s'] as num).toDouble(),
     };
   }
 
@@ -268,7 +276,12 @@ class PodcastBuilder {
   }
 
   /// Builds the episode for [info] (its script must be present). [onProgress] gets 0..1.
-  Future<Episode> build(PodcastInfo info, {void Function(double)? onProgress, String? introTitle, String? outroTitle}) async {
+  Future<Episode> build(
+    PodcastInfo info, {
+    void Function(double)? onProgress,
+    String? introTitle,
+    String? outroTitle,
+  }) async {
     final script = info.script!;
     final voice = await pickVoice(script.voiceLocale);
     await _tts.setVoice({'name': '${voice['name']}', 'locale': '${voice['locale']}'});
@@ -278,22 +291,36 @@ class PodcastBuilder {
     final dir = Directory('${(await EpisodeStore.root()).path}/${info.id}');
     if (dir.existsSync()) dir.deleteSync(recursive: true);
     dir.createSync(recursive: true);
-    final total = plans.fold<int>(0, (a, p) => a + p.steps.whereType<SpeechStep>().fold(0, (b, s) => b + s.text.length));
+    final total = plans.fold<int>(
+      0,
+      (a, p) => a + p.steps.whereType<SpeechStep>().fold(0, (b, s) => b + s.text.length),
+    );
     var done = 0;
     onProgress?.call(0);
     final chapters = <EpisodeChapter>[];
     try {
       for (final (i, plan) in plans.indexed) {
-        final samples = await renderChapter(plan, (text) async {
-          final p = await _speak(text, '${dir.path}/tmp.wav');
-          done += text.length;
-          onProgress?.call(total == 0 ? 1 : done / total);
-          return p;
-        }, music, speechAt);
+        final samples = await renderChapter(
+          plan,
+          (text) async {
+            final p = await _speak(text, '${dir.path}/tmp.wav');
+            done += text.length;
+            onProgress?.call(total == 0 ? 1 : done / total);
+            return p;
+          },
+          music,
+          speechAt,
+        );
         final file = '${dir.path}/ch_${i.toString().padLeft(2, '0')}.wav';
         await File(file).writeAsBytes(writeWav(samples), flush: true);
-        chapters.add(EpisodeChapter(title: plan.title, file: file, seconds: samples.length / episodeRate,
-            readAlong: plan.readAlong));
+        chapters.add(
+          EpisodeChapter(
+            title: plan.title,
+            file: file,
+            seconds: samples.length / episodeRate,
+            readAlong: plan.readAlong,
+          ),
+        );
       }
       final ep = Episode(
         id: info.id,

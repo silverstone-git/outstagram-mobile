@@ -17,19 +17,64 @@ class PodcastSegment {
     kind: '${j['kind'] ?? 'topic'}',
     text: '${j['text'] ?? ''}',
     topic: j['topic'] as String?,
-    parts: [for (final p in (j['parts'] as List? ?? const [])) PodcastPart.fromJson(Map<String, dynamic>.from(p as Map))],
+    parts: [
+      for (final p in (j['parts'] as List? ?? const [])) PodcastPart.fromJson(Map<String, dynamic>.from(p as Map)),
+    ],
   );
 }
 
 class PodcastPart {
-  PodcastPart({required this.text, this.questionId, this.kind = 'question'});
+  PodcastPart({required this.text, this.questionId, this.kind = 'question', this.show});
 
   final String kind;
-  final String text;
+  final String text; // spoken (maths in words); only for TTS
   final String? questionId;
+  final QuestionShow? show; // what the screen shows (original Markdown + LaTeX); null on older scripts
 
-  factory PodcastPart.fromJson(Map<String, dynamic> j) =>
-      PodcastPart(kind: '${j['kind'] ?? 'question'}', text: '${j['text'] ?? ''}', questionId: j['question_id'] as String?);
+  factory PodcastPart.fromJson(Map<String, dynamic> j) => PodcastPart(
+    kind: '${j['kind'] ?? 'question'}',
+    text: '${j['text'] ?? ''}',
+    questionId: j['question_id'] as String?,
+    show: j['show'] is Map ? QuestionShow.fromJson(Map<String, dynamic>.from(j['show'] as Map)) : null,
+  );
+}
+
+/// A question as the read-along shows it (server `show_part`): rendered with MathText, never spoken.
+class QuestionShow {
+  QuestionShow(this.raw);
+  final Map<String, dynamic> raw;
+
+  factory QuestionShow.fromJson(Map<String, dynamic> j) => QuestionShow(j);
+
+  int get n => (raw['n'] as num?)?.toInt() ?? 0;
+  bool get isNat => '${raw['qtype'] ?? ''}'.toUpperCase() == 'NAT';
+  String get stem => '${raw['stem'] ?? ''}';
+  List<String> get picked => [for (final t in raw['picked'] as List? ?? const []) '$t'];
+  String? get pickedValue => raw['picked_value']?.toString();
+  List<String> get right => [for (final t in raw['right'] as List? ?? const []) '$t'];
+  String? get misconception => raw['misconception'] as String?;
+  String get explanation => '${raw['explanation'] ?? ''}';
+  List<({String name, String latex})> get equations => [
+    for (final e in raw['equations'] as List? ?? const [])
+      if (e is Map && '${e['latex'] ?? ''}'.isNotEmpty) (name: '${e['name'] ?? ''}', latex: '${e['latex']}'),
+  ];
+}
+
+/// One block of a chapter's read-along: a spoken line (intro, topic, outro) or a question with its [show] data.
+class ReadItem {
+  const ReadItem(this.text, {this.show});
+  final String text;
+  final QuestionShow? show;
+
+  Map<String, dynamic> toJson() => {'text': text, if (show != null) 'show': show!.raw};
+
+  /// Manifests before 2026-12-19 stored plain strings.
+  static ReadItem fromJson(Object? j) => j is Map
+      ? ReadItem(
+          '${j['text'] ?? ''}',
+          show: j['show'] is Map ? QuestionShow.fromJson(Map<String, dynamic>.from(j['show'] as Map)) : null,
+        )
+      : ReadItem('${j ?? ''}');
 }
 
 class PodcastScript {
@@ -56,7 +101,8 @@ class PodcastScript {
     estSeconds: (j['est_seconds'] as num?)?.toInt() ?? 0,
     questions: (j['questions'] as num?)?.toInt() ?? 0,
     segments: [
-      for (final s in (j['segments'] as List? ?? const [])) PodcastSegment.fromJson(Map<String, dynamic>.from(s as Map)),
+      for (final s in (j['segments'] as List? ?? const []))
+        PodcastSegment.fromJson(Map<String, dynamic>.from(s as Map)),
     ],
   );
 }
@@ -108,7 +154,7 @@ class ChapterPlan {
 
   final String title;
   final List<PlanStep> steps;
-  final List<String> readAlong; // the texts shown while this chapter plays
+  final List<ReadItem> readAlong; // what the screen shows while this chapter plays
 }
 
 /// Google TTS hangs over 4000 chars (podcast-p0.md "Input length limit"): split at sentence ends, ≤ [max] chars.
@@ -159,18 +205,26 @@ List<ChapterPlan> planChapters(PodcastScript s, {String introTitle = 'Intro', St
   for (final seg in s.segments) {
     switch (seg.kind) {
       case 'intro':
-        out.add(ChapterPlan(
-          title: introTitle,
-          steps: [const MusicStep('intro', underNext: true), ...speech(seg.text)],
-          readAlong: [seg.text],
-        ));
+        out.add(
+          ChapterPlan(
+            title: introTitle,
+            steps: [const MusicStep('intro', underNext: true), ...speech(seg.text)],
+            readAlong: [ReadItem(seg.text)],
+          ),
+        );
       case 'outro':
-        out.add(ChapterPlan(
-          title: outroTitle,
-          steps: [const MusicStep('interlude_05', underNext: true), ...speech(seg.text), const PauseStep(600),
-            const MusicStep('outro')],
-          readAlong: [seg.text],
-        ));
+        out.add(
+          ChapterPlan(
+            title: outroTitle,
+            steps: [
+              const MusicStep('interlude_05', underNext: true),
+              ...speech(seg.text),
+              const PauseStep(600),
+              const MusicStep('outro'),
+            ],
+            readAlong: [ReadItem(seg.text)],
+          ),
+        );
       default:
         final steps = <PlanStep>[MusicStep(_interludes[topicNo % _interludes.length], underNext: true)];
         steps.addAll(speech(seg.text));
@@ -178,11 +232,16 @@ List<ChapterPlan> planChapters(PodcastScript s, {String introTitle = 'Intro', St
           steps.add(j == 0 ? const PauseStep(500) : const MusicStep('interlude_04'));
           steps.addAll(speech(p.text));
         }
-        out.add(ChapterPlan(
-          title: seg.topic?.trim().isNotEmpty == true ? seg.topic!.trim() : 'Topic ${topicNo + 1}',
-          steps: steps,
-          readAlong: [seg.text, for (final p in seg.parts) p.text],
-        ));
+        out.add(
+          ChapterPlan(
+            title: seg.topic?.trim().isNotEmpty == true ? seg.topic!.trim() : 'Topic ${topicNo + 1}',
+            steps: steps,
+            readAlong: [
+              ReadItem(seg.text),
+              for (final p in seg.parts) ReadItem(p.text, show: p.show),
+            ],
+          ),
+        );
         topicNo++;
     }
   }
