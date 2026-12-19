@@ -159,9 +159,10 @@ lib/
                                  cleared on account change. Pending (offline) attempts have ids `pending:<micros>`;
                                  every upload sends a `client_id` UUID (server dedupes repeats, outstagram#56)
       flashcards.dart            /exams/flashcards (tabs Questions | Equations): wrong answers from AttemptStore as Leitner cards (1/3/7/14/30 days),
-      equation_cards.dart        Equations tab: server equation cards (GET /me/recall?kind=equation), Again/Hard/Good, offline cache + queue,
                                  progress in prefs `flashcards_v1`; works offline; explanations in the explain language
                                  (QuestionTextStore)
+      equation_cards.dart        Equations tab: server equation cards (GET /me/recall?kind=equation; formulas of missed
+                                 questions + saved equations), Again/Hard/Good, offline cache + queued grades
     notes/notes.dart             NCERT chapter notes (server GET /notes?group=, /notes/{topic_id}?lang=; written by
                                  outstagram-server scripts/chapter_notes.py): /notes/:group list with "Save all for offline",
                                  /notes/:group/:topicId reader; files under <docs>/notes/<lang>/. Shown on school tracks only.
