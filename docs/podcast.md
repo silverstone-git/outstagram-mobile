@@ -98,9 +98,11 @@ Languages (voice choice, user 2026-12-19): **English uses an en-IN voice. Hingli
 reading Devanagari text.** The user found `hi-IN` on romanized Hinglish slightly better than `en-IN`, and the
 Devanagari sample the best of all. So Hinglish scripts are written in romanized Hinglish (as shown on screen)
 and **transliterated to Devanagari for speech only**, keeping English technical words as they sound
-("हार्मोनिक ऑसिलेटर", "ज़ीरो पॉइंट एनर्जी"). Hindi scripts are Devanagari already. Malayalam, Tamil, Telugu, Bengali
-and the rest wait for the outside voice review ([podcast-voice-review.md](podcast-voice-review.md)) before they
-are offered.
+("हार्मोनिक ऑसिलेटर", "ज़ीरो पॉइंट एनर्जी"). Hindi scripts are Devanagari already. **Bengali, Malayalam, Tamil and Telugu are released** (user,
+2026-12-19) after two outside review passes, with the fixes in
+[podcast-voice-review-results.md](podcast-voice-review-results.md) and an "AI voice, beta" note. Key speech-text
+rule from the review: an English technical term the voice mangles goes **in Latin letters** inside the native
+sentence. The other languages wait for a review.
 
 New plan limits in lib/plans.py (env-overridable like the rest): `podcast_custom_per_day`,
 `podcast_max_minutes` (custom only), `podcast_model` (`template` / `light` / `heavy`), `podcast_two_voice` (bool).
