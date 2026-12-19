@@ -1,0 +1,72 @@
+{
+ "intro": {
+  "file": "intro.ogg",
+  "source": "intro.mp3 0-15s",
+  "duration_s": 15.0,
+  "fade_in_s": 0.0,
+  "fade_out_from_s": 10.0,
+  "speech_at_s": 12.0,
+  "input_lufs": -16.35,
+  "bytes": 126127
+ },
+ "outro": {
+  "file": "outro.ogg",
+  "source": "outro.mp3 0-15s",
+  "duration_s": 15.0,
+  "fade_in_s": 0.0,
+  "fade_out_from_s": 10.0,
+  "speech_at_s": 12.0,
+  "input_lufs": -15.62,
+  "bytes": 131439
+ },
+ "interlude_01": {
+  "file": "interlude_01.ogg",
+  "source": "interlude_01.mp3 0-20s",
+  "duration_s": 20.0,
+  "fade_in_s": 0.0,
+  "fade_out_from_s": 15.0,
+  "speech_at_s": 17.0,
+  "input_lufs": -15.67,
+  "bytes": 180569
+ },
+ "interlude_02": {
+  "file": "interlude_02.ogg",
+  "source": "interlude_02.mp3 0-20s",
+  "duration_s": 20.0,
+  "fade_in_s": 0.0,
+  "fade_out_from_s": 15.0,
+  "speech_at_s": 17.0,
+  "input_lufs": -17.12,
+  "bytes": 171680
+ },
+ "interlude_03": {
+  "file": "interlude_03.ogg",
+  "source": "interlude_03.mp3 0-20s",
+  "duration_s": 20.0,
+  "fade_in_s": 0.0,
+  "fade_out_from_s": 15.0,
+  "speech_at_s": 17.0,
+  "input_lufs": -15.41,
+  "bytes": 173216
+ },
+ "interlude_04": {
+  "file": "interlude_04.ogg",
+  "source": "interlude_01.mp3 29-31s",
+  "duration_s": 2.0,
+  "fade_in_s": 0.15,
+  "fade_out_from_s": 1.0,
+  "speech_at_s": 2.0,
+  "input_lufs": -20.73,
+  "bytes": 20599
+ },
+ "interlude_05": {
+  "file": "interlude_05.ogg",
+  "source": "interlude_03.mp3 38-55s",
+  "duration_s": 17.0,
+  "fade_in_s": 0.5,
+  "fade_out_from_s": 12.0,
+  "speech_at_s": 14.0,
+  "input_lufs": -15.73,
+  "bytes": 154823
+ }
+}

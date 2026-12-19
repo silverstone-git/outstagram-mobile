@@ -1,5 +1,10 @@
-// Podcast P0 spike (outstagram_mobile/docs/podcast.md §6). Throwaway: measures flutter_tts synthesizeToFile on
-// every installed engine, writes <app docs>/report.json, then offers playback through just_audio_background.
+// Podcast P0b spike (outstagram_mobile/docs/podcast.md §6, podcast-p0.md). Throwaway debug app com.cyto.ttsspike.
+// Google TTS only (P0 showed Samsung TTS is hidden from apps). On launch it:
+//  - counts offline/online voices for every Indian locale (decides two voices vs music per language, D4);
+//  - makes the voice-review files of podcast-voice-review.md §2 (ml/ta/te/bn recap + Hinglish in Devanagari);
+//  - makes one file per *local* en-IN and hi-IN voice, so the user can pick the two-voice pair by ear;
+//  - writes <app docs>/spike/report.json.
+// Buttons play through just_audio_background as one playlist, to check lock-screen previous/next (§5c).
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -10,30 +15,31 @@ import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:path_provider/path_provider.dart';
 
-const texts = {
-  // ~140 words of plain English recap prose
-  'en_recap':
-      'Welcome to your weekly recap. This week you answered forty two questions, and three topics gave you the most '
-      'trouble. Let us start with the harmonic oscillator. Twice you took the ground state energy to be zero. '
-      'Remember that a quantum oscillator can never sit perfectly still. Its lowest energy is half of h bar omega, '
-      'and this is called the zero point energy. Next, image charges. In two questions you picked the option with '
-      'the wrong sign. The image of a positive charge in a grounded conducting plane is negative, and it sits at '
-      'the same distance behind the plane. Finally, the monatomic chain. The force on each atom depends on how far '
-      'it is stretched from both neighbours, so the equation has u s plus one, plus u s minus one, minus two u s. '
-      'Pause now and try to say that equation out loud. Well done for sticking with it this week.',
-  'hinglish':
-      'Is hafte tumne harmonic oscillator mein do baar galti ki. Ground state energy zero nahi hoti, woh half h bar '
-      'omega hoti hai. Isko zero point energy kehte hain. Agli baar yaad rakhna!',
-  'hindi_deva':
-      'इस हफ्ते तुमने हार्मोनिक ऑसिलेटर में दो बार गलती की। ग्राउंड स्टेट ऊर्जा शून्य नहीं होती, वह आधा एच बार ओमेगा होती है।',
-  'math_words':
-      'E equals m c squared. The integral from zero to infinity of e to the minus x d x equals one. '
-      'Psi of x equals A sine k x. Three times ten to the eight metres per second. x naught, x dot, x double dot, n hat.',
-  'math_raw': r'E = mc^2, \frac{\hbar\omega}{2}, x_0, \psi(x)',
+// Exact reference texts from podcast-voice-review.md §2. Keep them identical to the brief.
+const review = {
+  'ml-IN': ('recap_ml',
+      'ഈ ആഴ്ച നീ ഹാർമോണിക് ഓസിലേറ്ററിൽ രണ്ടു തവണ തെറ്റു വരുത്തി. ഗ്രൗണ്ട് സ്റ്റേറ്റ് എനർജി പൂജ്യമല്ല, അത് എച്ച് ബാർ ഒമേഗയുടെ പകുതിയാണ്. ഇതിനെ സീറോ പോയിന്റ് എനർജി എന്നു വിളിക്കുന്നു. അടുത്ത തവണ ഓർക്കണേ!'),
+  'ta-IN': ('recap_ta',
+      'இந்த வாரம் நீ ஹார்மோனிக் ஆசிலேட்டரில் இரண்டு முறை தவறு செய்தாய். கிரவுண்ட் ஸ்டேட் எனர்ஜி பூஜ்ஜியம் அல்ல, அது எச் பார் ஒமேகாவில் பாதி. இதை ஜீரோ பாயிண்ட் எனர்ஜி என்று சொல்வார்கள். அடுத்த முறை நினைவில் வை!'),
+  'te-IN': ('recap_te',
+      'ఈ వారం నువ్వు హార్మోనిక్ ఆసిలేటర్‌లో రెండుసార్లు తప్పు చేశావు. గ్రౌండ్ స్టేట్ ఎనర్జీ సున్నా కాదు, అది హెచ్ బార్ ఒమేగాలో సగం. దీన్ని జీరో పాయింట్ ఎనర్జీ అంటారు. తర్వాతిసారి గుర్తుంచుకో!'),
+  'bn-IN': ('recap_bn',
+      'এই সপ্তাহে তুমি হারমোনিক অসিলেটরে দুবার ভুল করেছ। গ্রাউন্ড স্টেট এনার্জি শূন্য নয়, এটা এইচ বার ওমেগার অর্ধেক। একে জিরো পয়েন্ট এনার্জি বলে। পরের বার মনে রেখো!'),
+  'hi-IN': ('hinglish_deva',
+      'इस हफ्ते तुमने हार्मोनिक ऑसिलेटर में दो बार गलती की। ग्राउंड स्टेट एनर्जी ज़ीरो नहीं होती, वह हाफ़ एच बार ओमेगा होती है। इसको ज़ीरो पॉइंट एनर्जी कहते हैं। अगली बार याद रखना!'),
 };
 
+// Two-voice pairing: every local voice reads the same lines (host A / host B style).
+const pairText = {
+  'en-IN': 'Welcome back! This week the harmonic oscillator tripped you up twice. '
+      'Here is the fix: the ground state energy is not zero. It is half of h bar omega.',
+  'hi-IN': 'वेलकम बैक! इस हफ्ते हार्मोनिक ऑसिलेटर ने तुम्हें दो बार उलझाया। '
+      'सही बात यह है: ग्राउंड स्टेट एनर्जी ज़ीरो नहीं होती, वह हाफ़ एच बार ओमेगा होती है।',
+};
+
+const indian = ['as-IN', 'bn-IN', 'en-IN', 'gu-IN', 'hi-IN', 'kn-IN', 'ml-IN', 'mr-IN', 'or-IN', 'pa-IN', 'ta-IN', 'te-IN', 'ur-IN'];
+
 late Directory out;
-final log = <String>[];
 final report = <String, dynamic>{};
 
 Future<void> main() async {
@@ -46,10 +52,9 @@ Future<void> main() async {
   runApp(const MaterialApp(home: Spike()));
 }
 
-({double seconds, int rate, int bits, int channels}) wavInfo(File f) {
+({double seconds, int rate}) wavInfo(File f) {
   final b = ByteData.sublistView(f.readAsBytesSync());
-  final channels = b.getUint16(22, Endian.little), rate = b.getUint32(24, Endian.little);
-  final byteRate = b.getUint32(28, Endian.little), bits = b.getUint16(34, Endian.little);
+  final rate = b.getUint32(24, Endian.little), byteRate = b.getUint32(28, Endian.little);
   var o = 12, dataLen = 0;
   while (o + 8 <= b.lengthInBytes) {
     final id = String.fromCharCodes(b.buffer.asUint8List(b.offsetInBytes + o, 4));
@@ -57,8 +62,11 @@ Future<void> main() async {
     if (id == 'data') { dataLen = len == 0 || len > b.lengthInBytes ? b.lengthInBytes - o - 8 : len; break; }
     o += 8 + len;
   }
-  return (seconds: dataLen / byteRate, rate: rate, bits: bits, channels: channels);
+  return (seconds: dataLen / byteRate, rate: rate);
 }
+
+String norm(Object? l) => '$l'.toLowerCase().replaceAll('_', '-');
+bool offline(Map v) => '${v['network_required']}' != '1' && '${v['network_required']}' != 'true';
 
 class Spike extends StatefulWidget {
   const Spike({super.key});
@@ -70,6 +78,7 @@ class _SpikeState extends State<Spike> {
   final tts = FlutterTts();
   final player = AudioPlayer();
   final files = <String>[];
+  final log = <String>[];
   String status = 'running…';
 
   void say(String s) { debugPrint('SPIKE $s'); setState(() => log.add(s)); }
@@ -86,87 +95,81 @@ class _SpikeState extends State<Spike> {
     return [];
   }
 
+  Future<void> synth(Map v, String text, String name, List<Map> runs) async {
+    await tts.setVoice({'name': '${v['name']}', 'locale': '${v['locale']}'});
+    await tts.setSpeechRate(0.5); // flutter_tts Android: 0.5 = engine rate 1.0
+    final path = '${out.path}/$name.wav';
+    final sw = Stopwatch()..start();
+    final r = await tts.synthesizeToFile(text, path, true)
+        .timeout(const Duration(seconds: 60), onTimeout: () => 'timeout');
+    sw.stop();
+    await Future.delayed(const Duration(milliseconds: 300));
+    final f = File(path);
+    if (!f.existsSync() || f.lengthSync() < 100) {
+      runs.add({'file': '$name.wav', 'voice': v['name'], 'result': '$r', 'error': 'no file'});
+      say('$name: NO FILE (r=$r)');
+      return;
+    }
+    final w = wavInfo(f);
+    final words = text.split(RegExp(r'\s+')).length;
+    runs.add({
+      'file': '$name.wav', 'voice': v['name'], 'locale': v['locale'], 'network_required': v['network_required'],
+      'chars': text.length, 'words': words, 'synth_ms': sw.elapsedMilliseconds,
+      'audio_s': double.parse(w.seconds.toStringAsFixed(2)),
+      'rtf': double.parse((sw.elapsedMilliseconds / 1000 / w.seconds).toStringAsFixed(3)),
+      'wpm': double.parse((words / w.seconds * 60).toStringAsFixed(1)), 'bytes': f.lengthSync(), 'sample_rate': w.rate,
+    });
+    files.add(path);
+    say('$name: ${w.seconds.toStringAsFixed(1)}s in ${sw.elapsedMilliseconds}ms');
+  }
+
   Future<void> run() async {
     try {
       await tts.awaitSynthCompletion(true);
-      final listed = ((await tts.getEngines) as List).cast<String>();
-      report['listed_engines'] = listed;
-      final engines = {...listed, 'com.samsung.SMT'}.toList();
+      report['engines'] = await tts.getEngines;
       report['default_engine'] = await tts.getDefaultEngine;
-      report['engines'] = engines;
-      say('engines $engines default ${report['default_engine']}');
-      final per = <String, dynamic>{};
-      for (final e in engines) {
-        say('engine $e: setEngine ${await tts.setEngine(e)}');
-        await Future.delayed(const Duration(seconds: 2));
-        final vs = await voices();
-        final maxLen = await tts.getMaxSpeechInputLength;
-        final langs = <String>{for (final v in vs) '${v['locale']}'};
-        bool offline(Map v) => '${v['network_required']}' != '1' && '${v['network_required']}' != 'true';
-        String? pick(String loc) {
-          final c = vs.where((v) => '${v['locale']}'.toLowerCase().replaceAll('_', '-') == loc.toLowerCase()).toList();
-          final off = c.where(offline).toList();
-          return off.isNotEmpty ? '${off.first['name']}' : (c.isNotEmpty ? '${c.first['name']}' : null);
-        }
-        final rel = vs.where((v) => RegExp(r'^(en|hi)', caseSensitive: false).hasMatch('${v['locale']}')).toList();
-        final info = <String, dynamic>{
-          'max_input_length': maxLen,
-          'voice_count': vs.length,
-          'locales': langs.toList()..sort(),
-          'en_hi_voices': [for (final v in rel) {'name': v['name'], 'locale': v['locale'], 'network_required': v['network_required'], 'quality': v['quality'], 'latency': v['latency']}],
-          'runs': <Map>[],
+      await tts.setEngine('com.google.android.tts');
+      await Future.delayed(const Duration(seconds: 2));
+      final vs = await voices();
+      report['voice_count'] = vs.length;
+      report['max_input_length'] = await tts.getMaxSpeechInputLength;
+      // Voice inventory per Indian locale.
+      final inv = <String, dynamic>{};
+      for (final loc in indian) {
+        final c = vs.where((v) => norm(v['locale']) == loc.toLowerCase()).toList();
+        final off = c.where(offline).toList();
+        inv[loc] = {
+          'total': c.length,
+          'offline': off.length,
+          'offline_local_voices': [for (final v in off) if ('${v['name']}'.endsWith('-local')) '${v['name']}'],
+          'offline_names': [for (final v in off) '${v['name']}'],
+          'online_names': [for (final v in c.where((v) => !offline(v))) '${v['name']}'],
+          'is_language_available': await tts.isLanguageAvailable(loc),
+          'is_language_installed': await tts.isLanguageInstalled(loc),
         };
-        say('$e: ${vs.length} voices, maxLen $maxLen, en/hi ${rel.length}');
-        final plan = <(String, String?, List<String>)>[
-          ('en-IN', pick('en-IN'), ['en_recap', 'hinglish', 'math_words', 'math_raw']),
-          ('hi-IN', pick('hi-IN'), ['hinglish', 'hindi_deva']),
-          ('en-US', pick('en-US'), ['en_recap']),
-        ];
-        for (final (loc, name, keys) in plan) {
-          if (name == null) { say('$e: no $loc voice'); continue; }
-          final v = vs.firstWhere((x) => '${x['name']}' == name);
-          await tts.setVoice({'name': name, 'locale': '${v['locale']}'});
-          await tts.setSpeechRate(0.5); // flutter_tts Android: 0.5 = engine rate 1.0
-          for (final k in keys) {
-            final short = e.split('.').last;
-            final path = '${out.path}/${short}_${loc}_$k.wav';
-            final sw = Stopwatch()..start();
-            final r = await tts.synthesizeToFile(texts[k]!, path, true).timeout(const Duration(seconds: 60), onTimeout: () => 'timeout');
-            sw.stop();
-            final f = File(path);
-            await Future.delayed(const Duration(milliseconds: 300));
-            if (!f.existsSync() || f.lengthSync() < 100) {
-              info['runs'].add({'locale': loc, 'voice': name, 'text': k, 'result': r, 'error': 'no file'});
-              say('$short $loc $k: NO FILE (r=$r)');
-              continue;
-            }
-            final w = wavInfo(f);
-            final words = texts[k]!.split(RegExp(r'\s+')).length;
-            final run = {
-              'locale': loc, 'voice': name, 'network_required': v['network_required'], 'text': k, 'words': words,
-              'synth_ms': sw.elapsedMilliseconds, 'audio_s': double.parse(w.seconds.toStringAsFixed(2)),
-              'rtf': double.parse((sw.elapsedMilliseconds / 1000 / w.seconds).toStringAsFixed(3)),
-              'wpm': double.parse((words / w.seconds * 60).toStringAsFixed(1)),
-              'bytes': f.lengthSync(), 'mb_per_min': double.parse((f.lengthSync() / w.seconds * 60 / 1e6).toStringAsFixed(2)),
-              'sample_rate': w.rate, 'bits': w.bits, 'channels': w.channels,
-            };
-            info['runs'].add(run);
-            files.add(path);
-            say('$short $loc $k: ${run['audio_s']}s audio in ${run['synth_ms']}ms (rtf ${run['rtf']}, ${run['wpm']} wpm, ${run['sample_rate']}Hz)');
-          }
-        }
-        // long input: what happens just over the limit
-        if (maxLen is int && maxLen > 0 && maxLen < 20000) {
-          final long = List.filled((maxLen ~/ 50) + 4, 'This sentence is filler text for the limit test. ').join();
-          final path = '${out.path}/${e.split('.').last}_overlimit.wav';
-          final r = await tts.synthesizeToFile(long, path, true).timeout(const Duration(seconds: 20), onTimeout: () => 'timeout');
-          info['over_limit'] = {'chars': long.length, 'result': r, 'file': File(path).existsSync() ? File(path).lengthSync() : 0};
-        }
-        per[e] = info;
+        say('$loc: ${c.length} voices, ${off.length} offline');
       }
-      report['per_engine'] = per;
+      report['indian_locales'] = inv;
+      final runs = <Map>[];
+      // Voice review files (one local voice each, the first by name, as in P0).
+      for (final e in review.entries) {
+        final c = vs.where((v) => norm(v['locale']) == e.key.toLowerCase() && offline(v) && '${v['name']}'.endsWith('-local')).toList()
+          ..sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
+        if (c.isEmpty) { say('${e.key}: no local voice'); runs.add({'file': 'tts_${e.key}_${e.value.$1}.wav', 'error': 'no local voice'}); continue; }
+        await synth(c.first, e.value.$2, 'tts_${e.key}_${e.value.$1}', runs);
+      }
+      // Pairing files: every local voice of en-IN and hi-IN.
+      for (final e in pairText.entries) {
+        final c = vs.where((v) => norm(v['locale']) == e.key.toLowerCase() && offline(v) && '${v['name']}'.endsWith('-local')).toList()
+          ..sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
+        for (final v in c) {
+          final id = '${v['name']}'.split('-x-').last.replaceAll('-local', '');
+          await synth(v, e.value, 'pair_${e.key}_$id', runs);
+        }
+      }
+      report['runs'] = runs;
       File('${out.path}/report.json').writeAsStringSync(const JsonEncoder.withIndent(' ').convert(report));
-      setState(() => status = 'done: ${out.path}/report.json');
+      setState(() => status = 'done: ${files.length} files');
       say('REPORT WRITTEN');
     } catch (e, s) {
       say('ERROR $e\n$s');
@@ -174,12 +177,11 @@ class _SpikeState extends State<Spike> {
     }
   }
 
-  Future<void> playAll() async {
-    final src = ConcatenatingAudioSource(children: [
-      for (final (i, f) in files.indexed)
-        AudioSource.file(f, tag: MediaItem(id: '$i', title: f.split('/').last, album: 'TTS spike')),
-    ]);
-    await player.setAudioSource(src);
+  Future<void> playList(List<String> fs) async {
+    await player.setAudioSource(ConcatenatingAudioSource(children: [
+      for (final (i, f) in fs.indexed)
+        AudioSource.file(f, tag: MediaItem(id: '$i', title: f.split('/').last, album: 'TTS spike P0b')),
+    ]));
     player.play();
   }
 
@@ -187,15 +189,18 @@ class _SpikeState extends State<Spike> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(status, style: const TextStyle(fontSize: 13))),
         body: ListView(padding: const EdgeInsets.all(12), children: [
-          Row(children: [
-            ElevatedButton(key: const Key('play-all'), onPressed: files.isEmpty ? null : playAll, child: const Text('Play all')),
-            const SizedBox(width: 8),
+          Wrap(spacing: 8, children: [
+            ElevatedButton(key: const Key('play-all'), onPressed: files.isEmpty ? null : () => playList(files), child: const Text('Play all')),
+            ElevatedButton(onPressed: files.isEmpty ? null : () => playList(files.where((f) => f.contains('pair_en-IN')).toList()), child: const Text('en-IN voices')),
+            ElevatedButton(onPressed: files.isEmpty ? null : () => playList(files.where((f) => f.contains('pair_hi-IN')).toList()), child: const Text('hi-IN voices')),
+            ElevatedButton(onPressed: player.seekToPrevious, child: const Text('Prev')),
+            ElevatedButton(onPressed: player.seekToNext, child: const Text('Next')),
             ElevatedButton(onPressed: player.stop, child: const Text('Stop')),
           ]),
-          for (final f in files)
+          for (final (i, f) in files.indexed)
             ListTile(dense: true, title: Text(f.split('/').last), onTap: () async {
-              await player.setAudioSource(AudioSource.file(f, tag: MediaItem(id: f, title: f.split('/').last)));
-              player.play();
+              await playList(files);
+              await player.seek(Duration.zero, index: i);
             }),
           const Divider(),
           for (final l in log) Text(l, style: const TextStyle(fontSize: 11)),

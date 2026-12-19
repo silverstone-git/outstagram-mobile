@@ -127,11 +127,68 @@ apply the manifest and MainActivity changes listed under "Manifest" below.
    buttons.** P1 must add previous/next topic (podcast.md §5c).
 4. English: "working alright on the speaker, with good accent, even in screen off state".
 
+## P0b run 1 (2026-12-19 afternoon, same S22, Google TTS only)
+
+Spike rewritten for P0b (same file, `tool/spikes/podcast_tts_spike.dart`; Samsung dropped). Files + `report.json`
+are in the workspace at `data/podcast/p0b-2026-12-19/` (not in git). File names match podcast-voice-review.md §2.
+
+**Voices per Indian locale** (Google TTS; "offline" = `network_required` 0, which includes one `xx-IN-language`
+entry per locale, so local voices = offline - 1):
+
+| Locale | total | offline | `*-local` voices | `isLanguageInstalled` |
+|---|---|---|---|---|
+| en-IN | 9 | 5 | ena, enc, end, ene | true |
+| hi-IN | 9 | 5 | hia, hic, hid, hie | true |
+| pa-IN | 9 | 5 | pac, pad, pae, pag | false |
+| mr-IN | 7 | 4 | mra, mrc, mrd | false |
+| bn-IN | 5 | 3 | bnc, bnd | false |
+| gu-IN | 5 | 3 | guc, gud | false |
+| kn-IN | 5 | 3 | knc, knd | false |
+| ml-IN | 5 | 3 | mlc, mle | false |
+| ta-IN | 5 | 3 | tac, tad | true |
+| te-IN | 5 | 3 | tee, teg | false |
+| ur-IN | 5 | 3 | urb, urc | false |
+| as-IN | 2 | 2 | `as-in-x-end-local` (1) | false |
+| or-IN | 2 | 2 | `or-in-x-end-local` (1) | false |
+
+- **D4 consequence:** every Indian locale except Assamese and Odia lists at least 2 local voices, so two voices are
+  possible wherever the voice review passes. as-IN and or-IN would get one voice + music. (The as/or "end" voice
+  name suggests a re-used model; not listened to.)
+- **Caveat:** `isLanguageInstalled` is false for ml/te/bn (and others), yet synthesis wrote full files. Either the
+  flag is unreliable or the engine fetched voice data over the network. Re-run with the spike's own network cut
+  (`cmd connectivity set-package-networking-enabled false com.cyto.ttsspike`): all 13 files again, same lengths.
+  **That doesn't prove the voices are offline**, because synthesis runs in Google's TTS process
+  (`com.google.android.tts`), whose network stayed on. Third run with **both** cut and the TTS service
+  force-stopped first: all 13 files again, same lengths, same speed. **All of ml/ta/te/bn/en/hi synthesise
+  offline on this phone; `isLanguageInstalled` is unreliable, so P1 must not gate on it.** (Restored afterwards.)
+
+**Synthesis** (rate 0.5 = engine 1.0):
+
+| File | Voice | Words | Audio | WPM | RTF |
+|---|---|---|---|---|---|
+| tts_ml-IN_recap_ml.wav | ml-in-x-mlc-local | 27 | 11.3 s | 143 | 0.15 |
+| tts_ta-IN_recap_ta.wav | ta-in-x-tac-local | 29 | 14.2 s | 123 | 0.075 |
+| tts_te-IN_recap_te.wav | te-in-x-tee-local | 25 | 13.9 s | 108 | 0.075 |
+| tts_bn-IN_recap_bn.wav | bn-in-x-bnc-local | 27 | 11.8 s | 138 | 0.069 |
+| tts_hi-IN_hinglish_deva.wav | hi-in-x-hia-local | 33 | 13.7 s | 144 | 0.14 |
+| pair_en-IN_{ena,enc,end,ene}.wav | en-IN locals | 29 | 9.3-10.9 s | 159-188 (end fastest) | ~0.045 |
+| pair_hi-IN_{hia,hic,hid,hie}.wav | hi-IN locals | 28 | 9.6-11.8 s | 142-176 (hia slowest) | ~0.043 |
+
+- Word counts in agglutinative scripts (ta/te/ml) undercount speech, so their "wpm" is not comparable to English;
+  use **characters per second** for the word budget there (P1).
+- The voices of one locale differ in speed by up to ~20% at the same rate: two-voice episodes should even out the
+  rate per voice, or the change of speaker will sound like a change of tempo.
+- First synthesis after a voice switch is the slowest (RTF 0.14-0.15 for ml and hia); still ~7x faster than playback.
+
+**User by ear (2026-12-19):** two-voice pairs **en-IN `ena` + `ene`, hi-IN `hic` + `hid`** (podcast.md §5c).
+**Lock screen with a playlist ("Play all"): previous/next show and work** (P0's missing buttons came from
+playing single files). Outside review pass 1: [podcast-voice-review-results.md](podcast-voice-review-results.md).
+
 ## Still open after P0
 
 1. ~~en-IN vs hi-IN voice for romanized Hinglish~~: decided, hi-IN reading Devanagari (see above).
-2. Offline voice availability for ml-IN, ta-IN, te-IN and bn-IN (our other languages).
-3. Lock screen tried by the user (pause/stop OK, no previous/next). A real Bluetooth headset is still untried.
+2. ~~Offline voice availability for ml-IN, ta-IN, te-IN and bn-IN~~: offline confirmed (P0b run 1, Google TTS network cut).
+3. ~~Lock screen previous/next~~: works with a playlist (P0b). A real Bluetooth headset is still untried.
 4. An old or low-end phone for the podcast.md §5b thresholds (none tried).
 5. How the speaking rate (0.75-2x in the player) interacts with synthesis: synthesise at 1.0 and change playback
    speed in just_audio (recommended; no re-synthesis), or synthesise at the chosen rate.
