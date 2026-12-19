@@ -15,7 +15,11 @@ Full plan: **`docs/i18n.md`**. Phase 0 (Hinglish explanations + hints, server si
 
 Plan: **`docs/podcast.md`**. P0 spike done 2026-12-19: **every observation is in `docs/podcast-p0.md`**
 (read it before P1; key facts: Google TTS only, chunk under 4000 chars with a timeout, 2.88 MB/min WAV, media
-service manifest changes). Next: the user's D1-D5, then math to speech (podcast.md §5a) and P1.
+service manifest changes). **Decisions D1-D5 taken 2026-12-19** (podcast.md §7: Free = deterministic no-AI recap, Contributor heavy + queue,
+~10-12 min for all, two voices for Pro/Contributor else music interludes, model download by RAM tier + admin
+scout job; Hinglish/Hindi via hi-IN Devanagari). Next: P0b (podcast.md §6: other-language samples ->
+`docs/podcast-voice-review.md`, voice pairs, music from `docs/podcast-music.md`, lock-screen previous/next), then
+math to speech (§5a) and P1.
 
 ## 2. Gaps found on the phone (2026-12-01)
 
