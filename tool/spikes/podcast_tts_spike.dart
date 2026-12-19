@@ -40,7 +40,8 @@ const pairText = {
 // Voice review pass 2 (podcast-voice-review.md §2b): Gemini's spoken-register texts from pass 1, plus respellings
 // of the one English term each voice mispronounced. Variant A = Gemini's text, B = A with the respelling.
 // 1 = the P0b run (inventory + review + pairing files); 2 = only these 10 files.
-const pass = 2;
+// 3 = Hindi with the English term in Latin script (Malayalam's fix in pass 2), both pair voices.
+const pass = 3;
 const _ml = 'ഈ ആഴ്ച ഹാർമോണിക് ഓസിലേറ്ററിൽ നീ രണ്ടു തവണ തെറ്റ് ചെയ്തു. ഗ്രൗണ്ട് സ്റ്റേറ്റ് എനർജി സീറോ അല്ല, അത് എച്ച് ബാർ ഒമേഗയുടെ പകുതിയാണ്. ഇതിനെ സീറോ പോയിന്റ് എനർജി എന്നാണ് പറയുന്നത്. അടുത്ത തവണ ഓർക്കണേ!';
 const _ta = 'இந்த வாரம் ஹார்மோனிக் ஆசிலேட்டர்ல நீ ரெண்டு தடவை தப்பு பண்ணிட்ட. கிரவுண்ட் ஸ்டேட் எனர்ஜி ஜீரோ இல்ல, அது எச் பார் ஒமேகால பாதி. இதை ஜீரோ பாயிண்ட் எனர்ஜின்னு சொல்லுவாங்க. அடுத்த தடவை ஞாபகம் வச்சுக்கோ!';
 const _te = 'ఈ వారం నువ్వు హార్మోనిక్ ఆసిలేటర్‌లో రెండుసార్లు తప్పు చేశావు. గ్రౌండ్ స్టేట్ ఎనర్జీ సున్నా కాదు, అది హెచ్ బార్ ఒమేగాలో సగం. దీన్ని జీరో పాయింట్ ఎనర్జీ అంటారు. వచ్చేసారి గుర్తుంచుకో!';
@@ -57,6 +58,12 @@ final pass2 = <(String, String, String)>[
   ('p2_te-IN_teg_A', 'te-in-x-teg-local', _te),
   ('p2_hi-IN_hic_B1', 'hi-in-x-hic-local', _hi.replaceFirst('हार्मोनिक', 'हार्मॉनिक')),
   ('p2_hi-IN_hic_B2', 'hi-in-x-hic-local', _hi.replaceFirst('हार्मोनिक', 'हारमोनिक')),
+];
+
+final pass3 = <(String, String, String)>[
+  ('p3_hi-IN_hic_L', 'hi-in-x-hic-local', _hi.replaceFirst('हार्मोनिक', 'harmonic')),
+  ('p3_hi-IN_hid_L', 'hi-in-x-hid-local', _hi.replaceFirst('हार्मोनिक', 'harmonic')),
+  ('p3_hi-IN_hid_A', 'hi-in-x-hid-local', _hi),
 ];
 
 const indian = ['as-IN', 'bn-IN', 'en-IN', 'gu-IN', 'hi-IN', 'kn-IN', 'ml-IN', 'mr-IN', 'or-IN', 'pa-IN', 'ta-IN', 'te-IN', 'ur-IN'];
@@ -173,8 +180,8 @@ class _SpikeState extends State<Spike> {
       }
       report['indian_locales'] = inv;
       final runs = <Map>[];
-      if (pass == 2) {
-        for (final (file, voice, text) in pass2) {
+      if (pass >= 2) {
+        for (final (file, voice, text) in pass == 2 ? pass2 : pass3) {
           final v = vs.where((x) => '${x['name']}' == voice).firstOrNull;
           if (v == null) { say('$file: no voice $voice'); runs.add({'file': '$file.wav', 'error': 'no voice $voice'}); continue; }
           await synth(v, text, file, runs);

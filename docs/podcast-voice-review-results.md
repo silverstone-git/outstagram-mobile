@@ -50,5 +50,40 @@ No meaning errors anywhere: "not zero", "half of h bar omega" and "twice" surviv
    `data/podcast/p0b-pass2-2026-12-19/PROMPT.txt`. Waiting for the user to run it in Gemini.
    Finding while making them: the engine reads ക് and ക്ക് identically (byte-identical WAV), so Malayalam
    respellings must change the sound, not just the virama; B tries the Latin-script English word instead.
-4. **Proposal, needs the user's OK:** until pass 2, offer Bengali; ml/ta/te only after the text fixes, behind an
-   "AI voice, beta" note.
+4. ~~Proposal~~ **Decided (user, 2026-12-19): release Bengali, Malayalam, Tamil and Telugu** with the pass-2
+   fixes below, behind an "AI voice, beta" note.
+
+## Pass 2 (2026-12-19, Gemini, 10 files with names + PROMPT.txt)
+
+Files: `data/podcast/p0b-pass2-2026-12-19/` (podcast-voice-review.md §2b). This time Gemini had the file names and
+reference texts. It still gave no timestamps and repeated "unverified without raw audio", but the A/B differences
+it heard are consistent and specific, so the per-file findings are usable. Scores again flat at 2-3.
+
+| File | Heard | Verdict |
+|---|---|---|
+| p2_ml-IN_mlc_A (ഹാർമോണിക്) | "ഹമോനക്", worse than pass 1 | don't ship |
+| **p2_ml-IN_mlc_B ("harmonic" in Latin letters)** | ഹാർമോണിക്, clean | **ship** |
+| p2_ml-IN_mle_A | verbatim, ഹാർമോണിക് fine on this voice | ship |
+| p2_ta-IN_tac_A / tad_A (கிரவுண்ட்) | "ஹிரவுண்ட்" on both voices (final ட் now fine) | ship with fixes |
+| **p2_ta-IN_tac_B (க்ரவுண்ட்)** | க்ரவுண்ட், clean | **ship** |
+| p2_te-IN_tee_A / teg_A | verbatim on both voices | **ship** |
+| p2_hi-IN_hic_B1 (हार्मॉनिक) / B2 (हारमोनिक) | both still "हॉमोनिक" | ship with fixes; try Latin |
+
+**Rules for the speech text (P1, speakmath + per-language "say it like this" table):**
+- **English technical terms that a voice mangles: write them in Latin letters inside the native sentence.** The
+  Google voices switch to an English reading for Latin words (Malayalam "harmonic" fixed). This beats respelling,
+  which may not change the audio at all (ക് -> ക്ക് was byte-identical).
+- Tamil: initial English consonant clusters with pulli (க்ரவுண்ட், not கிரவுண்ட்); colloquial register.
+- Telugu: pass-1 reviewer's wording as is.
+- Hindi: pass 3 below.
+
+**Two hosts, by measured pitch** (Gemini couldn't judge it): ta tac 240 Hz / tad 150 Hz and te tee 233 / teg 146
+are a clear female/male pair each. **ml mlc 218 / mle 194 are both female-range and close**: either one voice +
+music for Malayalam, or keep both and lower mle with `setPitch` (~0.85) for contrast; decide by the beta's feedback.
+bn bnc/bnd weren't measured (pass 1 used bnc only).
+
+## Pass 3 (2026-12-19): Hindi with "harmonic" in Latin letters
+
+`data/podcast/p0b-pass3-2026-12-19/`: p3_hi-IN_hic_L and p3_hi-IN_hid_L (the §2 Hindi text with "harmonic"
+in Latin letters, on both pair voices) and p3_hi-IN_hid_A (unchanged text on hid, for comparison). Copied to the
+phone's Downloads. **The user judges Hindi by ear** (no outside review needed).
