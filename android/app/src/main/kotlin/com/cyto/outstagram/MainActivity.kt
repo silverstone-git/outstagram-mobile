@@ -1,13 +1,23 @@
 package com.cyto.outstagram
 
 import android.content.ContentValues
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.os.Handler
+import android.os.Looper
+import java.io.BufferedOutputStream
+import java.io.FileOutputStream
+import java.nio.ByteOrder
 import android.os.Build
 import android.provider.MediaStore
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+// AudioServiceActivity (a FlutterActivity with a cached engine) is what just_audio_background needs for the
+// podcast player's media session (docs/podcast-p0.md "Manifest").
+class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         // Small platform facts/actions the Dart side needs (lib/core/platform.dart).
@@ -41,8 +51,91 @@ class MainActivity : FlutterActivity() {
                         result.error("save_failed", e.message, null)
                     }
                 }
+                // Podcast music (docs/podcast.md 5c): decode a bundled OGG to raw 16-bit mono PCM at `rate`, once.
+                "decodeAudio" -> {
+                    val src = call.argument<String>("src")!!
+                    val dst = call.argument<String>("dst")!!
+                    val rate = call.argument<Int>("rate") ?: 24000
+                    Thread {
+                        val main = Handler(Looper.getMainLooper())
+                        try {
+                            val n = decodeToPcm(src, dst, rate)
+                            main.post { result.success(n) }
+                        } catch (e: Exception) {
+                            main.post { result.error("decode_failed", e.message, null) }
+                        }
+                    }.start()
+                }
                 else -> result.notImplemented()
             }
         }
+    }
+
+    /** MediaExtractor + MediaCodec -> mono (channel average) -> linear resample to [rate] -> s16le file. */
+    private fun decodeToPcm(src: String, dst: String, rate: Int): Int {
+        val ex = MediaExtractor()
+        ex.setDataSource(src)
+        val track = (0 until ex.trackCount).first { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)!!.startsWith("audio/") }
+        ex.selectTrack(track)
+        val fmt = ex.getTrackFormat(track)
+        var inRate = fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+        var channels = fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+        val codec = MediaCodec.createDecoderByType(fmt.getString(MediaFormat.KEY_MIME)!!)
+        codec.configure(fmt, null, null, 0)
+        codec.start()
+        val mono = ArrayList<Short>()
+        val info = MediaCodec.BufferInfo()
+        var inDone = false
+        var outDone = false
+        while (!outDone) {
+            if (!inDone) {
+                val i = codec.dequeueInputBuffer(10_000)
+                if (i >= 0) {
+                    val buf = codec.getInputBuffer(i)!!
+                    val n = ex.readSampleData(buf, 0)
+                    if (n < 0) {
+                        codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                        inDone = true
+                    } else {
+                        codec.queueInputBuffer(i, 0, n, ex.sampleTime, 0)
+                        ex.advance()
+                    }
+                }
+            }
+            val o = codec.dequeueOutputBuffer(info, 10_000)
+            if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                inRate = codec.outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                channels = codec.outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            } else if (o >= 0) {
+                val sb = codec.getOutputBuffer(o)!!.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+                val frames = sb.remaining() / channels
+                for (f in 0 until frames) {
+                    var sum = 0
+                    for (c in 0 until channels) sum += sb.get(f * channels + c)
+                    mono.add((sum / channels).toShort())
+                }
+                codec.releaseOutputBuffer(o, false)
+                if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outDone = true
+            }
+        }
+        codec.stop()
+        codec.release()
+        ex.release()
+        val outLen = if (inRate == rate) mono.size else (mono.size.toLong() * rate / inRate).toInt()
+        BufferedOutputStream(FileOutputStream(dst)).use { os ->
+            val step = inRate.toDouble() / rate
+            for (i in 0 until outLen) {
+                val v = if (inRate == rate) mono[i].toInt() else {
+                    val x = i * step
+                    val i0 = x.toInt().coerceAtMost(mono.size - 1)
+                    val i1 = (i0 + 1).coerceAtMost(mono.size - 1)
+                    val fr = x - i0
+                    (mono[i0] * (1 - fr) + mono[i1] * fr).toInt()
+                }
+                os.write(v and 0xff)
+                os.write((v shr 8) and 0xff)
+            }
+        }
+        return outLen
     }
 }

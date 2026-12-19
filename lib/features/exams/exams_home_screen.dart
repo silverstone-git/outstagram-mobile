@@ -439,6 +439,8 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
         busy: _busy == 'review',
         onTap: _busy != null ? null : () => _start('review', () => api.reviewSession()),
       ),
+      const SizedBox(height: 8),
+      const _WeeklyRecapCard(),
       if (!track.school) ...[
         _Section(icon: Icons.bolt_rounded, title: tr('Quick practice'), hint: tr('10 questions · 30 min')),
         Wrap(
@@ -885,6 +887,29 @@ class _DailyReviewCard extends ConsumerWidget {
             ? Badge(label: Text('$due'), backgroundColor: cs.primary, textColor: cs.onPrimary)
             : const Icon(Icons.chevron_right_rounded),
         onTap: onTap,
+      ),
+    );
+  }
+}
+
+/// Mistake Podcast (docs/podcast.md): this week's missed questions as an offline audio recap.
+class _WeeklyRecapCard extends StatelessWidget {
+  const _WeeklyRecapCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Card(
+      key: const Key('weekly-recap'),
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: cs.outlineVariant)),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        leading: Icon(Icons.podcasts_rounded, color: cs.primary),
+        title: Text(tr('Weekly recap'), style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(tr('Your missed questions in about 10 minutes of audio, offline')),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: () => context.push('/podcast'),
       ),
     );
   }

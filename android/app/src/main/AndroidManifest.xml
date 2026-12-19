@@ -5,6 +5,10 @@
     <!-- Streak reminders (flutter_local_notifications): re-scheduled after a reboot. Inexact alarms only,
          so no SCHEDULE_EXACT_ALARM. POST_NOTIFICATIONS comes from the plugin's manifest. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Mistake Podcast player (just_audio_background): plays with the screen off (docs/podcast-p0.md) -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
@@ -90,6 +94,18 @@
                 <data android:scheme="${authScheme}" />
             </intent-filter>
         </activity>
+        <!-- Mistake Podcast: media session + lock-screen/headset controls (audio_service under just_audio_background) -->
+        <service android:name="com.ryanheise.audioservice.AudioService"
+            android:foregroundServiceType="mediaPlayback" android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+        <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
         <!-- flutter_local_notifications: scheduled streak reminders and their "Start quiz" action -->
         <!-- Home-screen streak widget (StreakWidgetProvider.kt, lib/features/streak/streak_widget.dart) -->
         <receiver android:name=".StreakWidgetProvider" android:exported="false" android:label="Streak">
@@ -132,6 +148,10 @@
         <intent>
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="https"/>
+        </intent>
+        <!-- flutter_tts: the text-to-speech engines (Mistake Podcast) -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
         </intent>
     </queries>
 </manifest>
