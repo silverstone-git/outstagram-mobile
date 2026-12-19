@@ -186,7 +186,14 @@ Problem: TTS voices are not trained on LaTeX. They skip `\frac{a}{b}`, spell out
 2. **Deterministic LaTeX -> speech pass on the server** (`lib/speakmath.py`), run on every script and
    available as a batch job for stored explanations/hints/key_equations (new column `spoken` per language,
    filled by the same job machinery as translation; re-stamped when the English text changes).
-   - Engine: **Speech Rule Engine (SRE)**, the open-source MathJax/ChromeVox engine with the full ClearSpeak and
+   - **Built 2026-12-19 (outstagram#112) in pure Python, not SRE:** tokenizer + parser + word renderer driven by
+     `lib/speakmath_dict.yaml`; `speak`, `speak_text`, `speak_equation`. 500-snippet golden corpus of real prod
+     LaTeX in `tests/speakmath_golden.json` (`tests/test_speakmath.py`, CI); regenerate the draft with the
+     workspace `scripts/podcast/build_golden.py` and review the diff. SRE stays an option only if the corpus
+     shows gaps (batch job only). Differences from the plan below: `|x|` is "modulus of x", `\frac{\partial^2
+     u}{\partial x^2}` is "partial squared u by partial x squared", no "psi"/"phi" respellings yet (by-ear check
+     open), dictionary lives in `lib/` (the Dockerfile only copies lib/ and src/).
+   - (Original plan) Engine: **Speech Rule Engine (SRE)**, the open-source MathJax/ChromeVox engine with the full ClearSpeak and
      MathSpeak rule sets (`latex-to-speech` npm wraps it: `x^2` -> "x squared", `\frac{a}{b}` -> "a over b").
      Run it as a small Node step in the job image (not in the request path). Check SRE's locale list for
      Hindi before relying on it for Devanagari. Hinglish uses the English rules.
