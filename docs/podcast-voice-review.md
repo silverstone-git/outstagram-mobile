@@ -60,6 +60,24 @@ of h bar omega. This is called the zero point energy. Remember it next time!"
 The reference translations were written by Claude, not by a native speaker. Point 4 of the prompt asks the reviewer
 to fix them.
 
+## 2b. Pass 2 (2026-12-19): ml/ta/te with the pass-1 texts + respellings, second voices, Hindi respelling
+
+10 files in `data/podcast/p0b-pass2-2026-12-19/` (workspace), made with `const pass = 2` in the spike. The
+**paste-ready prompt is `PROMPT.txt` in that folder** (made by `scripts/podcast/make_pass2_prompt.py`: the §1
+prompt + every file name with its exact text and what we want to learn). Attach the 10 WAVs **with their file
+names** and paste PROMPT.txt.
+
+| File | Voice | Text |
+|---|---|---|
+| p2_ml-IN_mlc_A | ml mlc | pass-1 reviewer's Malayalam wording |
+| p2_ml-IN_mlc_B | ml mlc | same, "harmonic" in Latin letters (ക് -> ക്ക് gave byte-identical audio, so dropped) |
+| p2_ml-IN_mle_A | ml mle (2nd voice) | text A |
+| p2_ta-IN_tac_A | ta tac | pass-1 reviewer's colloquial Tamil |
+| p2_ta-IN_tac_B | ta tac | same with க்ரவுண்ட் for கிரவுண்ட் |
+| p2_ta-IN_tad_A | ta tad (2nd voice) | text A |
+| p2_te-IN_tee_A / teg_A | te tee / teg | pass-1 reviewer's Telugu (వచ్చేసారి) |
+| p2_hi-IN_hic_B1 / B2 | hi hic (pair voice A) | the §2 Hindi text with हार्मॉनिक / हारमोनिक |
+
 ## 3. What we expect (the bar)
 
 - **The meaning and the correction must survive**: "not zero", "half of h bar omega", "twice". Losing them is a

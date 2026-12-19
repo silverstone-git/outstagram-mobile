@@ -1,6 +1,6 @@
 # Mistake Podcast - music interludes (prompts to generate on the phone)
 
-Status: **7 CLIPS MADE 2026-12-19** (§5). The user's tool ran out after 3 interludes, so 04 and 05 are cut from 01 and 03. Decision D4 (podcast.md §7): a few seconds of calm music
+Status: **7 CLIPS MADE 2026-12-19** (§5), terms OK for commercial use. The user's tool ran out after 3 interludes, so 04 and 05 are cut from 01 and 03. Decision D4 (podcast.md §7): a few seconds of calm music
 between points and topics, so the recap isn't monotonous. The user makes them once with Google's music tools in the
 Gemini/Flow apps on their phone. We then trim them, normalise the loudness and bundle them as app assets
 (podcast.md §5c).
@@ -53,7 +53,7 @@ MP3 192 kbps stereo, in `assets/podcast/raw/` at the **workspace root** (not com
 | Clip | Cut from | Length | Fade | Speech starts at | Use |
 |---|---|---|---|---|---|
 | intro | intro.mp3 0-15 s | 15 s | out 10-15 s | 12 s | start of every episode |
-| outro | outro.mp3 0-15 s | 15 s | out 10-15 s | 12 s (see note) | end |
+| outro | outro.mp3 0-15 s | 15 s | out 10-15 s | none: starts after the last sentence | end |
 | interlude_01 | interlude_01.mp3 0-20 s | 20 s | out 15-20 s | 17 s | between topics |
 | interlude_02 | interlude_02.mp3 0-20 s | 20 s | out 15-20 s | 17 s | between topics |
 | interlude_03 | interlude_03.mp3 0-20 s | 20 s | out 15-20 s | 17 s | between topics |
@@ -61,8 +61,8 @@ MP3 192 kbps stereo, in `assets/podcast/raw/` at the **workspace root** (not com
 | interlude_05 | interlude_03.mp3 38-55 s | 17 s | in 0.5 s, out 12-17 s | 14 s | **the last interlude, before the conclusion** |
 
 - interlude_05's 14 s cue is ours (3 s before its end, like the others); the user only gave the cut.
-- **Outro note:** the user said "same as intro" for the outro. Taken literally the outro also has a 12 s cue; if
-  speech should instead end *over* the outro's start, only the cue changes, not the file. Ask before P1.
+- **Outro (user, 2026-12-19):** cut the same way as the intro (0-15 s, fade 10-15 s); no speech over it, it plays
+  after the conclusion. `speech_at_s` is null in cues.json.
 - Demo: `scripts/podcast/demo_mix.py` -> `data/podcast/demo_episode.m4a` (2 min: intro, en-IN pair, sting,
   interlude_01, hi-IN pair, interlude_05, Hindi recap, outro). Also on the phone in Downloads.
-- **Terms check still open:** the user hasn't noted the Gemini music terms for in-app use (§1). Do before release.
+- **Terms (user, 2026-12-19):** Gemini music terms allow commercial use, so the clips can ship in the app.

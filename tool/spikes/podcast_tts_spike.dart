@@ -37,6 +37,28 @@ const pairText = {
       'सही बात यह है: ग्राउंड स्टेट एनर्जी ज़ीरो नहीं होती, वह हाफ़ एच बार ओमेगा होती है।',
 };
 
+// Voice review pass 2 (podcast-voice-review.md §2b): Gemini's spoken-register texts from pass 1, plus respellings
+// of the one English term each voice mispronounced. Variant A = Gemini's text, B = A with the respelling.
+// 1 = the P0b run (inventory + review + pairing files); 2 = only these 10 files.
+const pass = 2;
+const _ml = 'ഈ ആഴ്ച ഹാർമോണിക് ഓസിലേറ്ററിൽ നീ രണ്ടു തവണ തെറ്റ് ചെയ്തു. ഗ്രൗണ്ട് സ്റ്റേറ്റ് എനർജി സീറോ അല്ല, അത് എച്ച് ബാർ ഒമേഗയുടെ പകുതിയാണ്. ഇതിനെ സീറോ പോയിന്റ് എനർജി എന്നാണ് പറയുന്നത്. അടുത്ത തവണ ഓർക്കണേ!';
+const _ta = 'இந்த வாரம் ஹார்மோனிக் ஆசிலேட்டர்ல நீ ரெண்டு தடவை தப்பு பண்ணிட்ட. கிரவுண்ட் ஸ்டேட் எனர்ஜி ஜீரோ இல்ல, அது எச் பார் ஒமேகால பாதி. இதை ஜீரோ பாயிண்ட் எனர்ஜின்னு சொல்லுவாங்க. அடுத்த தடவை ஞாபகம் வச்சுக்கோ!';
+const _te = 'ఈ వారం నువ్వు హార్మోనిక్ ఆసిలేటర్‌లో రెండుసార్లు తప్పు చేశావు. గ్రౌండ్ స్టేట్ ఎనర్జీ సున్నా కాదు, అది హెచ్ బార్ ఒమేగాలో సగం. దీన్ని జీరో పాయింట్ ఎనర్జీ అంటారు. వచ్చేసారి గుర్తుంచుకో!';
+const _hi = 'इस हफ्ते तुमने हार्मोनिक ऑसिलेटर में दो बार गलती की। ग्राउंड स्टेट एनर्जी ज़ीरो नहीं होती, वह हाफ़ एच बार ओमेगा होती है। इसको ज़ीरो पॉइंट एनर्जी कहते हैं। अगली बार याद रखना!';
+final pass2 = <(String, String, String)>[
+  ('p2_ml-IN_mlc_A', 'ml-in-x-mlc-local', _ml),
+  // ക് -> ക്ക് gave byte-identical audio, so B uses the English word in Latin script instead.
+  ('p2_ml-IN_mlc_B', 'ml-in-x-mlc-local', _ml.replaceFirst('ഹാർമോണിക്', 'harmonic')),
+  ('p2_ml-IN_mle_A', 'ml-in-x-mle-local', _ml),
+  ('p2_ta-IN_tac_A', 'ta-in-x-tac-local', _ta),
+  ('p2_ta-IN_tac_B', 'ta-in-x-tac-local', _ta.replaceFirst('கிரவுண்ட்', 'க்ரவுண்ட்')),
+  ('p2_ta-IN_tad_A', 'ta-in-x-tad-local', _ta),
+  ('p2_te-IN_tee_A', 'te-in-x-tee-local', _te),
+  ('p2_te-IN_teg_A', 'te-in-x-teg-local', _te),
+  ('p2_hi-IN_hic_B1', 'hi-in-x-hic-local', _hi.replaceFirst('हार्मोनिक', 'हार्मॉनिक')),
+  ('p2_hi-IN_hic_B2', 'hi-in-x-hic-local', _hi.replaceFirst('हार्मोनिक', 'हारमोनिक')),
+];
+
 const indian = ['as-IN', 'bn-IN', 'en-IN', 'gu-IN', 'hi-IN', 'kn-IN', 'ml-IN', 'mr-IN', 'or-IN', 'pa-IN', 'ta-IN', 'te-IN', 'ur-IN'];
 
 late Directory out;
@@ -151,6 +173,18 @@ class _SpikeState extends State<Spike> {
       }
       report['indian_locales'] = inv;
       final runs = <Map>[];
+      if (pass == 2) {
+        for (final (file, voice, text) in pass2) {
+          final v = vs.where((x) => '${x['name']}' == voice).firstOrNull;
+          if (v == null) { say('$file: no voice $voice'); runs.add({'file': '$file.wav', 'error': 'no voice $voice'}); continue; }
+          await synth(v, text, file, runs);
+        }
+        report['runs'] = runs;
+        File('${out.path}/report.json').writeAsStringSync(const JsonEncoder.withIndent(' ').convert(report));
+        setState(() => status = 'done: ${files.length} files');
+        say('REPORT WRITTEN');
+        return;
+      }
       // Voice review files (one local voice each, the first by name, as in P0).
       for (final e in review.entries) {
         final c = vs.where((v) => norm(v['locale']) == e.key.toLowerCase() && offline(v) && '${v['name']}'.endsWith('-local')).toList()
