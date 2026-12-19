@@ -1,6 +1,8 @@
 # Mistake Podcast ("Weekly Recap" audio) - plan
 
-Status: PLAN (2026-12-18). **P0 spike done 2026-12-19** (results in podcast-p0.md); P1 not started. Related: review-mix.md (Daily Review 2.0), i18n.md (Hinglish),
+Status: PLAN (2026-12-18). **P0 spike done 2026-12-19** (every observation in [podcast-p0.md](podcast-p0.md)).
+**User decisions D1-D5 and the voice choice taken 2026-12-19** (§7); the plan below follows them. P0b next, P1 not started.
+Related: review-mix.md (Daily Review 2.0), i18n.md (Hinglish),
 lib/plans.py (tiers), agentcyto/docs/gateway.md (model aliases).
 
 Theme (user, 2026-12-18): make fixing mistakes better. Each week we write a short spoken recap of the
@@ -10,13 +12,17 @@ Pro and Contributor users can also build their own podcasts and pick the topics,
 
 ## 1. What the student gets
 
-- **Weekly Recap** card (Review tab + Activity entry): "Your week in 6 minutes - 3 topics you missed most".
-  Tap -> the script arrives -> the phone turns it into audio once (progress bar) -> it is saved in the library ->
-  plays offline with lock-screen and headset controls.
+- **Weekly Recap** card (Review tab + Activity entry): "Your week in about 10 minutes - the questions you missed
+  and how to fix them". **Every tier gets it** (Free without AI, §2a). Tap -> the script arrives -> the phone turns
+  it into audio once (progress bar) -> it is saved in the library -> plays offline with lock-screen and headset
+  controls (play/pause, stop, **previous/next topic**).
 - **Custom podcast** (Pro / Contributor): pick the source (my mistakes / weak topics / a chapter / an exam
   preset / chosen topics), the length, the style, the language and quiz pauses.
 - **Library**: saved episodes with chapter marks for each topic, speed 0.75-2x, sleep timer, delete, and
-  storage used.
+  storage used. The recap script can also be **downloaded as a .txt** (always; it is the only form on phones that
+  cannot make audio, §5b).
+- Between topics: either **the second voice takes over** (two-voice style) or, where a language has only one
+  voice, **a few seconds of calm music** so it never drones on (§5c).
 - The audio never leaves the phone. The server keeps only the script (small text).
 
 ## 2. What goes into the script (data that already exists)
@@ -51,21 +57,55 @@ Words per spoken minute (measured in P0, Google TTS at rate 1.0): **~175 for Eng
 ("E equals m c squared", "integral from zero to infinity"). The server runs a validator: it rejects `\`, `$`,
 `^` and `_` and enforces the word budget within ±15%, then fixes the script once or fails it.
 
-## 3. Tiers and models (user rule: heavy model only for Contributor, Pro gets light)
+## 2a. Free recap: deterministic, no AI (decision D1)
+
+No model is called for Free. The recap is stitched from content we already store and reviewed:
+1. Pick the latest-wrong questions of the last 7 days, ranked as in §2 (most-missed topic first, "confident but
+   wrong" first if the calibration signal exists). Add questions until the spoken word count reaches the
+   ~10-12 minute target (§3, D3): about 1,500-2,000 words at 150-175 wpm.
+2. Per question, a segment built from fixed templates plus stored text:
+   - template line: "Question 2, from Electromagnetic Theory. You picked B. The right answer is C."
+   - the **stored explanation** in the student's explanation language (the Hinglish translation if they use
+     Hinglish), shortened by rule if needed: first the key step and the correction, then the rest while the
+     budget allows. The priority is the meaning and the correction, not the length.
+   - the misconception text of the option they picked, where we have it ("This option forgets the zero-point
+     energy").
+   - key_equations by name plus their spoken form ("The formula to remember: E naught equals h bar omega by two").
+3. Everything goes through the **math dictionary** (§5a, layers 2-3: `lib/speakmath.py` on the server, the Dart
+   port on the phone). Markdown is stripped. The validator from §2 runs (no `\ $ ^ _ { }` left).
+4. Template phrases ("Question 2, from …", "You picked …", intro, outro) are a small fixed catalog,
+   translated once like UI strings (light model allowed; R7 does not cover UI strings).
+5. Music interludes between questions (§5c). Free is single-voice.
+6. Same script JSON shape as §2, so the phone code is shared with the AI tiers. Building it costs no tokens, so it
+   can run lazily on open like the AI ones.
+
+The phone does the TTS, as for every tier. If it can't (§5b), the student gets the same script as a .txt.
+
+## 3. Tiers and models (decisions D1-D4, user 2026-12-19)
 
 | | Free | Pro | Contributor |
 |---|---|---|---|
-| Weekly Recap | yes, 1/week, ~5 min | yes, up to 10 min | yes, up to 20 min |
-| Recap script made by | **template, no AI** (recommended, see D1) | `light` | `heavy` |
-| Custom podcasts | - | 3/day, 3-10 min, `light` | 10/day, 3-30 min, `heavy` |
-| Two-voice dialogue style | - | - | yes |
-| Languages | English, Hinglish | + others with a device voice | same |
+| Weekly Recap | yes, 1/week | yes, 1/week | yes, 1/week |
+| Recap length | **~10-12 min for everyone** (soft target, not a hard cap; D3) | same | same |
+| Recap script made by | **deterministic, no AI** (§2a, D1) | `light` | **`heavy`; queued when the quota runs out, never dropped to light** (D2) |
+| Voices | one voice + music interludes | **two voices** if the language has ≥ 2 usable offline voices, else one voice + music interludes (D4) | same as Pro |
+| Custom podcasts | - | 3/day, up to 10 min, `light` | 10/day, up to 30 min, `heavy` |
+| Phone can't make audio | model download by RAM tier (§5b, D5); too weak -> script .txt | same | same |
+
+The custom-podcast lengths were not discussed again on 2026-12-19, so they stay as first planned.
+
+Languages (voice choice, user 2026-12-19): **English uses an en-IN voice. Hinglish and Hindi both use the hi-IN voice
+reading Devanagari text.** The user found `hi-IN` on romanized Hinglish slightly better than `en-IN`, and the
+Devanagari sample the best of all. So Hinglish scripts are written in romanized Hinglish (as shown on screen)
+and **transliterated to Devanagari for speech only**, keeping English technical words as they sound
+("हार्मोनिक ऑसिलेटर", "ज़ीरो पॉइंट एनर्जी"). Hindi scripts are Devanagari already. Malayalam, Tamil, Telugu, Bengali
+and the rest wait for the outside voice review ([podcast-voice-review.md](podcast-voice-review.md)) before they
+are offered.
 
 New plan limits in lib/plans.py (env-overridable like the rest): `podcast_custom_per_day`,
-`podcast_max_minutes`, `podcast_model` (`template` / `light` / `heavy`).
-Contributor on `heavy` when the Claude quota runs out: queue it and say "ready in a while". Never quietly
-drop to light, which matches the spirit of R7. `heavy-strict` is not needed: like the tutor, this is
-personal content, not the shared bank (D2).
+`podcast_max_minutes` (custom only), `podcast_model` (`template` / `light` / `heavy`), `podcast_two_voice` (bool).
+Contributor on `heavy` when the Claude quota runs out: queue it and say "ready in a while". `heavy-strict` is not
+needed: like the tutor, this is personal content, not the shared bank (D2).
 
 ## 4. Server (outstagram-server)
 
@@ -152,47 +192,105 @@ key_equations; extracted by a read-only query) with hand-checked expected speech
 `flutter test`. Every bug fix adds a line to the corpus. Spot-check by ear on the phone in P0 (Google
 en-IN and hi-IN voices).
 
-## 5b. Phones without a usable voice (old or de-Googled phones)
+## 5b. Phones without a usable voice (decision D5)
 
 Note: Whisper is speech-to-*text*. For this we need the opposite, a small offline **text-to-speech** model.
 
 Ladder (checked once, cached, re-checked after an app update):
-1. **System TTS with an offline voice** (`flutter_tts` getEngines/getVoices, `network_required == false`):
-   use it. Almost every Play-services phone has Google Speech Services.
-2. **No usable system voice** -> offer a one-time download of a **bundled neural voice running on
-   sherpa-onnx** (`sherpa_onnx` Flutter package: Android arm64 + armv7, fully offline):
-   - default **Piper (VITS)**, the fastest family in public Android benchmarks (median real-time factor
-     ~0.08 for a "low" voice on an 8 GB phone, i.e. 12x faster than playback). Voices: `hi_IN` (pratham /
-     rohan medium) for Hindi; English via an Indian-English voice if one exists in piper-voices (check
-     voices.json), else a neutral en_US/en_GB voice. About 20-65 MB per voice.
-   - alternative **Matcha (icefall)**, also well faster than real time.
-   - **Kokoro is not offered**: better voice, but ~300 MB and slower than real time even on an 8 GB phone
-     (RTF ~1.1-2.4), so a 10-minute episode would take 10-25 minutes to synthesise.
-   - Voice files are hosted in the public `pariksha` bucket (after checking each voice's licence/model card)
-     and downloaded on Wi-Fi with a size prompt.
-3. **Too weak -> no feature** (the user's rule). The podcast entry is hidden and the script is shown as text
-   instead. Device gate, checked before offering the download:
-   - RAM: `ActivityManager.MemoryInfo.totalMem` < 2 GB -> no.
-   - ABI: needs `arm64-v8a`, or `armeabi-v7a` with ≥ 4 cores.
-   - Free storage < 2x (model + one episode) -> ask to free space, don't download.
-   - **Measured benchmark** after the download: synthesise a fixed 20-word sentence. RTF > 1.5 -> delete the
-     model and hide the feature (a 10-min episode would take more than 15 min). RTF 0.5-1.5 -> allowed with a
-     shorter length cap (5 min).
-   The numbers are starting points. P0 measures them on the S22 and, if the user has one, an old phone.
+1. **System TTS with an offline voice** (`flutter_tts` getEngines/getVoices, `network_required == false`): use it.
+   On the S22 only Google TTS is usable (Samsung TTS is hidden from apps; podcast-p0.md).
+2. **No usable system voice -> download an efficient open-weights TTS model** (Hugging Face, run on-device with
+   **sherpa-onnx**, the `sherpa_onnx` Flutter package: Android arm64 + armv7, fully offline). **The model is
+   recommended by the phone's memory tier** (table below), from a recommendation list the server keeps up to date
+   (an admin AI job, below). Downloaded on Wi-Fi with a size prompt, sha256-checked, from the public `pariksha`
+   bucket (we mirror each approved file after its licence check).
+3. **Too weak for any model -> no audio.** The podcast card offers **the recap script as a .txt** to download and
+   read (D1: "we just hand them the recap script"), and the script is shown in the app.
+
+**Memory tiers (starting points; P2b measures and adjusts them):**
+
+| Tier | Device | Recommended model class | Size |
+|---|---|---|---|
+| T0 | RAM < 2 GB, or neither arm64 nor armv7 with ≥ 4 cores, or free storage < 2x (model + one episode) | none: script .txt | - |
+| T1 | 2-3 GB | smallest fast voice, e.g. Piper (VITS) `x_low`/`low`, 16 kHz | ~20-30 MB |
+| T2 | 3-6 GB | Piper `medium` or Matcha (icefall), 22 kHz | ~60-80 MB |
+| T3 | ≥ 6 GB | the best-sounding model that passes the benchmark (Piper `high`, newer finds from the scout job) | up to ~150 MB |
+
+Kokoro (~300 MB, RTF 1.1-2.4 on 8 GB phones in public benchmarks) stays out unless a faster export appears;
+the scout job re-checks.
+
+**Benchmark after every download:** synthesise a fixed 20-word sentence. RTF > 1.5 -> delete the model, drop one
+tier and retry once, else fall to T0 (script .txt). RTF 0.5-1.5 -> allowed, but synthesis runs as a background job
+with a "your recap is being prepared" notification (D3 keeps ~10 min for everyone, so length is not cut).
+
+**Recommendation list (server):** table `TtsModel(id, hf_repo, revision, file_url, sha256, size_mb, family
+piper|matcha|vits|kokoro|other, sample_rate, langs[], tier, licence, licence_ok, measured_rtf JSON per test phone,
+status proposed|approved|retired, notes, reviewed_by, created_at)`. `GET /tts/models?ram_mb=&abi=&lang=` returns
+the approved model for the device's tier and language (and the next tier down as a fallback). The app checks it
+monthly. An already-downloaded voice is only replaced when the student taps "Update voice".
+
+**Admin AI job "TTS model scout"** (startable from outstagram admin like the other jobs; also safe to run on a
+monthly schedule later):
+1. Search the Hugging Face Hub API for text-to-speech models with ONNX/sherpa-onnx exports for our languages (en,
+   hi, then ml, ta, te, bn, …), updated recently, sorted by downloads/likes. Include the sherpa-onnx release
+   assets list (k2-fsa) and piper-voices `voices.json`.
+2. For each candidate, fetch the model card and file sizes. The **heavy model** judges it critically: does the
+   licence allow commercial redistribution in an app; which languages and speakers; size per tier; is the
+   architecture supported by sherpa-onnx; any reported RTF or quality numbers; red flags (non-commercial, voice
+   cloning of real people, missing card).
+3. Write or refresh rows as `proposed`, with the reasoning and a suggested tier. The job **keeps the
+   recommendations updated automatically** (the user's ask). Going live needs one click to approve in admin
+   (recommended, because a model is a download to students' phones and a licence question).
+   `PODCAST_TTS_AUTO_APPROVE=1` would skip that click, but it's off by default.
+4. Approve -> the file is mirrored to `pariksha`, the sha256 is stored, the row becomes the tier's recommendation,
+   and the previous one is retired (kept for phones that have it).
+5. Tagged `job=tts_scout` for gwstats; it costs a few heavy calls per run.
+
+## 5c. Audio assembly: two voices, music interludes, chapters (decision D4, P0 findings)
+
+- **Episode = playlist** of chunk WAVs (each under ~3,500 chars, every `synthesizeToFile` call with a timeout; see
+  podcast-p0.md "Input length limit") plus short music clips. No joining of files.
+- **Two voices (Pro + Contributor):** the script marks a `speaker` (A/B) per segment. Script prompts write it as a
+  short exchange: A explains, B asks the student's likely question or states the correction. Each speaker is a
+  different offline voice of the same locale. Google TTS on the S22 has 4 local voices each for en-IN
+  (`ena/enc/end/ene`) and hi-IN (`hia/hic/hid/hie`); which pair sounds most different is picked by ear in P0b and
+  stored as a default per locale (the student can swap). A locale with fewer than 2 usable offline voices falls
+  back to one voice + music interludes.
+- **Music interludes:** 3-6 s of calm, slightly somber instrumental music between topics (not between every
+  sentence), plus an intro (~8 s) and an outro (~10 s). They are pre-made once and **bundled as assets** (small, ~6-8
+  clips), not generated per episode. Source: the user generates them with Google's music tools on their phone
+  from [podcast-music.md](podcast-music.md); we check the terms, normalise the loudness to the voice and trim.
+  Free recaps always use interludes; two-voice episodes use them between topics too, only shorter.
+- **Lock screen and headset:** P0 showed play/pause and stop on the lock screen but **no previous/next**. P1
+  must expose `skipToPrevious` / `skipToNext` as **previous/next topic** (chapter starts, skipping music clips),
+  through audio_service `MediaControl`s if just_audio_background can't show them. Verify on the lock screen and
+  with a headset.
+- Read-along: the player shows the current segment's text (formulas rendered) while it plays.
 
 ## 6. Phases
 
-- **P0 spike (half a day, on R5CT31BJ23N)**: flutter_tts synthesizeToFile on Samsung + Google TTS. Measure:
-  max input length, offline en-IN/hi-IN voices, how a Hinglish romanized sentence sounds in en-IN vs hi-IN,
-  seconds of synthesis per minute of audio, WAV size, screen-off playback via just_audio_background, and that
-  headset play/pause works. Write the numbers into this doc.
-- **P1 Weekly Recap**: PodcastScript table + builder (template for Free, light for Pro, heavy for
-  Contributor) + validator + endpoints + tests; mobile card, synthesis, library, background player.
-  Phone QA (one action per screenshot) on prod, using the QA account with a seeded week of answers.
-- **P2 Custom podcasts**: config sheet, plan limits, paywall replies (402 with detail.upgrade), the
-  Contributor two-voice dialogue (two device voices alternating by segment speaker).
-- **P3 Polish**: AAC encoding, Hinglish scripts through the translation pipeline, "recap ready" local
-  notification (the existing polling), auto-download on Wi-Fi + charging (WorkManager), web read-along.
+- **P0 spike: DONE 2026-12-19** -> [podcast-p0.md](podcast-p0.md).
+- **P0b (next, small, no AI cost except the review):**
+  1. Extend the spike: samples for ml-IN, ta-IN, te-IN and bn-IN (the reference texts in podcast-voice-review.md),
+     the Hinglish text transliterated to Devanagari on hi-IN, and **all 4 local voices** of en-IN and hi-IN for the
+     two-voice pairing. Also record per locale: number of offline voices (decides two voices vs music per language).
+  2. Hand the files + [podcast-voice-review.md](podcast-voice-review.md) to an audio-capable, critical model (the
+     user can't judge ml/ta/te/bn). Its verdict decides which languages get audio.
+  3. The user picks the two-voice pair for en-IN and hi-IN by ear.
+  4. The user generates the music clips from [podcast-music.md](podcast-music.md); we trim, normalise and bundle them.
+  5. A lock-screen previous/next test in the spike (audio_service MediaControls) so P1 knows which package to use.
+- **P1 Weekly Recap, all tiers:**
+  - server: `lib/speakmath.py` + `data/speakmath/dict.yaml` + golden corpus (§5a; Free depends on it), the
+    deterministic Free builder (§2a), the light (Pro) and heavy-queued (Contributor) builders, the validator,
+    Devanagari speech text for Hinglish/Hindi, `PodcastScript` + `/me/podcasts`, the .txt download, tests.
+  - mobile: synthesis with chunking + timeouts, two-voice alternation, music interludes, chapters with lock-screen
+    previous/next, library, player, read-along, the .txt fallback, and the Dart speak_math port.
+  - Phone QA (one action per screenshot) on prod, using the QA account with a seeded week of answers.
+- **P2 Custom podcasts**: config sheet, plan limits, paywall replies (402 with detail.upgrade).
+- **P2b Phones without a voice (D5)**: sherpa-onnx integration, memory tiers, benchmark gate, `TtsModel` +
+  `GET /tts/models`, the admin **TTS model scout** job, mirroring approved files to `pariksha`.
+- **P3 Polish**: AAC encoding, "recap ready" local notification (the existing polling), auto-download on Wi-Fi +
+  charging (WorkManager), web read-along, more languages as the review clears them.
 
 ## 6a. P0 spike results -> [podcast-p0.md](podcast-p0.md)
 
@@ -200,18 +298,29 @@ Short version (S22, 2026-12-19): only **Google TTS** is usable (Samsung TTS is h
 offline en-IN and hi-IN voices exist; RTF ~0.04 (10 min of audio in ~25 s); 175-179 wpm English, ~150 Hinglish;
 WAV 24 kHz mono 2.88 MB/min; **over 4000 chars synthesis hangs** (chunk + timeout); raw LaTeX is spelled out
 (the §5a pass is required); screen-off playback and the media play/pause key work; the user confirmed by ear.
-Open: en-IN vs hi-IN for Hinglish, ml/ta/te/bn offline voices, a real BT headset, an old phone.
+User review: hi-IN Devanagari sounded best (now the Hinglish + Hindi voice); the lock screen has pause/stop but
+**no previous/next** (P1 adds them, §5c). Open: ml/ta/te/bn (outside review), a real BT headset, an old phone.
 
-## 7. Open decisions (recommended default first)
+## 7. Decisions (user, 2026-12-19)
 
-- D1 Free tier: **template recap with no AI** (stitch stored explanations + spoken-math converter; zero model
-  cost) / light model for everyone / no recap for Free.
-- D2 Contributor model: **`heavy`, queue when exhausted** / `heavy-strict` (shares the Opus quota with
-  the PYQ runs).
-- D3 Length caps: **5 / 10 / 20 min recap; Pro custom up to 10, Contributor up to 30**.
-- D4 Two-voice dialogue (NotebookLM-like) for Contributor in P2, or later.
-- D5 If the device has no usable voice: **text-only script** / server-side TTS (costs money, so not without
-  a yes).
+- **D1 Free tier: no AI podcast and no AI recap.** Free gets a deterministic recap: the last few explanations of
+  wrong questions, converted to speakable text by the math dictionary, spoken by the phone's own TTS, stitched
+  with short calm music segments (§2a, §5c). If the phone has no Google TTS and can't run an open-weights model
+  either, the student gets the recap script as a .txt to download and read.
+- **D2 Contributor: `heavy`, queued when the quota is exhausted** (never silently light).
+- **D3 Length: ~10 minute recaps for everyone, not a hard limit,** in the 10-12 minute ballpark. Conveying the
+  meaning and the corrections is the priority, not hitting a length.
+- **D4 Two voices for Pro and Contributor**, where the language has two usable voices. Where it doesn't, a few
+  seconds of calm music between points and topics so it isn't monotonous. The music is pre-recorded once (the user
+  makes it with Google's music tools on their phone; prompts in podcast-music.md).
+- **D5 No TTS on the device: download an efficient Hugging Face model** suited to the phone's memory (memory
+  tiers for the recommendation), kept current by an **AI job startable from outstagram admin** that discovers new
+  models worth recommending (§5b).
+- **Voice:** Hinglish and Hindi both use the hi-IN voice reading Devanagari (`tts_hi-IN_hindi_deva.wav` was the
+  best; hi-IN on romanized Hinglish was slightly better than en-IN; both romanized ones had imperfections).
+- **Other languages:** the user can't review Malayalam, Tamil, Telugu or Bengali audio. A critical,
+  audio-capable model reviews them from a brief that says exactly what was meant to be spoken and what quality we
+  expect ([podcast-voice-review.md](podcast-voice-review.md)).
 
 ## 8. MAYBE - making the mistake fix even better (existing products + local, non-AI features)
 

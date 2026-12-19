@@ -114,11 +114,24 @@ apply the manifest and MainActivity changes listed under "Manifest" below.
 - Synthesis writes to app documents (`getApplicationDocumentsDirectory()/…`) with a full path and `isFullPath: true`.
   No storage permission is needed.
 
+## The user's listening review (2026-12-19, phone speaker and lock screen)
+
+1. **Hinglish voice:** both romanized Hinglish files (`tts_en-IN_hinglish.wav`, `tts_hi-IN_hinglish.wav`) have
+   imperfections. hi-IN was "ever so slightly better". **`tts_hi-IN_hindi_deva.wav` (hi-IN reading Devanagari) was
+   the best. Decision: use hi-IN with Devanagari text for both Hinglish and Hindi** (Hinglish is transliterated
+   to Devanagari for speech only; podcast.md §3).
+2. **Other languages:** the spike made no ml/ta/te/bn files (it only covered en/hi), and the user can't judge
+   those languages anyway. They go to an outside critical, audio-capable model with a brief stating the exact
+   expected text and the quality bar: [podcast-voice-review.md](podcast-voice-review.md) (P0b).
+3. **Lock screen:** play/pause and stop work from the lock-screen controls. **There are no previous/next
+   buttons.** P1 must add previous/next topic (podcast.md §5c).
+4. English: "working alright on the speaker, with good accent, even in screen off state".
+
 ## Still open after P0
 
-1. en-IN vs hi-IN voice for romanized Hinglish: needs a listen by the user.
+1. ~~en-IN vs hi-IN voice for romanized Hinglish~~: decided, hi-IN reading Devanagari (see above).
 2. Offline voice availability for ml-IN, ta-IN, te-IN and bn-IN (our other languages).
-3. A real Bluetooth headset and lock-screen controls, tried by hand.
+3. Lock screen tried by the user (pause/stop OK, no previous/next). A real Bluetooth headset is still untried.
 4. An old or low-end phone for the podcast.md §5b thresholds (none tried).
 5. How the speaking rate (0.75-2x in the player) interacts with synthesis: synthesise at 1.0 and change playback
    speed in just_audio (recommended; no re-synthesis), or synthesise at the chosen rate.
