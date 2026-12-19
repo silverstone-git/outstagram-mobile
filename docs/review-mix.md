@@ -1,6 +1,6 @@
 # Daily review 2.0: half recall from past mistakes, half "opportunity" topics
 
-Status: **plan** (brainstorm 2026-12-14, from the user's notes). Nothing here is built yet.
+Status (2026-12-19): **Phases 1-2 built.** Server: opportunities + `review?mix=v2`, RecallCard table, grading, import (server #101/#102). App: flashcards sync with server cards, Daily review on mix=v2 (mobile #62); translations on branch chore/i18n-review-strings. Web: mix=v2 + mistakes count on branch feat/review-mix-v2 (recall half runs in the normal runner). Not yet: phone QA, Phase 3 equation cards. Plan first written 2026-12-14.
 
 ## Goal
 
