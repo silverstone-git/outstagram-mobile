@@ -87,7 +87,7 @@ The phone does the TTS, as for every tier. If it can't (§5b), the student gets 
 |---|---|---|---|
 | Weekly Recap | yes, 1/week | yes, 1/week | yes, 1/week |
 | Recap length | **~10-12 min for everyone** (soft target, not a hard cap; D3) | same | same |
-| Recap script made by | **deterministic, no AI** (§2a, D1) | `light` | **`heavy`; queued when the quota runs out, never dropped to light** (D2) |
+| Recap script made by | **deterministic, no AI** (§2a, D1) | `light` | **`heavy`; queued when the quota runs out; if it is still queued after the wait limit, made on `light`** (D2, revised 2026-12-19) |
 | Voices | one voice + music interludes | **two voices** if the language has ≥ 2 usable offline voices, else one voice + music interludes (D4) | same as Pro |
 | Custom podcasts | - | 3/day, up to 10 min, `light` | 10/day, up to 30 min, `heavy` |
 | Phone can't make audio | model download by RAM tier (§5b, D5); too weak -> script .txt | same | same |
@@ -104,7 +104,9 @@ are offered.
 
 New plan limits in lib/plans.py (env-overridable like the rest): `podcast_custom_per_day`,
 `podcast_max_minutes` (custom only), `podcast_model` (`template` / `light` / `heavy`), `podcast_two_voice` (bool).
-Contributor on `heavy` when the Claude quota runs out: queue it and say "ready in a while". `heavy-strict` is not
+Contributor on `heavy` when the Claude quota runs out: queue it and say "ready in a while". If it is still queued
+after `podcast_heavy_wait_minutes` (env-overridable, default 120), build it on `light` instead and record
+`model=light` on the row (D2 revised). `heavy-strict` is not
 needed: like the tutor, this is personal content, not the shared bank (D2).
 
 ## 4. Server (outstagram-server)
@@ -249,22 +251,31 @@ monthly schedule later):
 ## 5c. Audio assembly: two voices, music interludes, chapters (decision D4, P0 findings)
 
 - **Episode = playlist** of chunk WAVs (each under ~3,500 chars, every `synthesizeToFile` call with a timeout; see
-  podcast-p0.md "Input length limit") plus short music clips. No joining of files.
+  podcast-p0.md "Input length limit") plus music. **Revised P0b:** the user's cues put speech *over* the music's
+  fade (intro: speech at 12 s of 15), and just_audio_background allows only one player, so music can't be a
+  separate playlist item that overlaps. P1: decode each bundled OGG once to 24 kHz mono PCM (Android
+  MediaExtractor/MediaCodec through the existing platform channel, cached), then **mix in Dart** the music clip +
+  the first speech chunk of the next topic into one WAV per chapter start. The rest of a chapter stays plain chunk
+  WAVs. Playlist items = chapters' parts; previous/next jump to chapter starts.
 - **Two voices (Pro + Contributor):** the script marks a `speaker` (A/B) per segment. Script prompts write it as a
   short exchange: A explains, B asks the student's likely question or states the correction. Each speaker is a
   different offline voice of the same locale. Google TTS on the S22 has 4 local voices each for en-IN
-  (`ena/enc/end/ene`) and hi-IN (`hia/hic/hid/hie`); which pair sounds most different is picked by ear in P0b and
-  stored as a default per locale (the student can swap). A locale with fewer than 2 usable offline voices falls
+  (`ena/enc/end/ene`) and hi-IN (`hia/hic/hid/hie`). **Default pairs (user, by ear, 2026-12-19): en-IN `ena`
+  (female, A) + `ene` (male, B); hi-IN `hic` (female, A) + `hid` (male, B)** (genders by measured pitch:
+  ena 238 Hz, ene 162, hic 270, hid 133). Stored as the default per locale; the student can swap. Voices of one
+  locale differ ~20% in speed at the same rate: set the rate per voice so the speakers keep one tempo. A locale with fewer than 2 usable offline voices falls
   back to one voice + music interludes.
-- **Music interludes:** 3-6 s of calm, slightly somber instrumental music between topics (not between every
-  sentence), plus an intro (~8 s) and an outro (~10 s). They are pre-made once and **bundled as assets** (small, ~6-8
+- **Music interludes:** calm, slightly somber instrumental music between topics (not between every sentence),
+  plus an intro and an outro. **Made 2026-12-19** (podcast-music.md §5, `assets/podcast/cues.json`): intro/outro
+  15 s (fade 10-15, speech at 12), interlude_01-03 20 s (fade 15-20, speech at 17), interlude_04 a 2 s sting
+  (between two points of one topic), interlude_05 17 s (**always the last interlude, before the conclusion**). They are pre-made once and **bundled as assets** (small, ~6-8
   clips), not generated per episode. Source: the user generates them with Google's music tools on their phone
   from [podcast-music.md](podcast-music.md); we check the terms, normalise the loudness to the voice and trim.
   Free recaps always use interludes; two-voice episodes use them between topics too, only shorter.
-- **Lock screen and headset:** P0 showed play/pause and stop on the lock screen but **no previous/next**. P1
-  must expose `skipToPrevious` / `skipToNext` as **previous/next topic** (chapter starts, skipping music clips),
-  through audio_service `MediaControl`s if just_audio_background can't show them. Verify on the lock screen and
-  with a headset.
+- **Lock screen and headset:** P0 showed no previous/next because it played single files. **P0b: with a
+  multi-item playlist, just_audio_background shows previous/next on the lock screen and they work (user,
+  2026-12-19)**, so no extra audio_service code is needed. P1 makes the items chapters so previous/next = topic.
+  A real headset is still untried.
 - Read-along: the player shows the current segment's text (formulas rendered) while it plays.
 
 ## 6. Phases
@@ -307,7 +318,10 @@ User review: hi-IN Devanagari sounded best (now the Hinglish + Hindi voice); the
   wrong questions, converted to speakable text by the math dictionary, spoken by the phone's own TTS, stitched
   with short calm music segments (§2a, §5c). If the phone has no Google TTS and can't run an open-weights model
   either, the student gets the recap script as a .txt to download and read.
-- **D2 Contributor: `heavy`, queued when the quota is exhausted** (never silently light).
+- **D2 Contributor: `heavy`, queued when the quota is exhausted.** Revised by the user (2026-12-19 late): if the
+  request **stays queued** because the quota is still exhausted, **fall back to `light`** instead of waiting on.
+  Wait limit `podcast_heavy_wait_minutes`, default 120 (our default, not the user's; change if asked); the row
+  keeps `model=light` so it is visible.
 - **D3 Length: ~10 minute recaps for everyone, not a hard limit,** in the 10-12 minute ballpark. Conveying the
   meaning and the corrections is the priority, not hitting a length.
 - **D4 Two voices for Pro and Contributor**, where the language has two usable voices. Where it doesn't, a few

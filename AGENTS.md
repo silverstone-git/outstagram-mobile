@@ -14,7 +14,8 @@ status, the repository map and the commands. Deep dives live in `docs/`:
 | `docs/podcast.md` | **Plan:** Mistake Podcast / Weekly Recap (script from last week's misses → on-device TTS → offline background audio; tiers; maybe-list of mistake-fix features) |
 | `docs/podcast-p0.md` | **P0 spike results** (2026-12-19, S22): every TTS/playback observation - Google TTS only, voices, speed, wpm, WAV size, the 4000-char hang, background playback, manifest changes, open questions. Spike source `tool/spikes/podcast_tts_spike.dart` |
 | `docs/podcast-voice-review.md` | Brief for an outside audio-capable reviewer (ml/ta/te/bn + Hindi control): exact reference texts, rubric, JSON reply, ship bar |
-| `docs/podcast-music.md` | Music interlude prompts (the user generates them on the phone), spec, terms check, how they're bundled |
+| `docs/podcast-voice-review-results.md` | Outside (Gemini) voice review pass 1: verdicts per language, mispronunciations, text fixes, how far to trust it |
+| `docs/podcast-music.md` | Music interlude prompts, the 7 made clips (cuts, fades, cues, -21 LUFS), terms check, `assets/podcast/` |
 | `docs/study-groups.md` | **Plan:** study groups (invite links, public page, group posts, nudges, explanation votes → freezes) |
 | `docs/next-plan.md` | Video compression plan (track B; track A web parity is done) |
 | `docs/qa.md` | On-device QA loop, rules (the phone is the user's), what can't be tested, lessons (helpers: `tool/qa/qa.sh`) |
