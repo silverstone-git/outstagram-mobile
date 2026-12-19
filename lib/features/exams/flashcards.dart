@@ -19,17 +19,25 @@ import 'package:outstagram/core/l10n/tr.dart';
 /// Flashcards from the questions you got wrong in your saved attempts ([AttemptStore], so they work offline).
 /// Spaced repetition (Leitner): "Got it" moves a card up a box and pushes it 1/3/7/14/30 days out; "Again" sends it
 /// back to box 0. After the last box the card counts as learnt and stops coming back.
-/// Progress lives in shared_preferences under [_key] as {question id: [box, due epoch ms]}.
+///
+/// Daily Review 2.0 Phase 2 (docs/review-mix.md): the schedule lives on the server (`RecallCard`, GET /me/recall),
+/// shared with the web and the mixed daily review. The phone's old local progress ([_key], {question id: [box, due
+/// epoch ms]}) is uploaded once (POST /me/recall/import). The last server copy is cached under [_cacheKey] for offline
+/// use, and grades made offline wait in [_pendingKey] until the next sync. Card content still comes from the saved
+/// attempts on the phone.
 class Flashcards {
   Flashcards._();
   static final instance = Flashcards._();
   static const _key = 'flashcards_v1';
+  static const _cacheKey = 'recall_cache_v1';
+  static const _pendingKey = 'recall_pending_v1';
+  static const _importedKey = 'recall_imported_v1';
   static const gaps = [1, 3, 7, 14, 30]; // days after a "Got it" from box i
   static const perSession = 20;
 
-  Future<Map<String, List<int>>> _progress() async {
+  Future<Map<String, List<int>>> _read(String key) async {
     try {
-      final raw = (await SharedPreferences.getInstance()).getString(_key);
+      final raw = (await SharedPreferences.getInstance()).getString(key);
       if (raw == null) return {};
       return {
         for (final e in (jsonDecode(raw) as Map).entries)
@@ -40,8 +48,67 @@ class Flashcards {
     }
   }
 
-  Future<void> _save(Map<String, List<int>> p) async =>
-      (await SharedPreferences.getInstance()).setString(_key, jsonEncode(p));
+  Future<void> _write(String key, Map<String, List<int>> p) async =>
+      (await SharedPreferences.getInstance()).setString(key, jsonEncode(p));
+
+  /// The schedule to use: the server's cached copy once there has been a sync, else the old local progress.
+  Future<Map<String, List<int>>> _progress() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.containsKey(_cacheKey) ? _read(_cacheKey) : _read(_key);
+  }
+
+  Future<void> _save(Map<String, List<int>> p) async {
+    final prefs = await SharedPreferences.getInstance();
+    await _write(prefs.containsKey(_cacheKey) ? _cacheKey : _key, p);
+  }
+
+  /// Grades not yet sent: [[question id, grade], ...] (grade = again | good).
+  Future<List<List<String>>> _pending() async {
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString(_pendingKey);
+      if (raw == null) return [];
+      return [for (final e in jsonDecode(raw) as List) [for (final v in e as List) '$v']];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> _savePending(List<List<String>> p) async =>
+      (await SharedPreferences.getInstance()).setString(_pendingKey, jsonEncode(p));
+
+  /// Server card -> [box, due epoch ms] (server times are naive UTC).
+  static List<int>? _fromServer(Map c) {
+    final due = DateTime.tryParse('${c['due_at']}Z'.replaceAll('ZZ', 'Z'));
+    final box = (c['box'] as num?)?.toInt();
+    if (due == null || box == null) return null;
+    return [box, due.millisecondsSinceEpoch];
+  }
+
+  /// One-time import, send waiting grades, then refresh the cache from GET /me/recall. Throws when offline.
+  @visibleForTesting
+  Future<void> sync(Api api) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_importedKey) != true) {
+      final local = await _read(_key);
+      if (local.isNotEmpty) await api.post<dynamic>('/me/recall/import', data: {'cards': local});
+      await prefs.setBool(_importedKey, true);
+    }
+    final pending = await _pending();
+    while (pending.isNotEmpty) {
+      final p = pending.first;
+      await api.post<dynamic>('/me/recall/grade', data: {'question_id': p[0], 'grade': p[1]});
+      pending.removeAt(0);
+      await _savePending(pending);
+    }
+    final d = await api.get<Map<String, dynamic>>('/me/recall', query: {'kind': 'question', 'limit': 2000});
+    final cards = <String, List<int>>{};
+    for (final c in d['cards'] as List? ?? const []) {
+      if (c is! Map) continue;
+      final s = _fromServer(c);
+      if (s != null) cards['${c['ref']}'] = s;
+    }
+    await _write(_cacheKey, cards);
+  }
 
   /// Wrong (answered, not correct) questions from the saved attempts, newest first, one card per question.
   Future<List<Flashcard>> _all() async {
@@ -70,6 +137,13 @@ class Flashcards {
   /// Cards due now (never seen, or past their date), oldest mistakes last; plus counts for the header.
   /// [lang]: the explanation language; translations come from [QuestionTextStore] (fetched when online).
   Future<FlashDeck> deck({String lang = 'en', Api? api}) async {
+    if (api != null) {
+      try {
+        await sync(api).timeout(const Duration(seconds: 8));
+      } catch (_) {
+        // offline or the server failed: use the cached schedule
+      }
+    }
     var all = await _all();
     if (lang != 'en' && all.isNotEmpty) {
       final ids = [for (final c in all) c.question.id];
@@ -101,7 +175,19 @@ class Flashcards {
     return FlashDeck(due.take(perSession).toList(), total: all.length, due: due.length, learnt: learnt);
   }
 
-  Future<void> grade(Flashcard c, {required bool gotIt}) async {
+  /// Updates the local schedule at once (works offline), then tells the server; a failed send is retried by [sync].
+  Future<void> grade(Flashcard c, {required bool gotIt, Api? api}) async {
+    final g = gotIt ? 'good' : 'again';
+    var sent = false;
+    if (api != null) {
+      try {
+        await api
+            .post<dynamic>('/me/recall/grade', data: {'question_id': c.question.id, 'grade': g})
+            .timeout(const Duration(seconds: 8));
+        sent = true;
+      } catch (_) {}
+    }
+    if (!sent) await _savePending([...await _pending(), [c.question.id, g]]);
     final p = await _progress();
     final box = p[c.question.id]?[0] ?? 0;
     final now = DateTime.now();
@@ -115,7 +201,12 @@ class Flashcards {
     await _save(p);
   }
 
-  Future<void> clear() async => (await SharedPreferences.getInstance()).remove(_key);
+  Future<void> clear() async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final k in [_key, _cacheKey, _pendingKey, _importedKey]) {
+      await prefs.remove(k);
+    }
+  }
 }
 
 class Flashcard {
@@ -157,7 +248,7 @@ class _FlashcardsScreenState extends ConsumerState<FlashcardsScreen> {
     final q = _queue!;
     final c = q.first;
     HapticFeedback.selectionClick();
-    await Flashcards.instance.grade(c, gotIt: gotIt);
+    await Flashcards.instance.grade(c, gotIt: gotIt, api: ref.read(apiProvider));
     setState(() {
       q.removeAt(0);
       if (!gotIt) q.add(c); // see it again later in this session
