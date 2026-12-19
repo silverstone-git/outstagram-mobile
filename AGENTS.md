@@ -12,6 +12,7 @@ status, the repository map and the commands. Deep dives live in `docs/`:
 | `docs/i18n.md` | **Next big feature:** languages (Hinglish first): registry, translation jobs, phases 0–3 |
 | `docs/review-mix.md` | **Phases 1-3 built:** daily review 2.0 (half recall cards + equation cards from mistakes, half 'opportunity' topics) |
 | `docs/podcast.md` | **Plan:** Mistake Podcast / Weekly Recap (script from last week's misses → on-device TTS → offline background audio; tiers; maybe-list of mistake-fix features) |
+| `docs/podcast-p0.md` | **P0 spike results** (2026-12-19, S22): every TTS/playback observation - Google TTS only, voices, speed, wpm, WAV size, the 4000-char hang, background playback, manifest changes, open questions. Spike source `tool/spikes/podcast_tts_spike.dart` |
 | `docs/study-groups.md` | **Plan:** study groups (invite links, public page, group posts, nudges, explanation votes → freezes) |
 | `docs/next-plan.md` | Video compression plan (track B; track A web parity is done) |
 | `docs/qa.md` | On-device QA loop, rules (the phone is the user's), what can't be tested, lessons (helpers: `tool/qa/qa.sh`) |

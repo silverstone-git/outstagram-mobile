@@ -1,0 +1,125 @@
+# Mistake Podcast - P0 spike results (2026-12-19)
+
+Plan: [podcast.md](podcast.md) (§6 phases, §5 mobile, §5a math to speech, §5b phones without a voice). This file
+records everything observed in the P0 spike, so P1 starts from measured facts.
+
+**Device:** Galaxy S22 (SM-S901E, serial R5CT31BJ23N), Android 16, build BP2A.250605.031.A3.S901EXXSEGZK5.
+Google Speech Services `googletts.google-speech-apk_20261109.02`; Samsung TTS (`com.samsung.SMT`) 3.5.02.65 with
+language packs en-US, es-MX and pt-BR only.
+
+**Spike:** `tool/spikes/podcast_tts_spike.dart` (excluded from `flutter analyze`). It ran as a throwaway debug app
+`com.cyto.ttsspike` (its own package, not the real app) with flutter_tts 4.2.5, just_audio 0.10.6 and
+just_audio_background 0.0.1-beta.17. On launch it lists engines and voices, synthesises fixed texts to WAV with
+`synthesizeToFile(text, fullPath, true)` after `awaitSynthCompletion(true)`, times each call, parses the WAV
+header, and writes `app_flutter/spike/report.json`. Read it with
+`adb exec-out run-as com.cyto.ttsspike cat app_flutter/spike/report.json`. Buttons play the files through
+just_audio_background. To rebuild: `flutter create --org com.cyto --project-name ttsspike --platforms android`,
+`flutter pub add flutter_tts just_audio just_audio_background path_provider`, copy the file to lib/main.dart, and
+apply the manifest and MainActivity changes listed under "Manifest" below.
+
+## Engines and voices
+
+- `getEngines` returns **only `com.google.android.tts`**, even with a `<queries>` entry for
+  `android.intent.action.TTS_SERVICE` in the manifest. Yet `cmd package query-services -a
+  android.intent.action.TTS_SERVICE` shows Samsung's `com.samsung.SMT.SamsungTTSService` registered, so Samsung
+  hides it from third-party apps.
+- Forcing `setEngine('com.samsung.SMT')` returned null, `getVoices` still returned Google's 474 voices (so the
+  switch never happened), and all 7 `synthesizeToFile` calls returned 0 with no file written. **Samsung TTS can't
+  be used. Use Google TTS and offer no engine picker.** Phones without Google TTS go to the podcast.md §5b ladder.
+- Google TTS: 474 voices across 81 locales. Indian locales present: bn-IN, en-IN, gu-IN, hi-IN, kn-IN, ml-IN,
+  mr-IN, pa-IN, ta-IN, te-IN, ur-IN (plus bn-BD, ur-PK). The spike only checked offline flags for en-IN and hi-IN;
+  the other Indian languages (ml, ta, te, bn in our i18n) still need that check.
+- en-IN: offline `en-in-x-ena/enc/end/ene-local` and `en-IN-language`; online `en-in-x-ena/enc/end/ene-network`
+  (`network_required == 1`).
+- hi-IN: offline `hi-in-x-hia/hic/hid/hie-local` and `hi-IN-language`; online `hi-in-x-hia/hic/hid/hie-network`.
+- Every one of these voices reports `quality: high`, `latency: low`. The spike used `en-in-x-enc-local`,
+  `hi-in-x-hia-local` and `en-us-x-tpf-local`, so **every number below is fully offline**.
+- Voice choice rule for P1: pick a `*-local` voice (`network_required == 0`) of the wanted locale, and keep the
+  student's pick in prefs.
+
+## Synthesis (rate: `setSpeechRate(0.5)`, which flutter_tts maps to the engine's normal 1.0)
+
+| Text | Voice | Words | Synth time | Audio | RTF | WPM | File |
+|---|---|---|---|---|---|---|---|
+| English recap, 155 words of plain prose | en-IN enc-local | 155 | 2.00 s | 51.9 s | 0.039 | 179 | 2.49 MB |
+| Same recap | en-US tpf-local | 155 | 2.63 s | 53.1 s | 0.050 | 175 | 2.55 MB |
+| Hinglish (romanized), 33 words | en-IN enc-local | 33 | 0.49 s | 12.8 s | 0.038 | 155 | 0.61 MB |
+| Same Hinglish | hi-IN hia-local | 33 | 1.26 s | 13.3 s | 0.095 | 149 | 0.64 MB |
+| Hindi in Devanagari, 23 words | hi-IN hia-local | 23 | 0.36 s | 9.3 s | 0.039 | 149 | 0.44 MB |
+| Math already in words ("E equals m c squared…", "x naught, x dot, x double dot, n hat") | en-IN enc-local | 47 | 0.64 s | 16.2 s | 0.039 | 174 | 0.78 MB |
+| Raw LaTeX `E = mc^2, \frac{\hbar\omega}{2}, x_0, \psi(x)` | en-IN enc-local | 6 tokens | 0.23 s | 6.7 s | 0.035 | 54 | 0.32 MB |
+
+(In a first run the hi-IN Hinglish synthesis took 1.60 s, RTF 0.12; the other numbers repeated within ±10%.)
+
+- **Speed:** RTF ~0.04, about 25x faster than playback. A 10-minute episode takes roughly 25 s (up to ~60 s for
+  hi-IN on romanized text). An in-app progress bar is enough; synthesis needs no WorkManager or background job.
+  hi-IN reading romanized Hinglish is 2.5-3x slower than en-IN on the same text, but still far faster than playback.
+- **Words per minute** at normal rate: English 175-179, Hinglish/Hindi 149-155. podcast.md §2's 140 was too low. Word budget =
+  minutes x 170 (English) or x 150 (Hinglish/Hindi).
+- **Format:** always WAV, 24,000 Hz, 16-bit, mono = **2.88 MB per minute** for every voice (10 min ≈ 29 MB,
+  20 min ≈ 58 MB). This matches the podcast.md §5 storage plan (cap the library, AAC in P3).
+- **Raw LaTeX:** 6 tokens took 6.7 s (54 wpm), so the engine reads symbols out one by one. This confirms podcast.md §5a:
+  every formula must reach TTS already in words. Text already written as words ("E equals m c squared",
+  "x double dot") played at a normal 174 wpm.
+- **Listening (the user, on the phone speaker):** "working alright on the speaker, with good accent, even in screen
+  off state". Not yet compared: en-IN vs hi-IN on the same romanized Hinglish (both files are in the spike, named
+  `tts_en-IN_hinglish.wav` and `tts_hi-IN_hinglish.wav`). This decides which voice Hinglish scripts use.
+
+## Input length limit
+
+- `getMaxSpeechInputLength` = **4000** characters (Google TTS; the same value was reported while "on" Samsung).
+- **Over the limit, synthesis hangs.** A 4,116-character text wrote a 0-byte file, and with `awaitSynthCompletion(true)`
+  the future **never completed**. The first spike run hung there for good; the second wrapped the call in a 20 s
+  timeout. Samsung returned 0 at once. Rules for P1:
+  - chunk each segment at sentence ends to at most ~3,500 characters (margin for multi-byte text);
+  - wrap every `synthesizeToFile` in a timeout (60 s per chunk is ample at RTF 0.04);
+  - treat a missing or under-100-byte file as a failure, retry once, then mark the episode failed rather than spinning.
+
+## Background playback (just_audio_background)
+
+- Playback ran as a foreground service of type `mediaPlayback` (0x2), with a notification in the `transport`
+  category (public visibility, Stop action) and a MediaSession in state PLAYING.
+- Screen off: `input keyevent KEYCODE_SLEEP` did **not** turn the screen off on this phone (still Awake after
+  25 s). `KEYCODE_POWER` did (Dozing). For QA scripts, use POWER and check `dumpsys power | grep mWakefulness`.
+- With the screen off, the playlist kept playing and moved from track to track (item 3 → item 4 at 12:39:09 while
+  Dozing). The audio system showed an `AudioTrack` with `USAGE_MEDIA` in `state:started`. The screen woke on its own
+  a few times during the test (12:38:43 onwards), probably the user handling the phone or a notification. It was
+  not caused by the player.
+- The user listened throughout: it kept playing with the screen off.
+- End of playlist: after the last track (item 6) the session went back to item 0 and showed PAUSED a few seconds
+  later (12:39:17 → 12:39:24). It's unclear whether that was the end of the concatenated source or a tap. P1 should
+  handle `ProcessingState.completed` explicitly: stop, keep the position at the end, and show "Finished".
+- The MediaSession `position` in `dumpsys media_session` is a snapshot from the last state change, not live. To
+  check progress, use the `active item id` or `dumpsys audio` (`state:started`).
+
+## Media buttons (headset)
+
+- `input keyevent KEYCODE_MEDIA_PLAY_PAUSE`, the key a wired or Bluetooth headset button sends, toggled
+  PAUSED → PLAYING → PAUSED through `MediaButtonReceiver` and the media session.
+- A physical Bluetooth headset and the lock-screen controls were **not** tried by hand.
+
+## Manifest and app changes the spike needed (carry these into P1)
+
+- Permissions: `WAKE_LOCK`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `POST_NOTIFICATIONS`
+  (Android 13+ needs the runtime grant for the notification to show; check how the app already asks).
+- `<service android:name="com.ryanheise.audioservice.AudioService" android:foregroundServiceType="mediaPlayback"
+  android:exported="true">` with the `android.media.browse.MediaBrowserService` intent filter, plus
+  `<receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver" android:exported="true">` for
+  `android.intent.action.MEDIA_BUTTON`.
+- `MainActivity` must extend `com.ryanheise.audioservice.AudioServiceActivity` (or provide the engine the same
+  way). Check what the app's MainActivity extends today before switching, because the share intent, App Links and the
+  widget may depend on it.
+- `JustAudioBackground.init(androidNotificationChannelId: …, androidNotificationChannelName: …)` before `runApp`.
+  Each source needs a `MediaItem` tag (title, album), shown on the notification and lock screen.
+- Synthesis writes to app documents (`getApplicationDocumentsDirectory()/…`) with a full path and `isFullPath: true`.
+  No storage permission is needed.
+
+## Still open after P0
+
+1. en-IN vs hi-IN voice for romanized Hinglish: needs a listen by the user.
+2. Offline voice availability for ml-IN, ta-IN, te-IN and bn-IN (our other languages).
+3. A real Bluetooth headset and lock-screen controls, tried by hand.
+4. An old or low-end phone for the podcast.md §5b thresholds (none tried).
+5. How the speaking rate (0.75-2x in the player) interacts with synthesis: synthesise at 1.0 and change playback
+   speed in just_audio (recommended; no re-synthesis), or synthesise at the chosen rate.
+6. Behaviour while another app holds audio focus (calls, music), and Android killing the service on long episodes.

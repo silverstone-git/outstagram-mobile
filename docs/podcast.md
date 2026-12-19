@@ -1,6 +1,6 @@
 # Mistake Podcast ("Weekly Recap" audio) - plan
 
-Status: PLAN (2026-12-18). Nothing built yet. Related: review-mix.md (Daily Review 2.0), i18n.md (Hinglish),
+Status: PLAN (2026-12-18). **P0 spike done 2026-12-19** (results in podcast-p0.md); P1 not started. Related: review-mix.md (Daily Review 2.0), i18n.md (Hinglish),
 lib/plans.py (tiers), agentcyto/docs/gateway.md (model aliases).
 
 Theme (user, 2026-12-18): make fixing mistakes better. Each week we write a short spoken recap of the
@@ -44,8 +44,8 @@ Script shape (JSON, so the phone can add pauses and chapter marks):
                 ...,
                 {"kind":"outro","text"} ] }
 ```
-Words per spoken minute is about 140 (en-IN at rate 1.0). Check this on the phone in P0 and set the word
-budget from it.
+Words per spoken minute (measured in P0, Google TTS at rate 1.0): **~175 for English** (en-IN 179, en-US 175),
+**~150 for Hinglish/Hindi** (en-IN 155, hi-IN 149). Word budget = minutes x 170 (English) or x 150 (Hinglish).
 
 **Speakable text rule**: no LaTeX, symbols or Markdown in the TTS text. Equations are written out in words
 ("E equals m c squared", "integral from zero to infinity"). The server runs a validator: it rejects `\`, `$`,
@@ -193,6 +193,14 @@ Ladder (checked once, cached, re-checked after an app update):
   Contributor two-voice dialogue (two device voices alternating by segment speaker).
 - **P3 Polish**: AAC encoding, Hinglish scripts through the translation pipeline, "recap ready" local
   notification (the existing polling), auto-download on Wi-Fi + charging (WorkManager), web read-along.
+
+## 6a. P0 spike results -> [podcast-p0.md](podcast-p0.md)
+
+Short version (S22, 2026-12-19): only **Google TTS** is usable (Samsung TTS is hidden from apps and fails);
+offline en-IN and hi-IN voices exist; RTF ~0.04 (10 min of audio in ~25 s); 175-179 wpm English, ~150 Hinglish;
+WAV 24 kHz mono 2.88 MB/min; **over 4000 chars synthesis hangs** (chunk + timeout); raw LaTeX is spelled out
+(the §5a pass is required); screen-off playback and the media play/pause key work; the user confirmed by ear.
+Open: en-IN vs hi-IN for Hinglish, ml/ta/te/bn offline voices, a real BT headset, an old phone.
 
 ## 7. Open decisions (recommended default first)
 
