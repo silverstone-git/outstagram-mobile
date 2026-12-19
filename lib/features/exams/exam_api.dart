@@ -40,17 +40,22 @@ class CommunityExam {
 
 /// A real past paper (PYQ mode). [keySource] "unofficial" means the answers come from a coaching compilation.
 class ReviewStatus {
-  const ReviewStatus({required this.tracked, required this.due, this.nextDueAt});
+  const ReviewStatus({required this.tracked, required this.due, this.nextDueAt, this.mistakesDue = 0});
 
-  factory ReviewStatus.fromJson(Map<String, dynamic> j) => ReviewStatus(
+  /// [recall]: GET /me/recall?due=true (Daily Review 2.0 cards), when it answered.
+  factory ReviewStatus.fromJson(Map<String, dynamic> j, {Map<String, dynamic>? recall}) => ReviewStatus(
     tracked: (j['tracked'] as num?)?.toInt() ?? 0,
     due: (j['due'] as num?)?.toInt() ?? 0,
     nextDueAt: j['next_due_at'] == null ? null : DateTime.tryParse('${j['next_due_at']}Z'.replaceAll('ZZ', 'Z')),
+    mistakesDue: (recall?['due'] as num?)?.toInt() ?? 0,
   );
 
   final int tracked;
   final int due;
   final DateTime? nextDueAt;
+
+  /// Missed questions whose recall card is due now (the first half of the daily review).
+  final int mistakesDue;
 }
 
 class MisconceptionReport {
@@ -274,12 +279,19 @@ class ExamApi {
   ];
 
   /// One past paper as an exam config with the paper's own sections and marking.
-  Future<ReviewStatus> reviewStatus() async =>
-      ReviewStatus.fromJson(await _api.get<Map<String, dynamic>>('/me/review/status'));
+  Future<ReviewStatus> reviewStatus() async {
+    final recall = _api
+        .get<Map<String, dynamic>>('/me/recall', query: {'due': true, 'kind': 'question', 'limit': 1})
+        .then<Map<String, dynamic>?>((v) => v)
+        .catchError((Object _) => null);
+    final st = await _api.get<Map<String, dynamic>>('/me/review/status');
+    return ReviewStatus.fromJson(st, recall: await recall);
+  }
 
-  /// Phase 5: verified questions for due concepts first, then weak ones, then new material.
-  Future<ExamConfig> reviewSession({int n = 10}) async {
-    final d = await _api.get<Map<String, dynamic>>('/me/review', query: {'n': n});
+  /// Daily Review 2.0 (`mix=v2`, docs/review-mix.md): half due recall cards (missed questions, re-attempted; the
+  /// saved attempt moves their schedule on the server), half opportunity questions. Cold start = Phase 5 review.
+  Future<ExamConfig> reviewSession({int n = 20}) async {
+    final d = await _api.get<Map<String, dynamic>>('/me/review', query: {'n': n, 'mix': 'v2'});
     final cfg = Map<String, dynamic>.from(d['config'] as Map);
     final count = [
       for (final s in (cfg['sections'] as List? ?? const [])) ...((s as Map)['questions'] as List? ?? const []),

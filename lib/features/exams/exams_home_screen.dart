@@ -854,11 +854,16 @@ class _DailyReviewCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
     final st = ref.watch(reviewStatusProvider).value;
-    final due = st?.due ?? 0;
-    final sub = st == null || st.tracked == 0
+    final mistakes = st?.mistakesDue ?? 0;
+    final due = mistakes > 0 ? mistakes : st?.due ?? 0;
+    final sub = st == null || (st.tracked == 0 && mistakes == 0)
         ? tr('Verified questions, spaced by what you get wrong')
+        : mistakes == 1
+        ? tr('1 mistake to fix · 20 questions')
+        : mistakes > 0
+        ? tr('{n} mistakes to fix · 20 questions', {'n': mistakes})
         : due > 0
-        ? tr('{due} concept{p0} due now · 10 questions', {'due': due, 'p0': due == 1 ? '' : 's'})
+        ? tr('{due} concept{p0} due now · 20 questions', {'due': due, 'p0': due == 1 ? '' : 's'})
         : st.nextDueAt != null
         ? tr('All caught up · next due {date}', {'date': DateFormat.MMMd(intlLocale).format(st.nextDueAt!.toLocal())})
         : tr('All caught up · practise new verified questions');
