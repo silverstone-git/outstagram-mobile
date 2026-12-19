@@ -1,7 +1,8 @@
 # Mistake Podcast ("Weekly Recap" audio) - plan
 
 Status: PLAN (2026-12-18). **P0 spike done 2026-12-19** (every observation in [podcast-p0.md](podcast-p0.md)).
-**User decisions D1-D5 and the voice choice taken 2026-12-19** (§7); the plan below follows them. P0b next, P1 not started.
+**User decisions D1-D5 and the voice choice taken 2026-12-19** (§7); the plan below follows them. P0b done. **P1 server slice 1 live 2026-12-19** (outstagram #113, prod
+outsie-00156): speakmath + the deterministic recap (§2a) for every tier, `PodcastScript`, `/me/podcasts` (§6 P1 status).
 Related: review-mix.md (Daily Review 2.0), i18n.md (Hinglish),
 lib/plans.py (tiers), agentcyto/docs/gateway.md (model aliases).
 
@@ -332,6 +333,19 @@ monthly schedule later):
   - server: `lib/speakmath.py` + `data/speakmath/dict.yaml` + golden corpus (§5a; Free depends on it), the
     deterministic Free builder (§2a), the light (Pro) and heavy-queued (Contributor) builders, the validator,
     Devanagari speech text for Hinglish/Hindi, `PodcastScript` + `/me/podcasts`, the .txt download, tests.
+  - **Server status 2026-12-19:** DONE = speakmath (#112), the deterministic builder + validator +
+    `PodcastScript` + routes + .txt + export (#113, `src/repository/podcast.py`, prod outsie-00156, lockdown run).
+    API: `POST /me/podcasts/weekly {lang?, refresh?}` -> `{id, status, model:"template", week_start, script}`;
+    409 `{code: cold_start|nothing_to_review, answered, needed, message}`; `GET /me/podcasts`, `GET
+    /me/podcasts/{id}`, `GET /me/podcasts/{id}.txt`, `DELETE /me/podcasts/{id}`. Script = §2 shape plus
+    `voice_locale`, `speech_script` (Latn/Deva), `voices`, `music`, `words`, `questions`, `stats`; topic segments carry
+    `parts: [{kind:"question", question_id, text}]` (one chapter part per question; music goes between topics).
+    Every tier gets the template recap until the AI builders land. Prod dry run (read-only, 2026-12-19): 40
+    answers -> 12 questions, 1,737 words, ~10.2 min, no markup left. Templates exist for en, hi-Latn, hi; other
+    languages fall back to all-English for now.
+    **Server open:** template catalog for bn/ml/ta/te (light model, like UI strings); Devanagari speech text for
+    hi-Latn (today `speech_script: "Latn"`, the phone reads it with hi-IN); the light/heavy builders (§2b) with
+    the number-grounding validator; by-ear check of speakmath psi/phi/single "a".
   - mobile: synthesis with chunking + timeouts, two-voice alternation, music interludes, chapters with lock-screen
     previous/next, library, player, read-along, the .txt fallback, and the Dart speak_math port.
   - Phone QA (one action per screenshot) on prod, using the QA account with a seeded week of answers.
