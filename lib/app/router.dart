@@ -211,7 +211,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/exams/flashcards',
-        builder: (_, s) => Rooted(location: s.uri.toString(), child: const FlashcardsScreen()),
+        builder: (_, s) => Rooted(location: s.uri.toString(), child: FlashcardsScreen(initialTab: s.uri.queryParameters['tab'] == 'equations' ? 1 : 0)),
       ),
       GoRoute(
         path: '/exams/offline',

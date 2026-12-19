@@ -11,6 +11,7 @@ import '../../core/ui/math_text.dart';
 import '../i18n/languages.dart';
 import '../i18n/question_texts.dart';
 import 'attempt_store.dart';
+import 'equation_cards.dart';
 import 'engine/engine.dart';
 import 'exam_figure.dart';
 import 'exams_home_screen.dart' show fmtScore;
@@ -231,9 +232,11 @@ final flashDeckProvider = FutureProvider.autoDispose<FlashDeck>((ref) => Flashca
       api: ref.read(apiProvider),
     ));
 
-/// `/exams/flashcards`: review your mistakes one card at a time.
+/// `/exams/flashcards`: review your mistakes one card at a time. Two tabs: Questions (missed questions) and
+/// Equations (the formulas they needed and equations you saved; `?tab=equations` opens it).
 class FlashcardsScreen extends ConsumerStatefulWidget {
-  const FlashcardsScreen({super.key});
+  const FlashcardsScreen({super.key, this.initialTab = 0});
+  final int initialTab;
 
   @override
   ConsumerState<FlashcardsScreen> createState() => _FlashcardsScreenState();
@@ -258,12 +261,22 @@ class _FlashcardsScreenState extends ConsumerState<FlashcardsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => DefaultTabController(
+    length: 2,
+    initialIndex: widget.initialTab.clamp(0, 1),
+    child: Scaffold(
+      appBar: AppBar(
+        title: Text(tr('Mistake flashcards')),
+        bottom: TabBar(tabs: [Tab(text: tr('Questions')), Tab(text: tr('Equations'))]),
+      ),
+      body: TabBarView(children: [_questions(context), const EquationReview()]),
+    ),
+  );
+
+  Widget _questions(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final deck = ref.watch(flashDeckProvider);
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('Mistake flashcards'))),
-      body: deck.when(
+    return deck.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
         data: (d) {
@@ -345,8 +358,7 @@ class _FlashcardsScreenState extends ConsumerState<FlashcardsScreen> {
             ],
           );
         },
-      ),
-    );
+      );
   }
 
   List<Widget> _back(BuildContext context, Flashcard c) {
