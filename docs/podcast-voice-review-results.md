@@ -87,3 +87,7 @@ bn bnc/bnd weren't measured (pass 1 used bnc only).
 `data/podcast/p0b-pass3-2026-12-19/`: p3_hi-IN_hic_L and p3_hi-IN_hid_L (the §2 Hindi text with "harmonic"
 in Latin letters, on both pair voices) and p3_hi-IN_hid_A (unchanged text on hid, for comparison). Copied to the
 phone's Downloads. **The user judges Hindi by ear** (no outside review needed).
+
+**Result (user, 2026-12-19): "sounds good now".** Latin "harmonic" fixes Hindi on both pair voices, so the rule
+"an English term the voice mangles goes in Latin letters" holds for hi, ml (and is the first thing to try in any
+language). P0b is complete.

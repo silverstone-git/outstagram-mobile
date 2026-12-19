@@ -38,7 +38,7 @@ rows, with topic, concepts, correct and `misconception_id`.
 3. **Grounding**: each segment cites 1-2 of the student's real questions with their stored explanation,
    hints and key_equations (PYQ rows have these), the misconception text, and optionally a KB snippet
    (agentcyto kb_search). The model rewrites this into speech. It must not bring in new facts, numbers
-   or formulas that are not in the sources.
+   or formulas that are not in the sources, **except** as allowed for insights, shortcuts and what-ifs in §2b.
 4. **Cold start**: fewer than 8 answers this week -> no recap. Show "Answer a few more questions this week"
    and offer a custom chapter podcast instead (paid tiers).
 
@@ -81,6 +81,34 @@ No model is called for Free. The recap is stitched from content we already store
 
 The phone does the TTS, as for every tier. If it can't (§5b), the student gets the same script as a .txt.
 
+## 2b. AI script style (user, 2026-12-19): encouraging, detailed, never robotic
+
+Applies to the AI scripts (Pro `light`, Contributor `heavy`, custom podcasts). The user's words: not too robotic,
+encouraging, with details about the topic, insights, shortcuts and what-ifs.
+
+- **Tone:** a warm tutor talking to one student, not a news reader or a list. Name what they got right before what
+  went wrong; frame mistakes as normal and fixable ("this one trips up most people"). Vary sentence length, use
+  "you", ask the student to pause and think. School users get the kid-friendly level; PG users a normal adult tone.
+  No empty praise, no filler, no "In this segment we will".
+- **Each topic segment carries, in this order** (spoken, not as headings): (1) the mistake and the correction,
+  plainly; (2) **details**: the idea behind it, why it is true, where it shows up in the syllabus; (3) **an
+  insight**: the one thing that makes it click (a physical picture, a limiting case, a dimension check, a common
+  trap); (4) **a shortcut**: a faster way to get or check the answer in an exam (elimination, symmetry, units,
+  an order-of-magnitude check); (5) **a what-if**: change one thing and reason about what happens ("what if the
+  mass doubled?"), then answer it; (6) the recall question (`recall_q`) with a pause.
+- **Accuracy guard (keeps §2's grounding):** details, insights, shortcuts and what-ifs may only (a) restate or
+  derive from the sources' formulas and explanations (a what-if that doubles a quantity in a source formula is
+  fine), or (b) use a fetched KB snippet, cited in the script JSON (`refs`). No other new numbers, constants or
+  formulas. The validator checks that every number in the script appears in the sources or follows from a source
+  formula the script names; the heavy tier also self-checks each what-if's answer.
+- **Length:** these parts are why a recap reaches ~10-12 minutes (D3); if the word budget is tight, drop
+  what-ifs first and keep the correction and the insight.
+- **Script JSON:** a topic segment gets optional `parts: [{"kind": "correction|details|insight|shortcut|what_if",
+  "text"}]` so the player can show them in read-along and the two voices can split them (B asks the what-if, A
+  answers). The Free deterministic recap (§2a) has no AI parts; it uses the stored explanation and hints only.
+- **Golden scripts:** P1 keeps 3-4 hand-checked example scripts (English, Hinglish, a school topic, a PG topic) as
+  few-shot examples and as a review checklist for this style.
+
 ## 3. Tiers and models (decisions D1-D4, user 2026-12-19)
 
 | | Free | Pro | Contributor |
@@ -121,7 +149,8 @@ needed: like the tutor, this is personal content, not the shared bank (D2).
 - The weekly recap is built **lazily** the first time the student opens the card in a new ISO week, so only
   active users cost anything. A Cloud Scheduler job is not needed in P1.
 - Builder: `src/repository/podcast.py` (pick topics -> collect sources -> template or LLM -> validate).
-  Prompts are tuned for spoken style and the kid-friendly tone for school users (school-level presets).
+  Prompts are tuned for spoken style and the kid-friendly tone for school users (school-level presets), and
+  follow §2b (encouraging; details, insight, shortcut, what-if per topic).
 - Quota goes through the existing ai_quota/plans path. Every call is tagged `job=podcast` for gwstats.
 
 ## 5. Mobile (outstagram_mobile)
@@ -334,6 +363,10 @@ User review: hi-IN Devanagari sounded best (now the Hinglish + Hindi voice); the
   models worth recommending (§5b).
 - **Voice:** Hinglish and Hindi both use the hi-IN voice reading Devanagari (`tts_hi-IN_hindi_deva.wav` was the
   best; hi-IN on romanized Hinglish was slightly better than en-IN; both romanized ones had imperfections).
+- **AI script style (later the same day):** not robotic; encouraging; details about the topic; insights,
+  shortcuts and what-ifs (§2b).
+- **Hindi speech text:** "harmonic" in Latin letters inside the Devanagari sentence sounds right on hic and hid
+  (user by ear, pass 3), so the Latin-letters rule for mangled English terms covers Hindi too.
 - **Other languages:** the user can't review Malayalam, Tamil, Telugu or Bengali audio. A critical,
   audio-capable model reviews them from a brief that says exactly what was meant to be spoken and what quality we
   expect ([podcast-voice-review.md](podcast-voice-review.md)).
