@@ -11,6 +11,12 @@ Last updated: 2026-12-01 (cleanup after the user's on-device QA; languages plan 
 Full plan: **`docs/i18n.md`**. Phase 0 (Hinglish explanations + hints, server side) comes first, then Phase 1's
 "Explanation & tutor language" dropdown in the app and web, then the admin queue, then app text + onboarding.
 
+## 1a. Mistake Podcast (Weekly Recap)
+
+Plan: **`docs/podcast.md`**. P0 spike done 2026-12-19: **every observation is in `docs/podcast-p0.md`**
+(read it before P1; key facts: Google TTS only, chunk under 4000 chars with a timeout, 2.88 MB/min WAV, media
+service manifest changes). Next: the user's D1-D5, then math to speech (podcast.md §5a) and P1.
+
 ## 2. Gaps found on the phone (2026-12-01)
 
 - [ ] **Report + frozen accounts.** ⋮ on someone else's post only has "Open post / Share link". Add Report on posts,
