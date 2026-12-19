@@ -3,6 +3,8 @@
 Status: PLAN (2026-12-18). **P0 spike done 2026-12-19** (every observation in [podcast-p0.md](podcast-p0.md)).
 **User decisions D1-D5 and the voice choice taken 2026-12-19** (§7); the plan below follows them. P0b done. **P1 server slice 1 live 2026-12-19** (outstagram #113, prod
 outsie-00156): speakmath + the deterministic recap (§2a) for every tier, `PodcastScript`, `/me/podcasts` (§6 P1 status).
+**P1 mobile player built 2026-12-19** (outstagram-mobile #74, QA'd on the S22): §5 "Built (P1)" below. Server
+#114 adds `show` per question part (original Markdown + LaTeX for the read-along), #115 the duration fix.
 Related: review-mix.md (Daily Review 2.0), i18n.md (Hinglish),
 lib/plans.py (tiers), agentcyto/docs/gateway.md (model aliases).
 
@@ -155,6 +157,25 @@ needed: like the tutor, this is personal content, not the shared bank (D2).
 - Quota goes through the existing ai_quota/plans path. Every call is tagged `job=podcast` for gwstats.
 
 ## 5. Mobile (outstagram_mobile)
+
+**Built (P1, 2026-12-19):** `lib/features/podcast/`: `podcast_api.dart` (weekly/text/delete, 409 → `RecapNotReady`),
+`podcast_models.dart` (script, `QuestionShow`/`ReadItem`, `chunkText` ≤ 3500 chars, `planChapters`), `wav.dart`
+(read/resample/mix/concat, pure), `podcast_builder.dart` (Google TTS offline voice, 60 s timeout + one retry per chunk,
+music decoded once by `MainActivity.decodeAudio` (MediaCodec → 24 kHz mono PCM, cached `<cue>.v1.pcm`), one WAV per
+chapter, `manifest.json` under `<docs>/podcasts/<id>/`), `podcast_player.dart` (one just_audio player, chapters =
+playlist so lock-screen previous/next = topic; `current` ValueNotifier), `podcast_screen.dart` (`/podcast`: make card
+with progress, player hero, chapters, read-along, saved episodes, .txt). Entry: "Weekly recap" card under Daily review.
+- **Read-along shows maths, never the spoken words** (user, 2026-12-19): each question part carries `show` (stem,
+  picked/right options, misconception, explanation, key equations as stored). Stem/options render with `MathText`,
+  the explanation with `TutorMarkdown(cleanLatex(…))` (it is Markdown). Intro/topic/outro lines are plain text.
+  Scripts built before server #114 have no `show` and fall back to the spoken text ("Rebuild" in the menu fixes it).
+- **Look** (user: "improve the design"): teal→blue cover tile (`Brand.logoTeal`→`Brand.iceDeep`), dark hero with a
+  faint teal wash, the neon green only for accents and the play button. **Never a neon fill behind text** (the first
+  build used `primaryContainer` for the current chapter: unreadable); the current chapter gets a 3 px accent bar.
+- Measured on the S22: 12 questions / 5 topics = 13:45 of audio, 39.8 MB WAV, built in ~1 min. Speech ran at ~153
+  effective wpm (formulas are slower than prose) plus ~143 s of music; server #115 counts both.
+
+Original plan notes:
 
 New packages: `flutter_tts` (Android `synthesizeToFile`, `getVoices` with `network_required`,
 `getMaxSpeechInputLength`, `getEngines`), `just_audio` + `just_audio_background` (or `audio_service`) for

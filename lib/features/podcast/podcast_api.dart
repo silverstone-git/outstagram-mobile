@@ -1,0 +1,53 @@
+// Mistake Podcast server calls (outstagram-server src/repository/podcast.py; docs/podcast.md §6 "Server status").
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/net/api_client.dart';
+import '../../core/net/api_error.dart';
+import 'podcast_models.dart';
+
+/// The server has nothing to recap yet (409 cold_start / nothing_to_review).
+class RecapNotReady implements Exception {
+  RecapNotReady({required this.code, required this.answered, required this.needed, required this.message});
+  final String code;
+  final int answered;
+  final int needed;
+  final String message;
+}
+
+class PodcastApi {
+  PodcastApi(this.api);
+  final Api api;
+
+  /// This week's recap script (built by the server on first open). Throws [RecapNotReady] on 409.
+  Future<PodcastInfo> weekly({bool refresh = false}) async {
+    try {
+      final j = await api.post<Map<String, dynamic>>('/me/podcasts/weekly', data: {'refresh': refresh});
+      return PodcastInfo.fromJson(j);
+    } on ApiException catch (e) {
+      final d = e.detail;
+      if (e.status == 409 && d is Map) {
+        throw RecapNotReady(
+          code: '${d['code']}',
+          answered: (d['answered'] as num?)?.toInt() ?? 0,
+          needed: (d['needed'] as num?)?.toInt() ?? 8,
+          message: '${d['message'] ?? ''}',
+        );
+      }
+      rethrow;
+    }
+  }
+
+  Future<String> text(String id) async {
+    try {
+      final r = await api.dio.get<String>('/me/podcasts/$id.txt', options: Options(responseType: ResponseType.plain));
+      return r.data ?? '';
+    } catch (e) {
+      throw ApiException.from(e);
+    }
+  }
+
+  Future<void> delete(String id) => api.delete<dynamic>('/me/podcasts/$id');
+}
+
+final podcastApiProvider = Provider<PodcastApi>((ref) => PodcastApi(ref.watch(apiProvider)));

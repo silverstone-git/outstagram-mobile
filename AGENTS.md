@@ -167,6 +167,8 @@ lib/
                                  (QuestionTextStore)
       equation_cards.dart        Equations tab: server equation cards (GET /me/recall?kind=equation; formulas of missed
                                  questions + saved equations), Again/Hard/Good, offline cache + queued grades
+    podcast/                     Mistake Podcast / Weekly recap (docs/podcast.md §5 "Built"): /podcast screen, on-phone
+                                 TTS → WAV chapters + mixed music, just_audio_background player, saved episodes
     notes/notes.dart             NCERT chapter notes (server GET /notes?group=, /notes/{topic_id}?lang=; written by
                                  outstagram-server scripts/chapter_notes.py): /notes/:group list with "Save all for offline",
                                  /notes/:group/:topicId reader; files under <docs>/notes/<lang>/. Shown on school tracks only.
@@ -391,6 +393,15 @@ Host specifics (Windows): device ids, tool paths, cloud project ids and the QA a
 50. **Testing offline on the phone:** `adb shell cmd connectivity set-package-networking-enabled false com.cyto.outstagram`
     cuts only the app (requests hang, adb stays up); `true` restores it. Anything the app reads offline must be
     cached by something that runs at startup (e.g. /languages was only loaded in an exam, so the badge read EN).
+51. **R8 strips resources a plugin looks up by name.** audio_service finds its notification action icons with
+    `getIdentifier("audio_service_*")`; in the shrunk release build they were gone, every playback-state update threw
+    "You must specify an icon resource id to build a CustomAction" and nothing played (debug builds were fine). Keep
+    such resources in `res/raw/keep.xml` (`tools:keep`). Test media/notification features on a **release** build.
+52. **`PageStorageKey` on a tile with a `SelectableText` inside** (podcast, 2026-12-19): the text's Scrollable reads
+    its scroll offset from the same storage identity the ExpansionTile writes a bool to → "bool is not a subtype of
+    double?" and a grey error box in release. Use `ValueKey` unless you need the stored state.
+53. **A plain `Provider` never rebuilds its watchers.** Widgets that depend on mutable state inside it (the podcast
+    player's open episode) need a `ValueNotifier`/stream from it, or they compute stale values once in `build`.
 
 Server-side quirks (forge figures, past-paper import, TIFR keys) are in `../outstagram-server/forge/README.md` → Gotchas.
 

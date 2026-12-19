@@ -22,6 +22,7 @@ import '../features/exams/exam_runner_screen.dart';
 import '../features/exams/exam_session.dart';
 import '../features/exams/exams_home_screen.dart';
 import '../features/exams/flashcards.dart';
+import '../features/podcast/podcast_screen.dart';
 import '../features/notes/notes.dart';
 import '../features/exams/offline_packs_screen.dart';
 import '../features/schedule/schedule_screen.dart';
@@ -212,6 +213,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/exams/flashcards',
         builder: (_, s) => Rooted(location: s.uri.toString(), child: FlashcardsScreen(initialTab: s.uri.queryParameters['tab'] == 'equations' ? 1 : 0)),
+      ),
+      GoRoute(
+        path: '/podcast',
+        builder: (_, s) => Rooted(location: s.uri.toString(), child: const PodcastScreen()),
       ),
       GoRoute(
         path: '/exams/offline',
