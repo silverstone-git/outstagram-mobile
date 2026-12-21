@@ -200,3 +200,25 @@ prod and staging.
   freeze (shared pool, purple cap 4). Settled lazily + by a throttled sweep on page 1 of /feed and /explore.
 - `GET /me/streak` gains `purple` (as above); `POST /exam-attempts` → `streak.purple_update {current, today_questions,
   needed, reached, freeze_earned}` when the attempt lands on a scheduled day.
+
+
+## Blocking (2026-12-22, outstagram#121/#122)
+
+- `POST /users/{username}/block` / `DELETE /users/{username}/block` → `{blocked, username}`; `GET /me/blocks` →
+  `[{username, fullname, avatar_url, blocked_at}]` (max 1000). Blocking removes follows and follow requests both
+  ways. Either side blocked: profile, posts, likes/comments on their posts → 404; feed, explore, search, comments
+  and like lists leave them out; following is refused. `GET /users/{u}` carries `blocked_by_you`.
+- Reports (existing): `POST /posts/{id}/report`, `/comments/{id}/report`, `/users/{u}/report` `{reason, note?}`,
+  12 reasons (`REPORT_REASONS` on the server). `403 {code: account_frozen, message}` on any call → the app shows the
+  message and signs out.
+
+## Custom podcasts + coach mode (2026-12-22, outstagram#123/#124)
+
+- `POST /me/podcasts {kind: "custom", config: {source: mistakes|topics, topics: [names], days: 7|30|90, minutes},
+  lang?}` → the podcast row (status ready, model template, `config` echoed with the clamped minutes). Free → 402
+  `podcast_custom` upgrade; over the daily count → 429 `podcast_custom_limit`; nothing to teach → 409
+  `nothing_to_review`; topics source without topics → 422. Limits: `podcast_custom_per_day` / `podcast_max_minutes`
+  (Pro 3 / 10, Contributor 10 / 30).
+- `GET /me/podcasts/topics?days=90` → `{days, topics: [{topic, missed}]}` (most missed first, max 50).
+- Tutor `POST /exam-attempts/{id}/chat[/stream]` takes `mode: "coach"` ("Why not my answer?"): the tutor breaks the
+  picked option with a counterexample, limiting case or unit check. Same quota and tools as a normal question.
