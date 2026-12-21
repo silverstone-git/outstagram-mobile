@@ -17,6 +17,7 @@ import '../../core/platform.dart';
 import '../../core/ui/math_text.dart';
 import '../tutor/tutor_markdown.dart';
 import '../../core/ui/feedback.dart';
+import 'custom_podcast_sheet.dart';
 import 'podcast_api.dart';
 import 'podcast_builder.dart';
 import 'podcast_models.dart';
@@ -119,6 +120,20 @@ class _PodcastScreenState extends ConsumerState<PodcastScreen> {
     }
   }
 
+  Future<void> _custom() async {
+    final info = await showCustomPodcastSheet(context);
+    if (info == null || !mounted) return;
+    HapticFeedback.mediumImpact();
+    setState(() {
+      // the weekly recap's saved episode stays in the library
+      if (_episode != null && !_library.any((e) => e.id == _episode!.id)) _library = [_episode!, ..._library];
+      _info = info;
+      _episode = null;
+      _notReady = null;
+      _error = null;
+    });
+  }
+
   Future<void> _text() async {
     final info = _info;
     if (info == null) return;
@@ -162,6 +177,12 @@ class _PodcastScreenState extends ConsumerState<PodcastScreen> {
       appBar: AppBar(
         title: Text(tr('Weekly recap')),
         actions: [
+          IconButton(
+            key: const Key('podcast-custom'),
+            tooltip: tr('New podcast'),
+            icon: const Icon(Icons.add_circle_outline_rounded),
+            onPressed: _progress == null ? _custom : null,
+          ),
           if (script != null)
             PopupMenuButton<String>(
               key: const Key('podcast-menu'),
