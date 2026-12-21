@@ -14,6 +14,7 @@ import '../../core/auth/auth_controller.dart';
 import '../../core/ui/avatar.dart';
 import '../../core/ui/feedback.dart';
 import '../../core/config/env.dart';
+import '../social/moderation.dart';
 import 'comments_sheet.dart';
 import 'likes_sheet.dart';
 import 'media_viewer.dart';
@@ -176,12 +177,16 @@ class _PostCardState extends ConsumerState<PostCard> with SingleTickerProviderSt
               if (v == 'delete') _delete();
               if (v == 'share') sharePost(p);
               if (v == 'open') context.push('/p/${p.id}');
+              if (v == 'report') showReportSheet(context, ref, ReportKind.post, p.id, author: p.author);
+              if (v == 'block') confirmBlock(context, ref, p.author);
             },
             itemBuilder: (_) => [
               if (!widget.detail) PopupMenuItem(value: 'open', child: Text(tr('Open post'))),
               // A group-only post's link opens for members only; don't offer it to outsiders.
               if (!p.groupOnly) PopupMenuItem(value: 'share', child: Text(tr('Share link'))),
               if (mine) PopupMenuItem(value: 'delete', child: Text(tr('Delete'))),
+              if (!mine) PopupMenuItem(value: 'report', child: Text(tr('Report'))),
+              if (!mine) PopupMenuItem(value: 'block', child: Text(tr('Block @{p0}', {'p0': p.author}))),
             ],
           ),
         ]),

@@ -39,6 +39,7 @@ import '../features/tutor/tutor_chat_screen.dart';
 import '../features/tutor/tutor_library_screen.dart';
 import '../features/shell/app_shell.dart';
 import '../features/i18n/language_picker.dart';
+import '../features/social/moderation.dart' show BlockedAccountsScreen;
 
 const _authRoutes = {'/sign-in', '/register', '/sign-in/email', '/forgot-password'};
 
@@ -135,6 +136,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => Rooted(location: s.uri.toString(), child: const AccountScreen()),
       ),
       GoRoute(path: '/account/email', builder: (_, _) => const ChangeEmailScreen()),
+      GoRoute(path: '/account/blocked', builder: (_, _) => const BlockedAccountsScreen()),
       GoRoute(
         path: '/account/password',
         builder: (_, s) => ForgotPasswordScreen(email: s.uri.queryParameters['email'], signedIn: true),

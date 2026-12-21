@@ -174,10 +174,14 @@ class Profile {
     required this.theyFollow,
     this.avatar,
     this.streak = 0,
+    this.blockedByYou = false,
   });
 
   final String username;
   final String? avatar;
+
+  /// You blocked this account (server hides their posts; the header offers Unblock).
+  final bool blockedByYou;
   final String fullname;
   final String? bio;
   final int posts;
@@ -200,6 +204,7 @@ class Profile {
         theyFollow: (j['they_follow_you'] as num).toDouble(),
         avatar: j['avatar_url'] as String?,
         streak: (j['streak'] as num?)?.toInt() ?? 0,
+        blockedByYou: j['blocked_by_you'] == true,
       );
 }
 
