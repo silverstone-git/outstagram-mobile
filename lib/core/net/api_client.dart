@@ -5,7 +5,6 @@ import '../auth/auth_controller.dart';
 import '../config/device_tz.dart';
 import '../config/env.dart';
 import 'api_error.dart';
-import 'package:outstagram/core/l10n/tr.dart';
 
 /// Attaches the access token, refreshes it ahead of expiry, and on a 401 refreshes once and retries.
 class AuthInterceptor extends Interceptor {
