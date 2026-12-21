@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/auth/auth_controller.dart';
 import '../../core/net/api_client.dart';
 import '../../core/net/json_cache.dart';
+import 'local_alerts.dart';
 import 'streak_reminders.dart';
 import 'streak_widget.dart';
 import '../exams/exam_api.dart';
@@ -243,6 +244,7 @@ class StreakController extends AsyncNotifier<StreakStatus?> {
         onLate: ref.invalidateSelf);
     final s = StreakStatus.fromJson(Map<String, dynamic>.from(raw as Map));
     StreakReminders.instance.plan(s);
+    RecapAlerts.sync(s);
     StreakWidget.update(s);
     return s;
   }
@@ -260,6 +262,7 @@ class StreakController extends AsyncNotifier<StreakStatus?> {
       final s = StreakStatus.fromJson(await _api.get<Map<String, dynamic>>('/me/streak'));
       state = AsyncData(s);
       StreakReminders.instance.plan(s);
+      RecapAlerts.sync(s);
       StreakWidget.update(s);
     } catch (_) {
       // keep what we had (offline)
@@ -270,6 +273,7 @@ class StreakController extends AsyncNotifier<StreakStatus?> {
   void apply(StreakStatus s) {
     state = AsyncData(s);
     StreakReminders.instance.plan(s);
+    RecapAlerts.sync(s);
     StreakWidget.update(s);
   }
 

@@ -1,5 +1,6 @@
 import '../exams/exam_session.dart';
 import '../tutor/models.dart';
+import 'streak_api.dart';
 import 'streak_reminders.dart';
 import 'package:outstagram/core/l10n/tr.dart';
 
@@ -37,6 +38,41 @@ abstract final class ExamAlerts {
   static Future<void> cancel() async {
     await StreakReminders.instance.cancelAlert(_soonId);
     await StreakReminders.instance.cancelAlert(_upId);
+  }
+}
+
+/// "Your weekly recap is ready" (docs/podcast.md P3): next Monday 09:00 local, but only when the student practised
+/// in the current ISO week (the server builds the recap from the last 7 days on first open) and has reminders on.
+abstract final class RecapAlerts {
+  static const _id = 7220;
+  static const route = '/podcast';
+
+  /// When to tell the student, or null: Monday 09:00 after the week of [now] if any of [days] ('YYYY-MM-DD',
+  /// the streak's practice days) falls in that week.
+  static DateTime? nextAt(DateTime now, Set<String> days) {
+    final monday = DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
+    String key(DateTime d) =>
+        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    final practised = [for (var i = 0; i < 7; i++) key(monday.add(Duration(days: i)))].any(days.contains);
+    if (!practised) return null;
+    final next = monday.add(const Duration(days: 7));
+    return DateTime(next.year, next.month, next.day, 9);
+  }
+
+  static Future<void> sync(StreakStatus s) async {
+    final r = StreakReminders.instance;
+    final at = nextAt(DateTime.now(), s.days);
+    if (at == null || !await r.enabled) {
+      await r.cancelAlert(_id);
+      return;
+    }
+    await r.alertAt(
+      _id,
+      at,
+      title: tr('🎧 Your weekly recap is ready'),
+      body: tr('About 10 minutes on the questions you missed last week. Listen on the way, even offline.'),
+      route: route,
+    );
   }
 }
 
