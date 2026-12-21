@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../../core/net/api_error.dart';
+import '../../core/net/json_cache.dart';
 import '../../core/ui/feedback.dart';
 import '../i18n/languages.dart' show prefsProvider;
 import 'exam_api.dart';
@@ -107,7 +109,12 @@ final learningPathProvider = FutureProvider.autoDispose<LearningPathData>((ref) 
   final prefs = ref.watch(prefsProvider);
   final track = trackById(prefs['exam_track'] as String?);
   ref.watch(prefsProvider.select((p) => '${p['path_subjects']}'));
-  return LearningPathData.fromJson(await ref.watch(examApiProvider).learningPath(track.id));
+  final api = ref.watch(examApiProvider);
+  // Offline (or a very slow answer): show the last path this phone saw for the track. The long wait keeps a
+  // normal ~5 s answer from being replaced by the cached copy.
+  final data = await JsonCache.fetchOrCached('path:${track.id}:${prefs['path_subjects']}',
+      () => api.learningPath(track.id), wait: const Duration(seconds: 25));
+  return LearningPathData.fromJson(Map<String, dynamic>.from(data as Map));
 });
 
 /// Opens a lesson (one chapter) or a checkpoint (several) full-screen; refreshes the path afterwards.
@@ -162,6 +169,9 @@ class _LearningPathSectionState extends ConsumerState<LearningPathSection> {
       return Card(
         child: ListTile(
           title: Text(tr('Could not load your path.')),
+          subtitle: path.error is ApiException && (path.error as ApiException).isNetwork
+              ? Text(tr('You seem to be offline. Connect to the internet and try again.'))
+              : null,
           trailing: TextButton(onPressed: () => ref.invalidate(learningPathProvider), child: Text(tr('Try again'))),
         ),
       );
