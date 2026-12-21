@@ -19,6 +19,7 @@ import '../compose/compose_screen.dart';
 import '../feed/models.dart';
 import '../feed/post_list.dart';
 import '../feed/social_api.dart';
+import '../social/moderation.dart' show unblockUser;
 import 'package:outstagram/core/l10n/tr.dart';
 
 final profileProvider = FutureProvider.autoDispose.family<Profile, String>((ref, username) {
@@ -127,7 +128,19 @@ class _Header extends ConsumerWidget {
               ],
             ),
             if ((p.bio ?? '').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(p.bio!)),
-            if (!isMe) ...[
+            if (!isMe && p.blockedByYou) ...[
+              const SizedBox(height: 14),
+              Text(tr('You blocked @{p0}. You do not see each other\'s posts.', {'p0': p.username}),
+                  style: TextStyle(color: cs.onSurfaceVariant)),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                key: const Key('profile-unblock'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(40)),
+                onPressed: () => unblockUser(context, ref, p.username),
+                child: Text(tr('Unblock')),
+              ),
+            ],
+            if (!isMe && !p.blockedByYou) ...[
               const SizedBox(height: 14),
               _FollowButton(profile: p),
               if (p.theyFollow == 1)
