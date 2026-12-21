@@ -48,6 +48,51 @@ class PodcastApi {
   }
 
   Future<void> delete(String id) => api.delete<dynamic>('/me/podcasts/$id');
+
+  /// A custom podcast (Pro / Contributor). 402/429 come back as paywall [ApiException]s; 409 as [RecapNotReady].
+  Future<PodcastInfo> custom({
+    required String source,
+    List<String> topics = const [],
+    int days = 30,
+    int minutes = 10,
+  }) async {
+    try {
+      final j = await api.post<Map<String, dynamic>>(
+        '/me/podcasts',
+        data: {
+          'kind': 'custom',
+          'config': {'source': source, 'topics': topics, 'days': days, 'minutes': minutes},
+        },
+      );
+      return PodcastInfo.fromJson(j);
+    } on ApiException catch (e) {
+      final d = e.detail;
+      if (e.status == 409 && d is Map) {
+        throw RecapNotReady(
+          code: '${d['code']}',
+          answered: (d['answered'] as num?)?.toInt() ?? 0,
+          needed: 0,
+          message: '${d['message'] ?? ''}',
+        );
+      }
+      rethrow;
+    }
+  }
+
+  /// Topics with missed questions in the last [days] days, most-missed first (the custom podcast's picker).
+  Future<List<MissedTopic>> topics({int days = 90}) async {
+    final j = await api.get<Map<String, dynamic>>('/me/podcasts/topics', query: {'days': days});
+    return [
+      for (final t in (j['topics'] as List? ?? const []))
+        MissedTopic('${(t as Map)['topic']}', (t['missed'] as num?)?.toInt() ?? 0),
+    ];
+  }
+}
+
+class MissedTopic {
+  const MissedTopic(this.topic, this.missed);
+  final String topic;
+  final int missed;
 }
 
 final podcastApiProvider = Provider<PodcastApi>((ref) => PodcastApi(ref.watch(apiProvider)));
