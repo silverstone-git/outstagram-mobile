@@ -925,6 +925,7 @@ class _DailyReviewCard extends ConsumerWidget {
             'date': DateFormat.MMMd(intlLocale).format(st.nextDueAt!.toLocal()),
           })
         : tr('All caught up, nice! Try a few new questions');
+    final eq = st?.equationsDue ?? 0;
     return Card(
       key: const Key('daily-review'),
       margin: EdgeInsets.zero,
@@ -936,7 +937,18 @@ class _DailyReviewCard extends ConsumerWidget {
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         leading: Icon(Icons.event_available_rounded, color: cs.primary),
         title: Text(tr('Daily review'), style: TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text(sub),
+        subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(sub),
+          if (eq > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                key: const Key('daily-review-equations'),
+                eq == 1 ? tr('+ 1 formula card in Flashcards') : tr('+ {n} formula cards in Flashcards', {'n': eq}),
+                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+              ),
+            ),
+        ]),
         trailing: busy
             ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
             : due > 0

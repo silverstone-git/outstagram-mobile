@@ -15,6 +15,7 @@ import '../../core/ui/avatar.dart';
 import '../../core/ui/feedback.dart';
 import '../../core/config/env.dart';
 import 'comments_sheet.dart';
+import 'likes_sheet.dart';
 import 'media_viewer.dart';
 import 'models.dart';
 import 'social_api.dart';
@@ -267,7 +268,15 @@ class _PostCardState extends ConsumerState<PostCard> with SingleTickerProviderSt
               ),
             ),
           ),
-          Text('${p.likeCount}', style: const TextStyle(fontWeight: FontWeight.w600)),
+          InkWell(
+            key: const Key('like-count'),
+            borderRadius: BorderRadius.circular(8),
+            onTap: p.likeCount > 0 ? () => showLikesSheet(context, p.id) : null,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+              child: Text('${p.likeCount}', style: const TextStyle(fontWeight: FontWeight.w600)),
+            ),
+          ),
           const SizedBox(width: 8),
           IconButton(onPressed: _openComments, icon: const Icon(Icons.mode_comment_outlined)),
           Text('${p.commentCount}', style: const TextStyle(fontWeight: FontWeight.w600)),
