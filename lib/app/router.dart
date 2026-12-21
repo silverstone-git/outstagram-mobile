@@ -275,6 +275,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             question: s.extra is TutorQuestion ? s.extra! as TutorQuestion : null,
             focusLatex: s.uri.queryParameters['eq'],
             focusMessageId: int.tryParse(s.uri.queryParameters['mid'] ?? ''),
+            coach: s.uri.queryParameters['coach'] == '1',
           ),
         ),
       ),
