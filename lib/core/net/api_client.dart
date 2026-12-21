@@ -20,7 +20,7 @@ class AuthInterceptor extends Interceptor {
   Future<void> onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
     var s = _auth.current;
     if (s != null && s.needsRefresh) s = await _auth.refresh();
-    if (s != null) options.headers['Authorization'] = tr('Bearer {p0}', {'p0': s.accessToken});
+    if (s != null) options.headers['Authorization'] = 'Bearer ${s.accessToken}';
     handler.next(options);
   }
 
@@ -38,7 +38,7 @@ class AuthInterceptor extends Interceptor {
     if (s == null) return handler.next(err); // signed out; the router takes the user to sign-in
     try {
       opts.extra['retried'] = true;
-      opts.headers['Authorization'] = tr('Bearer {p0}', {'p0': s.accessToken});
+      opts.headers['Authorization'] = 'Bearer ${s.accessToken}';
       handler.resolve(await _dio.fetch<dynamic>(opts));
     } on DioException catch (e) {
       handler.next(e);
