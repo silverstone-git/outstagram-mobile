@@ -3,15 +3,21 @@ import 'package:outstagram/core/l10n/tr.dart';
 /// The exam a student prepares for. Topic groups on the server are named `<track id>_<subject>`
 /// (e.g. `neet_ug_biology`); the choice is synced as the `exam_track` preference.
 class ExamTrack {
-  const ExamTrack(this.id, {this.subjects = const [], this.school = true});
+  const ExamTrack(this.id, {this.subjects = const [], this.school = true, this.kidCopy});
 
   final String id;
 
   /// Topic groups for quick practice, one per subject. Empty for PG physics, which has its own lists.
   final List<String> subjects;
 
-  /// School-level tracks (class 6–12) get the friendlier copy.
+  /// Subject-group tracks (everything but PG physics, which has its own lists).
   final bool school;
+
+  /// Overrides [kid] (UPSC: subject groups, adult copy).
+  final bool? kidCopy;
+
+  /// Friendly school-age copy: school tracks except UPSC.
+  bool get kid => kidCopy ?? school;
 
   String get title => switch (id) {
     'neet_ug' => tr('NEET UG'),
@@ -19,6 +25,7 @@ class ExamTrack {
     'cuet_ug' => tr('CUET UG'),
     'cbse_board_exam_12' => tr('CBSE Class 12'),
     'cbse_board_exam_10' => tr('CBSE Class 10'),
+    'upsc_cse' => tr('UPSC CSE'),
     _ => tr('PG Physics'),
   };
 
@@ -27,6 +34,7 @@ class ExamTrack {
     'jee_main' => tr('Class 11–12 · Physics, Chemistry, Maths'),
     'cuet_ug' => tr('Class 12 · science, maths, humanities and commerce'),
     'cbse_board_exam_12' || 'cbse_board_exam_10' => tr('Board exam practice'),
+    'upsc_cse' => tr('Civil Services Prelims · GS Paper I'),
     _ => tr('GATE · CSIR NET · TIFR · JEST'),
   };
 
@@ -48,6 +56,13 @@ String subjectLabel(String subject) => switch (subject) {
   'political_science' => tr('Political Science'),
   'psychology' => tr('Psychology'),
   'sociology' => tr('Sociology'),
+  'polity' => tr('Indian Polity'),
+  'modern_history' => tr('Modern History'),
+  'ancient_medieval_history' => tr('Ancient & Medieval History'),
+  'art_culture' => tr('Art & Culture'),
+  'economy' => tr('Indian Economy'),
+  'environment' => tr('Environment & Ecology'),
+  'science_tech' => tr('Science & Technology'),
   _ => subject.replaceAll('_', ' '),
 };
 
@@ -74,6 +89,23 @@ final examTracks = <ExamTrack>[
   ExamTrack(
     'cbse_board_exam_10',
     subjects: ['cbse_board_exam_10_science', 'cbse_board_exam_10_maths', 'cbse_board_exam_10_social_science'],
+  ),
+  ExamTrack(
+    'upsc_cse',
+    kidCopy: false,
+    subjects: [
+      for (final s in const [
+        'polity',
+        'modern_history',
+        'ancient_medieval_history',
+        'art_culture',
+        'geography',
+        'economy',
+        'environment',
+        'science_tech',
+      ])
+        'upsc_cse_$s',
+    ],
   ),
 ];
 

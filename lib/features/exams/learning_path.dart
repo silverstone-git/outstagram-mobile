@@ -205,7 +205,7 @@ class _LearningPathSectionState extends ConsumerState<LearningPathSection> {
           const SizedBox(height: 12),
           _ContinueCard(
             title: d.nextTitle ?? '',
-            label: track.school ? tr("Up next, you've got this!") : tr('Continue where you left off'),
+            label: track.kid ? tr("Up next, you've got this!") : tr('Continue where you left off'),
             unit: d.units.where((u) => u.group == d.nextGroup).firstOrNull?.title,
             busy: _busy == 'lesson:${d.nextTopicId}',
             onTap: _busy != null ? null : () => _start([d.nextTopicId!], d.nextTitle ?? '', 'lesson:${d.nextTopicId}'),
@@ -264,7 +264,7 @@ class _LearningPathSectionState extends ConsumerState<LearningPathSection> {
           child: node is PathCheckpoint
               ? _CheckpointSheet(
                   cp: node,
-                  school: track.school,
+                  school: track.kid,
                   onStart: () {
                     Navigator.pop(c);
                     _start(node.topicIds, tr('Checkpoint'), 'checkpoint:${node.topicIds.join(',')}');
