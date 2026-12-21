@@ -39,8 +39,8 @@ class TutorQuestion {
   final String? examTitle;
 }
 
-String tutorPath(String attemptId, String questionId) =>
-    '/tutor/${Uri.encodeComponent(attemptId)}/${Uri.encodeComponent(questionId)}';
+String tutorPath(String attemptId, String questionId, {bool coach = false}) =>
+    '/tutor/${Uri.encodeComponent(attemptId)}/${Uri.encodeComponent(questionId)}${coach ? '?coach=1' : ''}';
 
 /// `/tutor/:attemptId/:questionId`: the AI tutor for one question of a saved attempt
 /// (parity with outstagram-web `QuestionChat.tsx`).
@@ -52,7 +52,11 @@ class TutorChatScreen extends ConsumerStatefulWidget {
     this.question,
     this.focusLatex,
     this.focusMessageId,
+    this.coach = false,
   });
+
+  /// Opened from "Why not my answer?": asks the coach question once the history has loaded.
+  final bool coach;
 
   final String attemptId;
   final String questionId;
@@ -119,6 +123,10 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
       if (widget.focusLatex == null) _toBottom(jump: true); // else the equation scrolls itself into view
       _read(m);
       _waitIfPending(m);
+      if (widget.coach && !(m.isNotEmpty && m.last.isUser)) {
+        _loading = false;
+        unawaited(_send(tr('Why is my answer wrong? Show me with an example.'), mode: 'coach'));
+      }
     } catch (e) {
       if (mounted) setState(() => _error = ApiException.from(e).message);
     } finally {
@@ -280,7 +288,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
     });
   }
 
-  Future<void> _send(String text) async {
+  Future<void> _send(String text, {String? mode}) async {
     final msg = text.trim();
     if (msg.isEmpty || _busy) return;
     _waiting?.cancel();
@@ -322,6 +330,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
             skills: _chosen,
             choice: ref.read(tutorPrefsProvider).choice(ref.read(aiOptionsProvider).value),
             lang: _tutorLang,
+            mode: mode,
             cancel: cancel,
           );
       await for (final ev in stream) {

@@ -98,6 +98,7 @@ class TutorApi {
     List<String>? skills,
     Map<String, dynamic>? choice, // model / effort / byok (Pro, Contributor): see ai_options.dart
     String? lang, // conversation language (features/i18n); the server defaults to the user's tutor language
+    String? mode, // 'coach': "Why not my answer?" (counterexample / limiting case / unit check)
     CancelToken? cancel,
   }) async* {
     final Response<ResponseBody> res;
@@ -109,6 +110,7 @@ class TutorApi {
           'message': message,
           if (skills != null && skills.isNotEmpty) 'skills': skills,
           'lang': ?lang,
+          'mode': ?mode,
           ...?choice,
         },
         cancelToken: cancel,

@@ -552,6 +552,15 @@ class _ResultViewState extends ConsumerState<ResultView> {
                         extra: TutorQuestion(text: q.question, topic: q.topic, examTitle: r.examName),
                       );
                     },
+              onCoach: widget.attemptId == null || !canCoach(q, a)
+                  ? null
+                  : () {
+                      setState(() => _asked.add(q.id));
+                      context.push(
+                        tutorPath(widget.attemptId!, q.id, coach: true),
+                        extra: TutorQuestion(text: q.question, topic: q.topic, examTitle: r.examName),
+                      );
+                    },
               onToggle: () => _toggle(q.id),
               onPick: (source, latex, display) => _equation(q, source, latex, display),
               highlight: q.id == widget.focusQuestionId ? widget.focusLatex : null,
@@ -576,6 +585,7 @@ class _ReviewCard extends StatelessWidget {
     required this.open,
     required this.onToggle,
     this.onAskTutor,
+    this.onCoach,
     this.onPick,
     this.highlight,
     this.text,
@@ -599,6 +609,7 @@ class _ReviewCard extends StatelessWidget {
   final bool open;
   final VoidCallback onToggle;
   final VoidCallback? onAskTutor;
+  final VoidCallback? onCoach;
 
   @override
   Widget build(BuildContext context) {
@@ -918,13 +929,27 @@ class _ReviewCard extends StatelessWidget {
                         child: Text(tr('Show original (English)')),
                       ),
                     ),
-                  if (onAskTutor != null)
+                  if (onAskTutor != null || onCoach != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 10),
-                      child: OutlinedButton.icon(
-                        onPressed: onAskTutor,
-                        icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-                        label: Text(tr('Ask the AI tutor')),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          if (onCoach != null)
+                            OutlinedButton.icon(
+                              key: const Key('why-not-mine'),
+                              onPressed: onCoach,
+                              icon: const Icon(Icons.science_outlined, size: 18),
+                              label: Text(tr('Why not my answer?')),
+                            ),
+                          if (onAskTutor != null)
+                            OutlinedButton.icon(
+                              onPressed: onAskTutor,
+                              icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                              label: Text(tr('Ask the AI tutor')),
+                            ),
+                        ],
                       ),
                     ),
                 ],
@@ -935,6 +960,10 @@ class _ReviewCard extends StatelessWidget {
     );
   }
 }
+
+/// "Why not my answer?" (tutor coach mode) needs a wrong pick of an option (MCQ / MSQ), not a skip or a number.
+bool canCoach(Question q, UserAnswer? a) =>
+    a != null && a.isAttempted && !a.isCorrect && q.type != QuestionType.nat;
 
 /// "3 of 7 mistakes reviewed" with a Continue button; a cheer when every mistake has been looked at.
 class _ReviewProgress extends StatelessWidget {
