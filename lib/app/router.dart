@@ -24,6 +24,7 @@ import '../features/exams/exams_home_screen.dart';
 import '../features/exams/flashcards.dart';
 import '../features/podcast/podcast_screen.dart';
 import '../features/notes/notes.dart';
+import '../features/exams/lesson_screen.dart';
 import '../features/exams/offline_packs_screen.dart';
 import '../features/schedule/schedule_screen.dart';
 import '../features/feed/home_screen.dart';
@@ -224,6 +225,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       // Exams run full-screen, outside the tab shell.
       GoRoute(path: '/exam/run', builder: (_, _) => const ExamRunnerScreen()),
+      GoRoute(
+        path: '/exam/lesson',
+        builder: (_, s) => s.extra is LessonArgs ? LessonScreen(args: s.extra! as LessonArgs) : const ExamsHomeScreen(),
+      ),
       GoRoute(
         path: '/exam/result',
         builder: (_, s) => s.extra is FinishedExam

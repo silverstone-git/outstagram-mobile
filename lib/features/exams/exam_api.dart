@@ -163,9 +163,12 @@ class AttemptSummary {
 }
 
 class Attempt {
-  const Attempt(this.summary, this.result);
+  const Attempt(this.summary, this.result, {this.tutorQuestions = const {}});
   final AttemptSummary summary;
   final ExamResult result;
+
+  /// Questions the student asked the AI tutor about (server `tutor_questions`; the review shows a badge).
+  final Set<String> tutorQuestions;
 }
 
 /// An admin-made exam pattern (outsie `exampreset`), built into a paper by the server.
@@ -372,6 +375,16 @@ class ExamApi {
     return saved;
   }
 
+  /// The learning path (GET /me/path): the track's subjects as units of chapter nodes with stars.
+  Future<Map<String, dynamic>> learningPath(String track) =>
+      _api.get<Map<String, dynamic>>('/me/path', query: {'track': track});
+
+  /// One path lesson (5 MCQs of a chapter) or checkpoint (8 mixed MCQs): GET /me/path/lesson.
+  Future<ExamConfig> pathLesson(List<int> topicIds) async {
+    final d = await _api.get<Map<String, dynamic>>('/me/path/lesson', query: {'topics': topicIds.join(',')});
+    return normalizeExamConfig(ExamConfig.fromJson(Map<String, dynamic>.from(d['config'] as Map)));
+  }
+
   /// Phase 4: the student's repeated named mistakes and weakest topics (GET /me/misconceptions).
   Future<MisconceptionReport> myMisconceptions({int days = 90}) async =>
       MisconceptionReport.fromJson(await _api.get<Map<String, dynamic>>('/me/misconceptions', query: {'days': days}));
@@ -431,7 +444,11 @@ class ExamApi {
       unawaited(AttemptStore.instance.putDetail(id, d));
       return d;
     }, () => AttemptStore.instance.detail(id));
-    return Attempt(AttemptSummary.fromJson(d), ExamResult.fromJson(Map<String, dynamic>.from(d['result'] as Map)));
+    return Attempt(
+      AttemptSummary.fromJson(d),
+      ExamResult.fromJson(Map<String, dynamic>.from(d['result'] as Map)),
+      tutorQuestions: {for (final q in (d['tutor_questions'] as List? ?? const [])) '$q'},
+    );
   }
 }
 

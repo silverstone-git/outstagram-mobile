@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/net/api_error.dart';
 import '../../core/ui/equation_menu.dart';
@@ -53,6 +54,7 @@ class AttemptScreen extends ConsumerWidget {
         attemptId: a.summary.id.startsWith('pending:') ? null : a.summary.id, // not on the server yet
         focusQuestionId: focusQuestionId,
         focusLatex: focusLatex,
+        tutorQuestions: a.tutorQuestions,
         onRetake: () =>
             launchExam(context, ref, () => retakeConfig(ref.read(examApiProvider), a), examId: a.summary.examId),
       ),
@@ -190,7 +192,11 @@ class ResultView extends ConsumerStatefulWidget {
     this.onRetake,
     this.focusQuestionId,
     this.focusLatex,
+    this.tutorQuestions = const {},
   });
+
+  /// Questions the student asked the tutor about (badge on the card).
+  final Set<String> tutorQuestions;
 
   final String? focusQuestionId;
   final String? focusLatex;
@@ -212,6 +218,36 @@ class _ResultViewState extends ConsumerState<ResultView> {
   _Filter _filter = _Filter.all;
   final _open = <String>{};
 
+  /// Resumable review (user 2026-12-21): questions opened so far, kept per attempt on the phone, so a review
+  /// left halfway picks up where it stopped ("Continue review").
+  final _seen = <String>{};
+  final _asked = <String>{};
+  final _cardKeys = <String, GlobalKey>{};
+  String get _seenKey => 'review_seen_v1:${widget.attemptId ?? widget.result.examName}';
+
+  void _toggle(String id) {
+    setState(() {
+      if (_open.contains(id)) {
+        _open.remove(id);
+      } else {
+        _open.add(id);
+        if (_seen.add(id)) SharedPreferences.getInstance().then((p) => p.setStringList(_seenKey, _seen.toList()));
+      }
+    });
+  }
+
+  /// Opens and scrolls to the next mistake (wrong or skipped) not reviewed yet.
+  void _continueReview(List<Question> todo) {
+    if (todo.isEmpty) return;
+    final q = todo.first;
+    setState(() => _filter = _Filter.all);
+    if (!_open.contains(q.id)) _toggle(q.id);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _cardKeys[q.id]?.currentContext;
+      if (ctx != null) Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 400), alignment: .05);
+    });
+  }
+
   /// Explanations/hints language picked on this page (null: the user's default for explanations).
   String? _lang;
 
@@ -222,6 +258,10 @@ class _ResultViewState extends ConsumerState<ResultView> {
   void initState() {
     super.initState();
     if (widget.focusQuestionId != null) _open.add(widget.focusQuestionId!);
+    SharedPreferences.getInstance().then((p) {
+      final saved = p.getStringList(_seenKey);
+      if (saved != null && mounted) setState(() => _seen.addAll(saved));
+    });
   }
 
   /// Long-press an equation in the review: the equation menu (save remembers the question).
@@ -252,6 +292,11 @@ class _ResultViewState extends ConsumerState<ResultView> {
         ref.watch(questionTextsProvider(questionTextsKey(r.originalQuestions.map((q) => q.id), lang))).value ??
         const <String, QuestionText>{};
     final pct = widget.maxScore > 0 ? (r.score / widget.maxScore).clamp(0.0, 1.0) : r.accuracy / 100;
+    final mistakes = [
+      for (final q in r.originalQuestions)
+        if (!(byId[q.id]?.isCorrect ?? false)) q,
+    ];
+    final todo = mistakes.where((q) => !_seen.contains(q.id)).toList();
     final items =
         [
           for (var i = 0; i < r.originalQuestions.length; i++)
@@ -476,6 +521,12 @@ class _ResultViewState extends ConsumerState<ResultView> {
             ),
           ),
           const SizedBox(height: 10),
+          if (mistakes.isNotEmpty)
+            _ReviewProgress(
+              done: mistakes.length - todo.length,
+              total: mistakes.length,
+              onContinue: () => _continueReview(todo),
+            ),
           if (items.isEmpty)
             Padding(
               padding: const EdgeInsets.all(24),
@@ -485,17 +536,23 @@ class _ResultViewState extends ConsumerState<ResultView> {
             ),
           for (final (i, q, a) in items)
             _ReviewCard(
+              key: _cardKeys.putIfAbsent(q.id, GlobalKey.new),
               number: i + 1,
+              reviewed: _seen.contains(q.id),
+              askedTutor: widget.tutorQuestions.contains(q.id) || _asked.contains(q.id),
               question: q,
               answer: a,
               open: _open.contains(q.id),
               onAskTutor: widget.attemptId == null
                   ? null
-                  : () => context.push(
-                      tutorPath(widget.attemptId!, q.id),
-                      extra: TutorQuestion(text: q.question, topic: q.topic, examTitle: r.examName),
-                    ),
-              onToggle: () => setState(() => _open.contains(q.id) ? _open.remove(q.id) : _open.add(q.id)),
+                  : () {
+                      setState(() => _asked.add(q.id));
+                      context.push(
+                        tutorPath(widget.attemptId!, q.id),
+                        extra: TutorQuestion(text: q.question, topic: q.topic, examTitle: r.examName),
+                      );
+                    },
+              onToggle: () => _toggle(q.id),
               onPick: (source, latex, display) => _equation(q, source, latex, display),
               highlight: q.id == widget.focusQuestionId ? widget.focusLatex : null,
               text: _original.contains(q.id) ? null : texts[q.id],
@@ -510,7 +567,10 @@ class _ResultViewState extends ConsumerState<ResultView> {
 
 class _ReviewCard extends StatelessWidget {
   const _ReviewCard({
+    super.key,
     required this.number,
+    this.reviewed = false,
+    this.askedTutor = false,
     required this.question,
     required this.answer,
     required this.open,
@@ -532,6 +592,8 @@ class _ReviewCard extends StatelessWidget {
   final void Function(String source, String latex, bool display)? onPick;
   final String? highlight;
   final int number;
+  final bool reviewed;
+  final bool askedTutor;
   final Question question;
   final UserAnswer? answer;
   final bool open;
@@ -604,6 +666,27 @@ class _ReviewCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (askedTutor)
+                    Tooltip(
+                      message: tr('You asked the AI tutor about this one'),
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 4, top: 2),
+                        child: Icon(
+                          Icons.smart_toy_outlined,
+                          key: const Key('tutor-used'),
+                          size: 18,
+                          color: cs.primary,
+                        ),
+                      ),
+                    ),
+                  if (reviewed && !open)
+                    Tooltip(
+                      message: tr('Reviewed'),
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 4, top: 2),
+                        child: Icon(Icons.done_all_rounded, size: 18, color: cs.onSurfaceVariant),
+                      ),
+                    ),
                   if (a?.isFlagged ?? false) Icon(Icons.flag_rounded, size: 18, color: cs.tertiary),
                   if ((a?.hintsUsed ?? 0) > 0)
                     Tooltip(
@@ -848,6 +931,77 @@ class _ReviewCard extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// "3 of 7 mistakes reviewed" with a Continue button; a cheer when every mistake has been looked at.
+class _ReviewProgress extends StatelessWidget {
+  const _ReviewProgress({required this.done, required this.total, required this.onContinue});
+
+  final int done;
+  final int total;
+  final VoidCallback onContinue;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final all = done >= total;
+    return Card(
+      key: const Key('review-progress'),
+      margin: const EdgeInsets.only(bottom: 10),
+      color: all ? cs.primary.withValues(alpha: .08) : null,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+        child: Row(
+          children: [
+            SizedBox.square(
+              dimension: 40,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  CircularProgressIndicator(
+                    value: total == 0 ? 1 : done / total,
+                    strokeWidth: 4,
+                    backgroundColor: cs.surfaceContainerHighest,
+                  ),
+                  Icon(all ? Icons.celebration_rounded : Icons.school_rounded, size: 18, color: cs.primary),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    all
+                        ? tr('All reviewed. Brilliant!')
+                        : done == 0
+                        ? tr('{n} to learn from', {'n': total})
+                        : tr('{p0} of {p1} reviewed', {'p0': done, 'p1': total}),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  Text(
+                    all
+                        ? tr('They will come back in your daily review, so they stick.')
+                        : done == 0
+                        ? tr('Each one you open is a mark you can win back.')
+                        : tr('Nice progress. Pick up where you stopped.'),
+                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+            if (!all)
+              TextButton(
+                key: const Key('continue-review'),
+                onPressed: onContinue,
+                child: Text(done == 0 ? tr('Start') : tr('Continue')),
+              ),
+          ],
+        ),
       ),
     );
   }
