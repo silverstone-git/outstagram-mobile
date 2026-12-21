@@ -23,14 +23,12 @@ math to speech (§5a) and P1.
 
 ## 2. Gaps found on the phone (2026-12-01)
 
-- [ ] **Report + frozen accounts.** ⋮ on someone else's post only has "Open post / Share link". Add Report on posts,
-      comments (long-press) and profiles → `POST /posts/{id}/report`, `/comments/{id}/report`, `/users/{name}/report`
-      (server has them; the web admin panel's review queue shows reports). Handle `403 account_frozen` in
-      `showError`: sign out, show the reason. Play's UGC policy requires reporting **and blocking** users;
-      blocking doesn't exist on the server yet (`userblock` table, hide their posts/comments, refuse follows).
-- [ ] **Server exam presets** (`GET /api/exam_presets`, made in the pariksha admin "Exam types") aren't listed
-      on the Exams tab; only the built-in `ExamPreset` values are.
-- [ ] **"Liked by" list** (`GET /posts/{id}/likes/{page}` exists): tap the like count.
+- [x] **Report + block + frozen accounts** (2026-12-22): Report on posts, comments (long-press) and profiles with 12
+      reasons, Block (confirm; hides them both ways in feed/comments/search/likes, refuses follows), Account →
+      Blocked accounts (mobile #78, server #121/#122, web #68). `403 account_frozen` → dialog with the reason, then
+      sign-out (`showError`, `test/frozen_test.dart`). Later: auto-freeze on a report-count threshold.
+- [x] **Server exam presets**: listed (serverPresetsProvider; checked 2026-12-22).
+- [x] **"Liked by" list** (2026-12-22, mobile #79): tap the like count; blocked likers are hidden (server #122).
 - [ ] **Video compression** on the phone (`docs/next-plan.md` §B). Free users can't post videos > 200 kB today.
 - [ ] Pinch-zoom / horizontal scroll for long display equations (tutor, review).
 - [ ] Topic chart is plain bars (no `fl_chart`); fine for now.
