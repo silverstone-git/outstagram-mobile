@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/net/api_error.dart';
@@ -19,6 +20,7 @@ import '../streak/streak_visuals.dart';
 
 export 'exam_launcher.dart' show compactButton;
 import 'exam_session.dart';
+import 'learning_path.dart';
 import 'tracks.dart';
 import '../i18n/languages.dart' show prefsProvider;
 import '../account/account_api.dart' show meProvider;
@@ -56,6 +58,10 @@ final examTrackProvider = Provider<ExamTrack>((ref) => trackById(ref.watch(prefs
 enum ExamsMode { ai, pyq }
 
 const _modeKey = 'exams_mode_v1';
+const _tabKey = 'learn_tab_v1';
+
+/// The Exams tab's three sections (user 2026-12-21: the old single list was cluttered).
+enum LearnTab { path, practice, review }
 
 String fmtScore(double v) =>
     v == v.roundToDouble() ? v.toStringAsFixed(0) : double.parse(v.toStringAsFixed(2)).toString();
@@ -89,6 +95,7 @@ class ExamsHomeScreen extends ConsumerStatefulWidget {
 class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
   String? _busy; // key of the item being loaded
   ExamsMode _mode = ExamsMode.ai;
+  LearnTab _tab = LearnTab.path;
   String _pyqExam = '';
   bool _pgPapersAnyway = false; // a school student opened the PG papers on purpose
   final _moreAttempts = _More<AttemptSummary>();
@@ -206,9 +213,24 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
   void initState() {
     super.initState();
     SharedPreferences.getInstance().then((p) {
-      if (mounted && p.getString(_modeKey) == 'pyq') setState(() => _mode = ExamsMode.pyq);
+      if (!mounted) return;
+      setState(() {
+        if (p.getString(_modeKey) == 'pyq') _mode = ExamsMode.pyq;
+        _tab = LearnTab.values.where((t) => t.name == p.getString(_tabKey)).firstOrNull ?? LearnTab.path;
+      });
     });
   }
+
+  void _setTab(LearnTab t) {
+    HapticFeedback.selectionClick();
+    setState(() => _tab = t);
+    SharedPreferences.getInstance().then((p) => p.setString(_tabKey, t.name));
+  }
+
+  Widget _dailyReview(ExamApi api) => _DailyReviewCard(
+    busy: _busy == 'review',
+    onTap: _busy != null ? null : () => _start('review', () => api.reviewSession()),
+  );
 
   void _setMode(ExamsMode m) {
     setState(() => _mode = m);
@@ -435,12 +457,6 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
       const SizedBox(height: 4),
       Text(track.blurb, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
       const SizedBox(height: 16),
-      _DailyReviewCard(
-        busy: _busy == 'review',
-        onTap: _busy != null ? null : () => _start('review', () => api.reviewSession()),
-      ),
-      const SizedBox(height: 8),
-      const _WeeklyRecapCard(),
       if (!track.school) ...[
         _Section(icon: Icons.bolt_rounded, title: tr('Quick practice'), hint: tr('10 questions · 30 min')),
         Wrap(
@@ -523,6 +539,31 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
     ];
   }
 
+  List<Widget> _community(ExamApi api) => [
+    _Section(icon: Icons.groups_rounded, title: tr('Community exams')),
+    _AsyncList(
+      value: ref.watch(communityExamsProvider),
+      empty: tr('No community exams yet.'),
+      builder: (first) => [
+        for (final e in [...first, ..._moreCommunity.items])
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+            title: Text(e.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+            trailing: _busy == 'community:${e.id}' ? const _Spinner() : const Icon(Icons.chevron_right_rounded),
+            enabled: _busy == null,
+            onTap: () => _start('community:${e.id}', () => api.communityExam(e.id), examId: e.id),
+          ),
+        ?_moreTile(
+          _moreCommunity,
+          first,
+          communityPageSize,
+          () => _loadMore(_moreCommunity, (p) => api.communityExams(page: p), communityPageSize, (e) => e.id, first),
+          const Key('community-more'),
+        ),
+      ],
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final api = ref.watch(examApiProvider);
@@ -556,107 +597,120 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
           children: [
-            Text(
-              tr('Practice, review every answer, and see where you lose marks.'),
-              style: TextStyle(color: cs.onSurfaceVariant),
-            ),
-            const SizedBox(height: 16),
-            const StreakHomeCard(),
-            const SizedBox(height: 12),
-            const _PlanHomeCard(),
-            const SizedBox(height: 12),
-            Card(
-              margin: EdgeInsets.zero,
-              child: ListTile(
-                key: const Key('open-groups'),
-                leading: const Icon(Icons.diversity_3_rounded),
-                title: Text(tr('Study groups'), style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text(tr('Up to 20 friends keeping their purple streak together')),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => context.push('/groups'),
-              ),
-            ),
-            if (saved != null) ...[const SizedBox(height: 16), _ResumeCard(session: saved)],
-            const SizedBox(height: 16),
-            SegmentedButton<ExamsMode>(
-              key: const Key('exams-mode'),
+            SegmentedButton<LearnTab>(
+              key: const Key('learn-tabs'),
               segments: [
+                ButtonSegment(value: LearnTab.path, icon: const Icon(Icons.route_rounded), label: Text(tr('Path'))),
                 ButtonSegment(
-                  value: ExamsMode.ai,
-                  icon: Icon(Icons.auto_awesome_outlined),
-                  label: Text(tr('AI practice')),
+                  value: LearnTab.practice,
+                  icon: const Icon(Icons.bolt_rounded),
+                  label: Text(tr('Practice')),
                 ),
                 ButtonSegment(
-                  value: ExamsMode.pyq,
-                  icon: Icon(Icons.description_outlined),
-                  label: Text(tr('Past papers')),
+                  value: LearnTab.review,
+                  icon: const Icon(Icons.replay_rounded),
+                  label: Text(tr('Review')),
                 ),
               ],
-              selected: {_mode},
+              selected: {_tab},
               showSelectedIcon: false,
-              onSelectionChanged: (s) => _setMode(s.first),
+              onSelectionChanged: (s) => _setTab(s.first),
             ),
-            if (_mode == ExamsMode.pyq) ..._pastPapers(api, cs),
-            if (_mode == ExamsMode.ai) ..._aiPractice(api, cs),
-            _Section(icon: Icons.history_rounded, title: tr('Your attempts')),
-            _AsyncList(
-              value: ref.watch(attemptsProvider),
-              empty: tr('No attempts yet. Finished exams show up here for review.'),
-              builder: (first) => [
-                for (final a in [...first, ..._moreAttempts.items].where((a) => !_deleted.contains(a.id)))
-                  Builder(
-                    builder: (tileCtx) => _attemptTile(
-                      a,
-                      onTap: () => context.push('/exam/attempt/${a.id}'),
-                      onLongPress: () {
-                        final box = tileCtx.findRenderObject() as RenderBox?;
-                        if (box == null || !box.hasSize) return;
-                        final list = Scrollable.maybeOf(tileCtx)?.context.findRenderObject() as RenderBox?;
-                        final area = list == null
-                            ? Offset.zero & MediaQuery.sizeOf(context)
-                            : list.localToGlobal(Offset.zero) & list.size;
-                        _openAttemptMenu(a, box.localToGlobal(Offset.zero) & box.size, area);
-                      },
+            const SizedBox(height: 16),
+            if (saved != null) ...[_ResumeCard(session: saved), const SizedBox(height: 16)],
+            if (_tab == LearnTab.path) ...[
+              const StreakHomeCard(),
+              const SizedBox(height: 12),
+              const LearningPathSection(),
+              _dailyReview(api),
+            ],
+            if (_tab == LearnTab.practice) ...[
+              const _PlanHomeCard(),
+              const SizedBox(height: 12),
+              Card(
+                margin: EdgeInsets.zero,
+                child: ListTile(
+                  key: const Key('open-groups'),
+                  leading: const Icon(Icons.diversity_3_rounded),
+                  title: Text(tr('Study groups'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(tr('Up to 20 friends keeping their purple streak together')),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push('/groups'),
+                ),
+              ),
+
+              const SizedBox(height: 16),
+              SegmentedButton<ExamsMode>(
+                key: const Key('exams-mode'),
+                segments: [
+                  ButtonSegment(
+                    value: ExamsMode.ai,
+                    icon: Icon(Icons.auto_awesome_outlined),
+                    label: Text(tr('AI practice')),
+                  ),
+                  ButtonSegment(
+                    value: ExamsMode.pyq,
+                    icon: Icon(Icons.description_outlined),
+                    label: Text(tr('Past papers')),
+                  ),
+                ],
+                selected: {_mode},
+                showSelectedIcon: false,
+                onSelectionChanged: (s) => _setMode(s.first),
+              ),
+              if (_mode == ExamsMode.pyq) ..._pastPapers(api, cs),
+              if (_mode == ExamsMode.ai) ..._aiPractice(api, cs),
+              ..._community(api),
+            ],
+            if (_tab == LearnTab.review) ...[
+              _dailyReview(api),
+              const SizedBox(height: 8),
+              Card(
+                margin: EdgeInsets.zero,
+                child: ListTile(
+                  key: const Key('review-flashcards'),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  leading: Icon(Icons.style_rounded, color: cs.primary),
+                  title: Text(tr('Mistake flashcards'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(tr('Flip through what you got wrong. Works offline')),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push('/exams/flashcards'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              const _WeeklyRecapCard(),
+              _Section(icon: Icons.history_rounded, title: tr('Your attempts')),
+              _AsyncList(
+                value: ref.watch(attemptsProvider),
+                empty: tr('No attempts yet. Finished exams show up here for review.'),
+                builder: (first) => [
+                  for (final a in [...first, ..._moreAttempts.items].where((a) => !_deleted.contains(a.id)))
+                    Builder(
+                      builder: (tileCtx) => _attemptTile(
+                        a,
+                        onTap: () => context.push('/exam/attempt/${a.id}'),
+                        onLongPress: () {
+                          final box = tileCtx.findRenderObject() as RenderBox?;
+                          if (box == null || !box.hasSize) return;
+                          final list = Scrollable.maybeOf(tileCtx)?.context.findRenderObject() as RenderBox?;
+                          final area = list == null
+                              ? Offset.zero & MediaQuery.sizeOf(context)
+                              : list.localToGlobal(Offset.zero) & list.size;
+                          _openAttemptMenu(a, box.localToGlobal(Offset.zero) & box.size, area);
+                        },
+                      ),
                     ),
-                  ),
-                ?_moreTile(
-                  _moreAttempts,
-                  first,
-                  attemptsPageSize,
-                  () => _loadMore(_moreAttempts, (p) => api.attempts(page: p), attemptsPageSize, (a) => a.id, first),
-                  const Key('attempts-more'),
-                ),
-              ],
-            ),
-            const _MistakePatterns(),
-            _Section(icon: Icons.groups_rounded, title: tr('Community exams')),
-            _AsyncList(
-              value: ref.watch(communityExamsProvider),
-              empty: tr('No community exams yet.'),
-              builder: (first) => [
-                for (final e in [...first, ..._moreCommunity.items])
-                  ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                    title: Text(e.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-                    trailing: _busy == 'community:${e.id}' ? const _Spinner() : const Icon(Icons.chevron_right_rounded),
-                    enabled: _busy == null,
-                    onTap: () => _start('community:${e.id}', () => api.communityExam(e.id), examId: e.id),
-                  ),
-                ?_moreTile(
-                  _moreCommunity,
-                  first,
-                  communityPageSize,
-                  () => _loadMore(
-                    _moreCommunity,
-                    (p) => api.communityExams(page: p),
-                    communityPageSize,
-                    (e) => e.id,
+                  ?_moreTile(
+                    _moreAttempts,
                     first,
+                    attemptsPageSize,
+                    () => _loadMore(_moreAttempts, (p) => api.attempts(page: p), attemptsPageSize, (a) => a.id, first),
+                    const Key('attempts-more'),
                   ),
-                  const Key('community-more'),
-                ),
-              ],
-            ),
+                ],
+              ),
+              const _MistakePatterns(),
+            ],
           ],
         ),
       ),
@@ -859,16 +913,18 @@ class _DailyReviewCard extends ConsumerWidget {
     final mistakes = st?.mistakesDue ?? 0;
     final due = mistakes > 0 ? mistakes : st?.due ?? 0;
     final sub = st == null || (st.tracked == 0 && mistakes == 0)
-        ? tr('Verified questions, spaced by what you get wrong')
+        ? tr('Quick MCQs that make what you learn stick')
         : mistakes == 1
-        ? tr('1 mistake to fix · 20 questions')
+        ? tr('1 question to win back today. You can do it!')
         : mistakes > 0
-        ? tr('{n} mistakes to fix · 20 questions', {'n': mistakes})
+        ? tr('{n} questions to win back today. You can do it!', {'n': mistakes})
         : due > 0
-        ? tr('{due} concept{p0} due now · 20 questions', {'due': due, 'p0': due == 1 ? '' : 's'})
+        ? tr('{due} quick recall cards ready · keep it fresh', {'due': due})
         : st.nextDueAt != null
-        ? tr('All caught up · next due {date}', {'date': DateFormat.MMMd(intlLocale).format(st.nextDueAt!.toLocal())})
-        : tr('All caught up · practise new verified questions');
+        ? tr('All caught up, nice! Next cards {date}', {
+            'date': DateFormat.MMMd(intlLocale).format(st.nextDueAt!.toLocal()),
+          })
+        : tr('All caught up, nice! Try a few new questions');
     return Card(
       key: const Key('daily-review'),
       margin: EdgeInsets.zero,
@@ -902,7 +958,10 @@ class _WeeklyRecapCard extends StatelessWidget {
     return Card(
       key: const Key('weekly-recap'),
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: cs.outlineVariant)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: cs.outlineVariant),
+      ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         leading: Icon(Icons.podcasts_rounded, color: cs.primary),
@@ -1028,8 +1087,15 @@ class _Section extends StatelessWidget {
             child: Text.rich(
               TextSpan(
                 children: [
-                  TextSpan(text: title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                  if (hint != null) TextSpan(text: '  ·  $hint', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+                  TextSpan(
+                    text: title,
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  ),
+                  if (hint != null)
+                    TextSpan(
+                      text: '  ·  $hint',
+                      style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
+                    ),
                 ],
               ),
             ),
