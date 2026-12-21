@@ -10,6 +10,7 @@ import 'package:outstagram/features/account/account_api.dart';
 import 'package:outstagram/features/exams/engine/engine.dart';
 import 'package:outstagram/features/exams/learning_path.dart';
 import 'package:outstagram/features/exams/lesson_screen.dart';
+import 'package:outstagram/features/exams/tracks.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Learning path (2026-12-21): GET /me/path parsing and the lesson flow (first tries scored, misses retried).
@@ -75,6 +76,17 @@ ExamConfig _lesson() => ExamConfig.fromJson({
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('UPSC track: subject groups with adult copy', () {
+    final t = trackById('upsc_cse');
+    expect(t.id, 'upsc_cse');
+    expect(t.school, isTrue);
+    expect(t.kid, isFalse);
+    expect(t.subjects, contains('upsc_cse_polity'));
+    expect(t.subjectName('upsc_cse_art_culture'), 'Art & Culture');
+    expect(trackOfGroup('upsc_cse_economy')?.id, 'upsc_cse');
+    expect(trackById('neet_ug').kid, isTrue);
+  });
 
   test('path payload parses units, lessons, checkpoints and totals', () {
     final d = LearningPathData.fromJson({
