@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/auth/auth_controller.dart';
 import '../../core/ui/avatar.dart';
 import '../../core/ui/feedback.dart';
+import '../social/moderation.dart';
 import 'models.dart';
 import 'social_api.dart';
 import 'package:outstagram/core/l10n/tr.dart';
@@ -98,7 +99,47 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
     }
   }
 
-  /// Long-press: your own comment, or any comment on your post.
+  /// Long-press: Delete (your comment, or any on your post), Report and Block (someone else's).
+  Future<void> _actions(Comment c, {required bool canDelete, required bool theirs}) async {
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (s) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (canDelete)
+            ListTile(
+              leading: const Icon(Icons.delete_outline_rounded),
+              title: Text(tr('Delete comment')),
+              onTap: () => Navigator.pop(s, 'delete'),
+            ),
+          if (theirs) ...[
+            ListTile(
+              leading: const Icon(Icons.flag_outlined),
+              title: Text(tr('Report')),
+              onTap: () => Navigator.pop(s, 'report'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.block_rounded),
+              title: Text(tr('Block @{p0}', {'p0': c.author})),
+              onTap: () => Navigator.pop(s, 'block'),
+            ),
+          ],
+        ]),
+      ),
+    );
+    if (!mounted) return;
+    switch (v) {
+      case 'delete':
+        await _delete(c);
+      case 'report':
+        await showReportSheet(context, ref, ReportKind.comment, '${c.id}', author: c.author);
+      case 'block':
+        if (await confirmBlock(context, ref, c.author) && mounted) {
+          setState(() => _comments.removeWhere((x) => x.author == c.author));
+        }
+    }
+  }
+
   Future<void> _delete(Comment c) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -158,8 +199,11 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                         }
                         final c = _comments[i];
                         final canDelete = c.id > 0 && (myPost || c.author == me);
+                        final theirs = c.id > 0 && c.author != me;
                         return ListTile(
-                          onLongPress: canDelete ? () => _delete(c) : null,
+                          onLongPress: canDelete || theirs
+                              ? () => _actions(c, canDelete: canDelete, theirs: theirs)
+                              : null,
                           leading: GestureDetector(
                             onTap: () {
                               Navigator.of(context).pop();

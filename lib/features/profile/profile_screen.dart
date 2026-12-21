@@ -9,6 +9,7 @@ import '../billing/paywall_sheet.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../feed/post_card.dart' show profileLink;
+import '../social/moderation.dart';
 import 'profile_view.dart';
 import 'package:outstagram/core/l10n/tr.dart';
 
@@ -79,6 +80,25 @@ class UserProfileScreen extends ConsumerWidget {
           icon: const Icon(Icons.share_outlined),
           onPressed: () => SharePlus.instance.share(ShareParams(text: tr('@{username} on Outstagram\n{p0}', {'username': username, 'p0': profileLink(username)}))),
         ),
+        if (me != username)
+          PopupMenuButton<String>(
+            key: const Key('profile-menu'),
+            onSelected: (v) async {
+              if (v == 'report') await showReportSheet(context, ref, ReportKind.user, username);
+              final blocked = ref.read(profileProvider(username)).value?.blockedByYou ?? false;
+              if (v == 'block' && !blocked && context.mounted) await confirmBlock(context, ref, username);
+              if (v == 'block' && blocked && context.mounted) await unblockUser(context, ref, username);
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'report', child: Text(tr('Report'))),
+              PopupMenuItem(
+                value: 'block',
+                child: Text((ref.read(profileProvider(username)).value?.blockedByYou ?? false)
+                    ? tr('Unblock')
+                    : tr('Block')),
+              ),
+            ],
+          ),
       ]),
       body: ProfileView(username: username, isMe: me == username),
     );
