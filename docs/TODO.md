@@ -29,7 +29,13 @@ math to speech (§5a) and P1.
       sign-out (`showError`, `test/frozen_test.dart`). Later: auto-freeze on a report-count threshold.
 - [x] **Server exam presets**: listed (serverPresetsProvider; checked 2026-12-22).
 - [x] **"Liked by" list** (2026-12-22, mobile #79): tap the like count; blocked likers are hidden (server #122).
-- [ ] **Video compression** on the phone (`docs/next-plan.md` §B). Free users can't post videos > 200 kB today.
+- [~] **Video compression** on the phone (`docs/next-plan.md` §B; revived 2026-12-22 from closed PR #10, decision E):
+      Media3 Transformer 1.11.1 via `VideoCompressor.kt` (`outstagram/video`). Clips that fit stay as they are; bigger
+      ones (and Contributor clips over 100 MB) are compressed to 95% of the limit (H.264/AAC, 480/720p Pro, up to
+      1080p Contributor, HDR -> SDR); clips too long even at 300 kbps get "trim to ~N s". Pro's 4 MB holds ~70 s.
+      just_audio's ExoPlayer is pinned to the same Media3 version (podcast playback must be re-checked on a release
+      build). Open: on-device QA on a Pro account (10 s / 60 s / 3 min, portrait + landscape, 4K HDR; size, rotation,
+      playback on web + app).
 - [ ] Pinch-zoom / horizontal scroll for long display equations (tutor, review).
 - [ ] Topic chart is plain bars (no `fl_chart`); fine for now.
 

@@ -11,6 +11,7 @@ import java.io.FileOutputStream
 import java.nio.ByteOrder
 import android.os.Build
 import android.provider.MediaStore
+import androidx.media3.common.util.UnstableApi
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -18,8 +19,11 @@ import io.flutter.plugin.common.MethodChannel
 // AudioServiceActivity (a FlutterActivity with a cached engine) is what just_audio_background needs for the
 // podcast player's media session (docs/podcast-p0.md "Manifest").
 class MainActivity : AudioServiceActivity() {
+    @UnstableApi
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Video compression before upload (VideoCompressor.kt, docs/next-plan.md B).
+        VideoCompressor(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         // Small platform facts/actions the Dart side needs (lib/core/platform.dart).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "outstagram/platform").setMethodCallHandler { call, result ->
             when (call.method) {
