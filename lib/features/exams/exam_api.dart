@@ -40,14 +40,25 @@ class CommunityExam {
 
 /// A real past paper (PYQ mode). [keySource] "unofficial" means the answers come from a coaching compilation.
 class ReviewStatus {
-  const ReviewStatus({required this.tracked, required this.due, this.nextDueAt, this.mistakesDue = 0});
+  const ReviewStatus({
+    required this.tracked,
+    required this.due,
+    this.nextDueAt,
+    this.mistakesDue = 0,
+    this.equationsDue = 0,
+  });
 
   /// [recall]: GET /me/recall?due=true (Daily Review 2.0 cards), when it answered.
-  factory ReviewStatus.fromJson(Map<String, dynamic> j, {Map<String, dynamic>? recall}) => ReviewStatus(
+  factory ReviewStatus.fromJson(
+    Map<String, dynamic> j, {
+    Map<String, dynamic>? recall,
+    Map<String, dynamic>? equations,
+  }) => ReviewStatus(
     tracked: (j['tracked'] as num?)?.toInt() ?? 0,
     due: (j['due'] as num?)?.toInt() ?? 0,
     nextDueAt: j['next_due_at'] == null ? null : DateTime.tryParse('${j['next_due_at']}Z'.replaceAll('ZZ', 'Z')),
     mistakesDue: (recall?['due'] as num?)?.toInt() ?? 0,
+    equationsDue: (equations?['due'] as num?)?.toInt() ?? 0,
   );
 
   final int tracked;
@@ -56,6 +67,9 @@ class ReviewStatus {
 
   /// Missed questions whose recall card is due now (the first half of the daily review).
   final int mistakesDue;
+
+  /// Equation cards (formulas of missed questions + saved equations) due now (Flashcards -> Equations).
+  final int equationsDue;
 }
 
 class MisconceptionReport {
@@ -287,8 +301,12 @@ class ExamApi {
         .get<Map<String, dynamic>>('/me/recall', query: {'due': true, 'kind': 'question', 'limit': 1})
         .then<Map<String, dynamic>?>((v) => v)
         .catchError((Object _) => null);
+    final equations = _api
+        .get<Map<String, dynamic>>('/me/recall', query: {'due': true, 'kind': 'equation', 'limit': 1})
+        .then<Map<String, dynamic>?>((v) => v)
+        .catchError((Object _) => null);
     final st = await _api.get<Map<String, dynamic>>('/me/review/status');
-    return ReviewStatus.fromJson(st, recall: await recall);
+    return ReviewStatus.fromJson(st, recall: await recall, equations: await equations);
   }
 
   /// Daily Review 2.0 (`mix=v2`, docs/review-mix.md): half due recall cards (missed questions, re-attempted; the

@@ -151,6 +151,19 @@ class Skill {
   final String title;
 }
 
+/// The tutor's book chips: the chosen books first, then books of the same subject (same first word of the
+/// skill id: physics -> physics-senior-secondary, upsc-polity -> upsc-economy), and only with [all] the rest.
+/// Before this every KB book was listed, so a physics chat offered "Accountancy Senior Secondary" (QA 12-18).
+({List<Skill> shown, int hidden}) relatedSkills(List<Skill> skills, List<String> chosen, {bool all = false}) {
+  String stem(String s) => s.split('-').first;
+  final stems = chosen.map(stem).toSet();
+  final first = [for (final s in skills) if (chosen.contains(s.skill)) s];
+  final near = [for (final s in skills) if (!chosen.contains(s.skill) && stems.contains(stem(s.skill))) s];
+  final rest = [for (final s in skills) if (!chosen.contains(s.skill) && !stems.contains(stem(s.skill))) s];
+  if (all || stems.isEmpty) return (shown: [...first, ...near, ...rest], hidden: 0);
+  return (shown: [...first, ...near], hidden: rest.length);
+}
+
 class SkillList {
   const SkillList(this.skills, this.defaultSkill, {this.defaults = const []});
   final List<Skill> skills;

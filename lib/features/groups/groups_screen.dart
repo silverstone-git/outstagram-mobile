@@ -1730,7 +1730,7 @@ class _GroupInviteScreenState extends ConsumerState<GroupInviteScreen> {
     final members = _mine?.members ?? g.members;
     final full = g.memberCount >= g.maxMembers;
     return Scaffold(
-      appBar: AppBar(title: Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      appBar: AppBar(title: Text(tr('Study group'))),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(

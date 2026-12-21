@@ -82,6 +82,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
   String? _status;
   String? _error;
   List<String> _chosen = const [];
+  bool _allSkills = false;
   bool _skillsPicked = false; // the user changed them; don't re-guess
   CancelToken? _cancel;
   Timer? _paint;
@@ -550,11 +551,8 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
                     padding: const EdgeInsets.only(right: 6),
                     child: Icon(Icons.menu_book_rounded, size: 18, color: cs.onSurfaceVariant),
                   ),
-                  // the books in use first, so the student sees them without scrolling the row
-                  for (final s in [
-                    ...skills.skills.where((s) => _chosen.contains(s.skill)),
-                    ...skills.skills.where((s) => !_chosen.contains(s.skill)),
-                  ])
+                  // the books in use first, then the same subject's; other subjects behind "More books"
+                  for (final s in relatedSkills(skills.skills, _chosen, all: _allSkills).shown)
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: FilterChip(
@@ -564,6 +562,14 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
                         visualDensity: VisualDensity.compact,
                         onSelected: _busy ? null : (_) => _toggleSkill(s.skill),
                       ),
+                    ),
+                  if (relatedSkills(skills.skills, _chosen, all: _allSkills).hidden > 0)
+                    ActionChip(
+                      key: const Key('more-books'),
+                      avatar: const Icon(Icons.add_rounded, size: 16),
+                      label: Text(tr('More books')),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => setState(() => _allSkills = true),
                     ),
                 ],
               ),
