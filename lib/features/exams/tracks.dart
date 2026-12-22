@@ -113,6 +113,21 @@ final examTracks = <ExamTrack>[
   ),
 ];
 
+/// Past-paper exam codes (`pyqpaper.exam`) of each track; PG physics shows every exam no other track claims.
+/// Same map as the web's `tracks.ts`.
+const trackPaperExams = <String, List<String>>{
+  'jee_main': ['JEE_MAIN', 'JEE_ADV'],
+  'neet_ug': ['NEET_UG'],
+  'cuet_ug': ['CUET_UG'],
+  'cbse_board_exam_12': ['CBSE_12'],
+  'cbse_board_exam_10': ['CBSE_10'],
+  'upsc_cse': ['UPSC_CSE'],
+};
+
+bool paperFitsTrack(ExamTrack track, String exam) => track.school
+    ? (trackPaperExams[track.id] ?? const []).contains(exam)
+    : !trackPaperExams.values.any((codes) => codes.contains(exam));
+
 /// Class 12 humanities and commerce subjects (NCERT books), shared by CUET UG and CBSE Class 12.
 List<String> _humanities(String track) => [
   for (final s in const [
