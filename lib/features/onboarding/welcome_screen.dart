@@ -157,8 +157,10 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                   RadioListTile<String>(
                     key: Key('welcome-track-${t.id}'),
                     value: t.id,
+                    enabled: !t.soon,
                     title: Text(t.title, style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text(t.blurb),
+                    secondary: t.soon ? Text(tr('Coming soon')) : null,
                   ),
               ],
             ),

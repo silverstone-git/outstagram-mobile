@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../account/account_api.dart' show socialProvider;
 import '../../app/theme.dart';
 import '../../core/net/api_error.dart';
 import '../../core/ui/avatar.dart';
@@ -185,9 +186,11 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
                     const SizedBox(height: 16),
                     RewardCard(status: s),
                     const SizedBox(height: 24),
-                    _Title(tr('Friends')),
-                    const _FriendsStreaks(),
-                    const SizedBox(height: 24),
+                    if (ref.watch(socialProvider)) ...[
+                      _Title(tr('Friends')),
+                      const _FriendsStreaks(),
+                      const SizedBox(height: 24),
+                    ],
                     _Title(tr('Milestones')),
                     MilestoneRow(status: s),
                     const SizedBox(height: 16),

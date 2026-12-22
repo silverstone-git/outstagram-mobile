@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../account/account_api.dart' show socialProvider;
 import '../../app/theme.dart';
 import '../../core/ui/feedback.dart';
 import '../exams/engine/engine.dart';
@@ -727,8 +728,8 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
       'weekdays': (_days.toList()..sort()),
       'time': '${_time.hour.toString().padLeft(2, '0')}:${_time.minute.toString().padLeft(2, '0')}',
       'offline': _offline,
-      'post_missed': _postMissed,
-      if (widget.plan == null) 'announce': _announce,
+      'post_missed': _postMissed && ref.read(socialProvider),
+      if (widget.plan == null) 'announce': _announce && ref.read(socialProvider),
     };
     setState(() => _saving = true);
     try {
@@ -932,13 +933,14 @@ class _PlanEditorState extends ConsumerState<PlanEditor> {
             title: Text(tr('Works offline')),
             subtitle: Text(tr('Saves the questions on this phone')),
           ),
-          SwitchListTile(
-            value: _postMissed,
-            onChanged: (v) => setState(() => _postMissed = v),
-            title: Text(tr('Post "Delayed" when I miss a day')),
-            subtitle: Text(tr('A motivating post on your feed, so friends can cheer you on')),
-          ),
-          if (widget.plan == null)
+          if (ref.watch(socialProvider))
+            SwitchListTile(
+              value: _postMissed,
+              onChanged: (v) => setState(() => _postMissed = v),
+              title: Text(tr('Post "Delayed" when I miss a day')),
+              subtitle: Text(tr('A motivating post on your feed, so friends can cheer you on')),
+            ),
+          if (widget.plan == null && ref.watch(socialProvider))
             SwitchListTile(
               value: _announce,
               onChanged: (v) => setState(() => _announce = v),

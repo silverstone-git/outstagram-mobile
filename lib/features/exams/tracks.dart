@@ -3,9 +3,12 @@ import 'package:outstagram/core/l10n/tr.dart';
 /// The exam a student prepares for. Topic groups on the server are named `<track id>_<subject>`
 /// (e.g. `neet_ug_biology`); the choice is synced as the `exam_track` preference.
 class ExamTrack {
-  const ExamTrack(this.id, {this.subjects = const [], this.school = true, this.kidCopy});
+  const ExamTrack(this.id, {this.subjects = const [], this.school = true, this.kidCopy, this.soon = false});
 
   final String id;
+
+  /// Listed but can't be picked yet (UPSC until its past papers are live; user decision 2026-12-22).
+  final bool soon;
 
   /// Topic groups for quick practice, one per subject. Empty for PG physics, which has its own lists.
   final List<String> subjects;
@@ -93,6 +96,7 @@ final examTracks = <ExamTrack>[
   ExamTrack(
     'upsc_cse',
     kidCopy: false,
+    soon: true,
     subjects: [
       for (final s in const [
         'polity',

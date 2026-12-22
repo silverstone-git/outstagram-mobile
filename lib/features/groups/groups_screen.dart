@@ -1021,7 +1021,7 @@ class _CreateGroupSheetState extends ConsumerState<_CreateGroupSheet> {
             DropdownButtonFormField<String>(
               initialValue: _track,
               decoration: InputDecoration(labelText: tr('Track'), border: const OutlineInputBorder()),
-              items: [for (final t in examTracks) DropdownMenuItem(value: t.id, child: Text(_trackLabel(t.id)))],
+              items: [for (final t in examTracks.where((t) => !t.soon || t.id == _track)) DropdownMenuItem(value: t.id, child: Text(_trackLabel(t.id)))],
               onChanged: (v) => setState(() => _track = v),
             ),
             if (_error != null) ...[
