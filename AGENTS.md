@@ -169,6 +169,9 @@ lib/
                                  (QuestionTextStore)
       equation_cards.dart        Equations tab: server equation cards (GET /me/recall?kind=equation; formulas of missed
                                  questions + saved equations), Again/Hard/Good, offline cache + queued grades
+    focus/                       study timer (Pomodoro, OUTSTAGRAM_TODO S1-S5): focus_timer.dart (FocusTimer notifier, state in
+                                 prefs focus_timer_v1, alarm id 7400 on the 'focus_alarm' channel), focus_api.dart (/me/focus,
+                                 /leaderboard/focus|path, FocusQueue offline upload), focus_screen.dart (/focus, /focus/leaderboard)
     podcast/                     Mistake Podcast / Weekly recap (docs/podcast.md §5 "Built"): /podcast screen, on-phone
                                  TTS → WAV chapters + mixed music, just_audio_background player, saved episodes
     notes/notes.dart             NCERT chapter notes (server GET /notes?group=, /notes/{topic_id}?lang=; written by
@@ -327,8 +330,9 @@ Host specifics (Windows): device ids, tool paths, cloud project ids and the QA a
     Its receivers (scheduled, boot, action) are in the manifest; the status icon `drawable/ic_stat_streak.xml` is only
     referenced from Dart, so `res/raw/keep.xml` keeps it in shrunk release builds.
 27. Streak reminders are **local** (no push server, user decision 2026-11-25: no Firebase). They're re-planned every time
-    the app learns the streak (launch, resume, finished exam) and cancelled on sign-out. Inexact alarms only (no
-    SCHEDULE_EXACT_ALARM). Off until the user says yes (celebration button or the switch on `/streak`), which asks
+    the app learns the streak (launch, resume, finished exam) and cancelled on sign-out. Inexact alarms only.
+    (SCHEDULE_EXACT_ALARM is declared since 2026-12-22 for the study timer's alarms only; the user allows it from
+    the timer screen.) Off until the user says yes (celebration button or the switch on `/streak`), which asks
     for POST_NOTIFICATIONS on Android 13+. Tapping one opens `/streak?quiz=1`, which starts the pop quiz.
 28. Running `dart format` over `lib/` reflows files written in the older style; format only the files you touch
     (`dart format -l 120 <files>`). Reverting the churn afterwards needs a `git checkout` the sandbox may refuse.

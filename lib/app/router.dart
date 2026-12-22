@@ -35,6 +35,7 @@ import '../features/profile/follow_list_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/social/search_screen.dart';
 import '../features/streak/streak_screen.dart';
+import '../features/focus/focus_screen.dart';
 import '../features/tutor/tutor_chat_screen.dart';
 import '../features/tutor/tutor_library_screen.dart';
 import '../features/shell/app_shell.dart';
@@ -115,10 +116,16 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
-      GoRoute(path: '/sign-in', builder: (_, _) => const FirstRunLanguageGate(child: SignInScreen())),
+      GoRoute(
+        path: '/sign-in',
+        builder: (_, _) => const FirstRunLanguageGate(child: SignInScreen()),
+      ),
       GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
       GoRoute(path: '/sign-in/email', builder: (_, _) => const EmailCodeScreen()),
-      GoRoute(path: '/email-link', builder: (_, s) => EmailLinkScreen(tokenHash: s.uri.queryParameters['h'] ?? '')),
+      GoRoute(
+        path: '/email-link',
+        builder: (_, s) => EmailLinkScreen(tokenHash: s.uri.queryParameters['h'] ?? ''),
+      ),
       GoRoute(path: '/signin', redirect: (_, s) => emailLinkTarget(s.uri)),
       GoRoute(path: '/outstagram/signin', redirect: (_, s) => emailLinkTarget(s.uri)),
       GoRoute(
@@ -200,7 +207,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/group/:slug',
-        builder: (_, s) => Rooted(location: s.uri.toString(), child: GroupDetailScreen(slug: s.pathParameters['slug']!)),
+        builder: (_, s) => Rooted(
+          location: s.uri.toString(),
+          child: GroupDetailScreen(slug: s.pathParameters['slug']!),
+        ),
       ),
       GoRoute(
         path: '/g/:slug',
@@ -215,7 +225,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/exams/flashcards',
-        builder: (_, s) => Rooted(location: s.uri.toString(), child: FlashcardsScreen(initialTab: s.uri.queryParameters['tab'] == 'equations' ? 1 : 0)),
+        builder: (_, s) => Rooted(
+          location: s.uri.toString(),
+          child: FlashcardsScreen(initialTab: s.uri.queryParameters['tab'] == 'equations' ? 1 : 0),
+        ),
+      ),
+      GoRoute(
+        path: '/focus',
+        builder: (_, s) => Rooted(location: s.uri.toString(), child: const FocusScreen()),
+      ),
+      GoRoute(
+        path: '/focus/leaderboard',
+        builder: (_, s) => Rooted(location: s.uri.toString(), child: const FocusLeaderboardScreen()),
       ),
       GoRoute(
         path: '/podcast',
