@@ -296,7 +296,9 @@ class _PodcastScreenState extends ConsumerState<PodcastScreen> {
                   child: ListTile(
                     leading: const Icon(Icons.podcasts_rounded),
                     title: Text(e.title),
-                    subtitle: Text('${e.weekStart ?? ''} · ${_mins(e.seconds)} · ${_mb(e.bytes)}'),
+                    subtitle: Text(
+                      [e.weekStart ?? '', _mins(e.seconds), _mb(e.bytes)].where((x) => x.isNotEmpty).join(' · '),
+                    ),
                     onTap: () => setState(() {
                       _episode = e;
                       ref.read(podcastPlayerProvider).open(e);
