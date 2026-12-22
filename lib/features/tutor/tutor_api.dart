@@ -98,7 +98,7 @@ class TutorApi {
     List<String>? skills,
     Map<String, dynamic>? choice, // model / effort / byok (Pro, Contributor): see ai_options.dart
     String? lang, // conversation language (features/i18n); the server defaults to the user's tutor language
-    String? mode, // 'coach': "Why not my answer?" (counterexample / limiting case / unit check)
+    String? mode, // 'coach': "Why not my answer?"; 'twist': a sibling question (M6); 'check': my working (M4)
     CancelToken? cancel,
   }) async* {
     final Response<ResponseBody> res;
