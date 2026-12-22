@@ -26,6 +26,18 @@ void main() {
     expect(trackOfGroup('cuet_ug_sociology')?.id, 'cuet_ug');
   });
 
+  test('past papers stay in their own track', () {
+    expect(paperFitsTrack(pgTrack, 'GATE_PH'), isTrue);
+    expect(paperFitsTrack(pgTrack, 'UPSC_CSE'), isFalse);
+    expect(paperFitsTrack(pgTrack, 'NEET_UG'), isFalse);
+    expect(paperFitsTrack(trackById('upsc_cse'), 'UPSC_CSE'), isTrue);
+    expect(paperFitsTrack(trackById('upsc_cse'), 'GATE_PH'), isFalse);
+    expect(paperFitsTrack(trackById('jee_main'), 'JEE_ADV'), isTrue);
+    for (final id in trackPaperExams.keys) {
+      expect(trackById(id).id, id); // a typo here would hide a track's papers
+    }
+  });
+
   test('subject names', () {
     final t = trackById('cbse_board_exam_10');
     expect(t.subjects.map(t.subjectName).toList(), ['Science', 'Maths', 'Social Science']);

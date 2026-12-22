@@ -281,7 +281,9 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
 
   List<Widget> _pastPapers(ExamApi api, ColorScheme cs) {
     final track = ref.watch(examTrackProvider);
-    if (track.school && !_pgPapersAnyway) {
+    final papers = ref.watch(pyqPapersProvider);
+    final own = papers.value?.where((p) => paperFitsTrack(track, p.exam)).toList();
+    if (track.school && !_pgPapersAnyway && own != null && own.isEmpty) {
       return [
         const SizedBox(height: 16),
         Card(
@@ -325,7 +327,8 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
         ),
       ];
     }
-    final papers = ref.watch(pyqPapersProvider);
+    // a school student without papers of their own can still open the PG ones
+    final pgInstead = track.school && _pgPapersAnyway && (own?.isEmpty ?? false);
     return [
       _Section(icon: Icons.description_outlined, title: tr('Past papers'), hint: tr('full paper · original marking')),
       papers.when(
@@ -334,7 +337,8 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
           child: Center(child: _Spinner()),
         ),
         error: (e, _) => Text(tr('Could not load past papers. Pull to refresh.'), style: TextStyle(color: cs.error)),
-        data: (list) {
+        data: (all) {
+          final list = pgInstead ? all.where((p) => paperFitsTrack(pgTrack, p.exam)).toList() : own!;
           if (list.isEmpty) {
             return Text(
               tr('Past papers are being added. Check back soon.'),
@@ -342,9 +346,10 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
             );
           }
           final exams = <String, String>{for (final p in list) p.exam: p.examName};
+          final picked = exams.containsKey(_pyqExam) ? _pyqExam : ''; // the choice may be from another track
           final shown = [
             for (final p in list)
-              if (_pyqExam.isEmpty || p.exam == _pyqExam) p,
+              if (picked.isEmpty || p.exam == picked) p,
           ];
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -358,7 +363,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
                         padding: const EdgeInsets.only(right: 8),
                         child: ChoiceChip(
                           label: Text(e.value),
-                          selected: _pyqExam == e.key,
+                          selected: picked == e.key,
                           onSelected: (_) => setState(() => _pyqExam = e.key),
                         ),
                       ),
