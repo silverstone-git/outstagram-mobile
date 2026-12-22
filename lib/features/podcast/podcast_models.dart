@@ -117,6 +117,9 @@ class PodcastInfo {
   final PodcastScript? script;
   final Map<String, dynamic> raw;
 
+  /// Contributor: the server can rewrite this script with deeper explanations (PodcastApi.upgrade).
+  bool get canUpgrade => raw['can_upgrade'] == true;
+
   factory PodcastInfo.fromJson(Map<String, dynamic> j) => PodcastInfo(
     id: '${j['id']}',
     status: '${j['status'] ?? 'ready'}',

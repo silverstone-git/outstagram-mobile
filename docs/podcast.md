@@ -137,9 +137,10 @@ sentence. The other languages wait for a review.
 
 New plan limits in lib/plans.py (env-overridable like the rest): `podcast_custom_per_day`,
 `podcast_max_minutes` (custom only), `podcast_model` (`template` / `light` / `heavy`), `podcast_two_voice` (bool).
-Contributor on `heavy` when the Claude quota runs out: queue it and say "ready in a while". If it is still queued
-after `podcast_heavy_wait_minutes` (env-overridable, default 120), build it on `light` instead and record
-`model=light` on the row (D2 revised). `heavy-strict` is not
+Contributor on `heavy` (built 2026-12-22): the call takes ~80 s, longer than the app's 60 s wait, and Cloud Run throttles
+work after a reply. So the light recap is served at once with `can_upgrade: true`, and the app calls
+`POST /me/podcasts/{id}/upgrade` (3 min timeout), which rewrites the extras on `heavy`. Quota out or a failure: the light
+recap stays, retried after 10 min, at most 6 times. This replaces the planned queue and `podcast_heavy_wait_minutes`. `heavy-strict` is not
 needed: like the tutor, this is personal content, not the shared bank (D2).
 
 ## 4. Server (outstagram-server)
