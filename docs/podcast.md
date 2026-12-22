@@ -370,7 +370,9 @@ monthly schedule later):
   - mobile: synthesis with chunking + timeouts, two-voice alternation, music interludes, chapters with lock-screen
     previous/next, library, player, read-along, the .txt fallback, and the Dart speak_math port.
   - Phone QA (one action per screenshot) on prod, using the QA account with a seeded week of answers.
-- **P2 Custom podcasts**: config sheet, plan limits, paywall replies (402 with detail.upgrade).
+- **P2 Custom podcasts**: config sheet, plan limits, paywall replies (402 with detail.upgrade). Done (server #123,
+  mobile #80). Scripts not yet rendered to audio are listed under "Not made into audio yet" (last 7 days, from
+  `GET /me/podcasts`, mobile #88); tapping one opens it for rendering.
 - **P2b Phones without a voice (D5)**: sherpa-onnx integration, memory tiers, benchmark gate, `TtsModel` +
   `GET /tts/models`, the admin **TTS model scout** job, mirroring approved files to `pariksha`.
 - **P3 Polish**: AAC encoding, "recap ready" local notification (the existing polling), auto-download on Wi-Fi +
