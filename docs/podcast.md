@@ -375,7 +375,8 @@ monthly schedule later):
   `GET /me/podcasts`, mobile #88); tapping one opens it for rendering.
 - **P2b Phones without a voice (D5)**: sherpa-onnx integration, memory tiers, benchmark gate, `TtsModel` +
   `GET /tts/models`, the admin **TTS model scout** job, mirroring approved files to `pariksha`.
-- **P3 Polish**: AAC encoding, "recap ready" local notification (the existing polling), auto-download on Wi-Fi +
+- **P3 Polish**: AAC encoding (DONE 2026-12-22: chapters WAV -> 64 kbps AAC .m4a via Media3 Transformer,
+  android AudioEncoder.kt; the WAV stays if encoding fails), "recap ready" local notification (the existing polling), auto-download on Wi-Fi +
   charging (WorkManager), web read-along, more languages as the review clears them.
 
 ## 6a. P0 spike results -> [podcast-p0.md](podcast-p0.md)

@@ -78,6 +78,8 @@ class MainActivity : AudioServiceActivity() {
         super.configureFlutterEngine(flutterEngine)
         // Video compression before upload (VideoCompressor.kt, docs/next-plan.md B).
         VideoCompressor(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        // Podcast chapters WAV -> AAC (AudioEncoder.kt, docs/podcast.md P3).
+        AudioEncoder(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         // Small platform facts/actions the Dart side needs (lib/core/platform.dart).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "outstagram/platform").setMethodCallHandler { call, result ->
             when (call.method) {
