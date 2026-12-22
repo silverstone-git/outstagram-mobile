@@ -45,10 +45,18 @@ void main() {
       expect(p.maxSeconds, inInclusiveRange(60, 80));
     });
 
-    test('Contributor: clips over 100 MB are compressed at up to 1080p', () {
+    test('Contributor: clips over 100 MB are compressed to under 100 MB at up to 1080p', () {
       final p = planVideo(size: 200 * mb, durationMs: 120000, limit: contributor) as CompressVideo;
+      expect(p.targetBytes, 95 * mb);
       expect(p.maxShortSide, 1080);
-      expect(p.videoBitrate, maxVideoBitrate);
+      expect(p.videoBitrate, lessThan(maxVideoBitrate));
+      final bytes = (p.videoBitrate + audioBitrate) * 120 / 8;
+      expect(bytes, lessThan(100 * mb));
+    });
+
+    test('Contributor: a long clip that fits is never refused, it just gets the lowest bitrate', () {
+      final p = planVideo(size: 400 * mb, durationMs: 3600000, limit: contributor) as CompressVideo;
+      expect(p.videoBitrate, minVideoBitrate);
     });
 
     test('Contributor: over 500 MB still fits once compressed', () {

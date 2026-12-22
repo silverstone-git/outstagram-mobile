@@ -72,8 +72,10 @@ int shortSideFor(int videoBitrate, {required bool allowHd}) {
 VideoPlan planVideo({required int size, required int durationMs, required int? limit}) {
   final fits = limit == null || size <= limit;
   if (fits && size <= bigClipBytes) return const KeepVideo();
-  final target = limit == null ? size : (limit * 0.95).floor();
-  if (limit != null && durationMs > 0) {
+  // a big clip that fits aims under 100 MB (the point is a faster upload); one over the plan aims under the limit.
+  // Aiming at the 500 MB limit (phone QA 2026-12-22) re-encoded a 103 MB clip at 8 Mbps and kept the original.
+  final target = fits ? (bigClipBytes * 0.95).floor() : (limit * 0.95).floor();
+  if (!fits && durationMs > 0) {
     // even at the lowest bitrate the clip would be too big
     final minBytes = (minVideoBitrate + audioBitrate) * (durationMs / 1000) / 8 / 0.92;
     if (minBytes > target) {
