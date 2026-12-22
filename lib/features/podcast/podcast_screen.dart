@@ -208,6 +208,8 @@ class _PodcastScreenState extends ConsumerState<PodcastScreen> {
                 padding: EdgeInsets.all(32),
                 child: Center(child: CircularProgressIndicator()),
               )
+            else if (_episode != null)
+              _PlayerCard(episode: _episode!)
             else if (_notReady != null)
               _Message(
                 icon: Icons.hourglass_bottom_rounded,
@@ -225,8 +227,6 @@ class _PodcastScreenState extends ConsumerState<PodcastScreen> {
                 title: tr("Couldn't load this week's recap"),
                 body: tr('Your saved episodes below still play offline. Pull down to try again.'),
               )
-            else if (_episode != null)
-              _PlayerCard(episode: _episode!)
             else if (script != null)
               _MakeCard(
                 script: script,
