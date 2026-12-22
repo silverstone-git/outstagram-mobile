@@ -28,6 +28,7 @@ import '../../app/theme.dart';
 import '../schedule/schedule_api.dart';
 import '../schedule/schedule_screen.dart' show PurpleStreakCard;
 import 'package:outstagram/core/l10n/tr.dart';
+import '../focus/focus_timer.dart' show focusTimerProvider, focusTitle;
 
 /// Attempts finished offline (waiting to upload) first, then the server's first page (the saved copy offline).
 /// The newest reviews are saved on the phone in the background.
@@ -679,6 +680,8 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
               ),
               const SizedBox(height: 8),
               const _WeeklyRecapCard(),
+              const SizedBox(height: 8),
+              const _StudyTimerCard(),
               _Section(icon: Icons.history_rounded, title: tr('Your attempts')),
               _AsyncList(
                 value: ref.watch(attemptsProvider),
@@ -937,24 +940,60 @@ class _DailyReviewCard extends ConsumerWidget {
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         leading: Icon(Icons.event_available_rounded, color: cs.primary),
         title: Text(tr('Daily review'), style: TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(sub),
-          if (eq > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                key: const Key('daily-review-equations'),
-                eq == 1 ? tr('+ 1 formula card in Flashcards') : tr('+ {n} formula cards in Flashcards', {'n': eq}),
-                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(sub),
+            if (eq > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  key: const Key('daily-review-equations'),
+                  eq == 1 ? tr('+ 1 formula card in Flashcards') : tr('+ {n} formula cards in Flashcards', {'n': eq}),
+                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                ),
               ),
-            ),
-        ]),
+          ],
+        ),
         trailing: busy
             ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
             : due > 0
             ? Badge(label: Text('$due'), backgroundColor: cs.primary, textColor: cs.onPrimary)
             : const Icon(Icons.chevron_right_rounded),
         onTap: onTap,
+      ),
+    );
+  }
+}
+
+/// Study timer (lib/features/focus): Pomodoro blocks, break alarms, leaderboards. Shows the running block.
+class _StudyTimerCard extends ConsumerWidget {
+  const _StudyTimerCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cs = Theme.of(context).colorScheme;
+    final st = ref.watch(focusTimerProvider);
+    return Card(
+      key: const Key('study-timer'),
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: st.idle ? cs.outlineVariant : cs.primary),
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        leading: Icon(st.idle ? Icons.timer_outlined : Icons.timer_rounded, color: cs.primary),
+        title: Text(tr('Study timer'), style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(
+          st.idle
+              ? tr('Focus blocks with break alarms, and a leaderboard with friends')
+              : (st.paused
+                    ? tr('{what}: paused', {'what': focusTitle(st.kind!, st.label)})
+                    : tr('{what}: running', {'what': focusTitle(st.kind!, st.label)})),
+        ),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: () => context.push('/focus'),
       ),
     );
   }

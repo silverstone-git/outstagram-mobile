@@ -5,6 +5,9 @@
     <!-- Streak reminders (flutter_local_notifications): re-scheduled after a reboot. Inexact alarms only,
          so no SCHEDULE_EXACT_ALARM. POST_NOTIFICATIONS comes from the plugin's manifest. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Study timer (lib/features/focus): the "break is over" alarm should ring on time. The user grants it on the
+         system page (Android 12+) from the timer screen; without it alarms stay inexact. Streak reminders stay inexact. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <!-- Mistake Podcast player (just_audio_background): plays with the screen off (docs/podcast-p0.md) -->
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>

@@ -72,8 +72,14 @@ class StreakReminders {
   /// One notification at [when] (ids outside the streak range, e.g. [ExamAlerts] / [TutorAlerts]).
   /// Skipped when notifications are off. Exact if Android allows it, else inexact (may come late), unless
   /// [exactOnly]: then it's skipped too (a late "5 minutes left" would arrive after the exam ended).
-  Future<void> alertAt(int id, DateTime when,
-      {required String title, required String body, required String route, bool exactOnly = false}) async {
+  Future<void> alertAt(
+    int id,
+    DateTime when, {
+    required String title,
+    required String body,
+    required String route,
+    bool exactOnly = false,
+  }) async {
     if (!_ready || !when.isAfter(DateTime.now().add(const Duration(seconds: 30)))) return;
     try {
       final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
@@ -87,7 +93,9 @@ class StreakReminders {
         title: title,
         body: body,
         payload: route,
-        androidScheduleMode: exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
+        androidScheduleMode: exact
+            ? AndroidScheduleMode.exactAllowWhileIdle
+            : AndroidScheduleMode.inexactAllowWhileIdle,
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             _alerts.id,
@@ -140,6 +148,86 @@ class StreakReminders {
     }
   }
 
+  // --- study-timer alarms (lib/features/focus) ---------------------------------------------------
+
+  static AndroidNotificationChannel get _focus => AndroidNotificationChannel(
+    'focus_alarm',
+    tr('Study timer alarms'),
+    description: tr('Rings when a focus block or a break ends'),
+    importance: Importance.max,
+    audioAttributesUsage: AudioAttributesUsage.alarm,
+  );
+
+  /// Whether alarms ring on time (exact alarms allowed); without it Android may deliver them minutes late.
+  Future<bool> canAlarmOnTime() async {
+    if (!_ready) return false;
+    try {
+      final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      return await android?.canScheduleExactNotifications() ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Opens the system page that allows exact alarms (Android 12+), and asks for notifications if needed.
+  Future<void> askAlarmPermission() async {
+    if (!_ready) return;
+    try {
+      final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (!(await android?.areNotificationsEnabled() ?? true)) await android?.requestNotificationsPermission();
+      await android?.requestExactAlarmsPermission();
+    } catch (e) {
+      debugPrint('exact alarm permission: $e');
+    }
+  }
+
+  /// A ringing alarm at [when] (now if null or already past): exact when allowed, else inexact.
+  Future<void> alarmAt(
+    int id,
+    DateTime? when, {
+    required String title,
+    required String body,
+    required String route,
+  }) async {
+    if (!_ready) return;
+    try {
+      final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (!(await android?.areNotificationsEnabled() ?? false)) return;
+      await android?.createNotificationChannel(_focus);
+      final details = NotificationDetails(
+        android: AndroidNotificationDetails(
+          _focus.id,
+          _focus.name,
+          channelDescription: _focus.description,
+          importance: Importance.max,
+          priority: Priority.max,
+          category: AndroidNotificationCategory.alarm,
+          audioAttributesUsage: AudioAttributesUsage.alarm,
+          color: Brand.flameOrange,
+          styleInformation: BigTextStyleInformation(body),
+        ),
+      );
+      if (when == null || !when.isAfter(DateTime.now().add(const Duration(seconds: 2)))) {
+        await _plugin.show(id: id, title: title, body: body, notificationDetails: details, payload: route);
+        return;
+      }
+      final exact = await android?.canScheduleExactNotifications() ?? false;
+      await _plugin.zonedSchedule(
+        id: id,
+        scheduledDate: tz.TZDateTime.from(when, tz.local),
+        title: title,
+        body: body,
+        payload: route,
+        androidScheduleMode: exact
+            ? AndroidScheduleMode.exactAllowWhileIdle
+            : AndroidScheduleMode.inexactAllowWhileIdle,
+        notificationDetails: details,
+      );
+    } catch (e) {
+      debugPrint('alarm $id not scheduled: $e');
+    }
+  }
+
   Future<void> cancelAlert(int id) async {
     if (!_ready) return;
     try {
@@ -163,8 +251,15 @@ class StreakReminders {
   }
 
   /// A notification every week on [weekday] (DateTime.monday..sunday) at [hour]:[minute], phone time.
-  Future<void> weekly(int id, int weekday, int hour, int minute,
-      {required String title, required String body, required String route}) async {
+  Future<void> weekly(
+    int id,
+    int weekday,
+    int hour,
+    int minute, {
+    required String title,
+    required String body,
+    required String route,
+  }) async {
     if (!_ready) return;
     try {
       final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
@@ -335,12 +430,17 @@ abstract final class StreakCopy {
             )
           : StreakNudge(
               tr('Start your streak today 🔥'),
-              tr('One 5-question pop quiz is all it takes. 250 days in a row unlocks 60 AI messages an hour, for good.'),
+              tr(
+                'One 5-question pop quiz is all it takes. 250 days in a row unlocks 60 AI messages an hour, for good.',
+              ),
             );
     }
     final left = s.reward.unlocked ? 0 : (s.reward.goal - n).clamp(0, s.reward.goal);
     final options = <StreakNudge>[
-      StreakNudge(tr('🔥 Your {n}-day streak is waiting', {'n': n}), tr('One 5-question pop quiz keeps it alive. About 3 minutes.')),
+      StreakNudge(
+        tr('🔥 Your {n}-day streak is waiting', {'n': n}),
+        tr('One 5-question pop quiz keeps it alive. About 3 minutes.'),
+      ),
       StreakNudge(
         tr('Don\'t let {n} days go to waste', {'n': n}),
         tr('You\'ve shown up {n} days in a row. Today counts too: 5 quick questions.', {'n': n}),
@@ -350,9 +450,15 @@ abstract final class StreakCopy {
         tr('Your future self is grateful. Five questions, three minutes.'),
       ),
       if (left > 0)
-        StreakNudge('🔥 $n → ${n + 1}?', tr('Only {left} days to unlock 60 AI messages an hour and 1000 saved chats.', {'left': left}))
+        StreakNudge(
+          '🔥 $n → ${n + 1}?',
+          tr('Only {left} days to unlock 60 AI messages an hour and 1000 saved chats.', {'left': left}),
+        )
       else
-        StreakNudge(tr('Legend status: {n} days 👑', {'n': n}), tr('Keep the flame you\'ve built. One quick quiz today.')),
+        StreakNudge(
+          tr('Legend status: {n} days 👑', {'n': n}),
+          tr('Keep the flame you\'ve built. One quick quiz today.'),
+        ),
     ];
     final next = s.nextMilestone;
     if (next != null && next - n == 1) {
@@ -366,7 +472,10 @@ abstract final class StreakCopy {
 
   static StreakNudge evening(int n, StreakStatus s) => n == 0
       ? StreakNudge(tr('Still time for day 1 ⏳'), tr('A 5-question pop quiz before midnight starts your streak.'))
-      : StreakNudge(tr('⏳ Your {n}-day streak ends at midnight', {'n': n}), tr('A few hours left. One quick quiz saves it.'));
+      : StreakNudge(
+          tr('⏳ Your {n}-day streak ends at midnight', {'n': n}),
+          tr('A few hours left. One quick quiz saves it.'),
+        );
 
   static StreakNudge lastCall(int n) => StreakNudge(
     tr('🚨 Last call: your {n}-day streak ends at midnight', {'n': n}),
