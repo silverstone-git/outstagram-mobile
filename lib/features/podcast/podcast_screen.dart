@@ -41,6 +41,7 @@ class _PodcastScreenState extends ConsumerState<PodcastScreen> {
   List<Episode> _library = const [];
   List<PodcastDraft> _drafts = const [];
   PodcastBuilder? _builder;
+  String? _upgrading; // id of the script the server is making deeper
 
   @override
   void initState() {
@@ -74,6 +75,7 @@ class _PodcastScreenState extends ConsumerState<PodcastScreen> {
         _episode = stale ? null : ep;
         _library = lib.where((e) => e.id != info.id).toList();
       });
+      _upgrade(info);
     } on RecapNotReady catch (e) {
       if (mounted) {
         setState(() {
@@ -91,6 +93,22 @@ class _PodcastScreenState extends ConsumerState<PodcastScreen> {
       }
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// Contributor: fetch the deeper script while the student looks at the card. Making the audio first is fine: the
+  /// deeper version is only swapped in while there is no audio and none is being made.
+  Future<void> _upgrade(PodcastInfo info) async {
+    if (!info.canUpgrade || _episode != null || _upgrading != null) return;
+    setState(() => _upgrading = info.id);
+    try {
+      final better = await ref.read(podcastApiProvider).upgrade(info.id);
+      if (!mounted || better.script == null) return;
+      if (_info?.id == info.id && _episode == null && _progress == null) setState(() => _info = better);
+    } catch (_) {
+      // the script on screen is already a good one
+    } finally {
+      if (mounted) setState(() => _upgrading = null);
     }
   }
 
@@ -143,6 +161,7 @@ class _PodcastScreenState extends ConsumerState<PodcastScreen> {
         _error = null;
         _drafts = _drafts.where((x) => x.id != d.id).toList();
       });
+      _upgrade(info);
     } catch (e) {
       if (mounted) showError(context, e);
     }
@@ -160,6 +179,7 @@ class _PodcastScreenState extends ConsumerState<PodcastScreen> {
       _notReady = null;
       _error = null;
     });
+    _upgrade(info);
   }
 
   Future<void> _text() async {
@@ -260,6 +280,7 @@ class _PodcastScreenState extends ConsumerState<PodcastScreen> {
                 script: script,
                 progress: _progress,
                 noVoice: _noVoice,
+                upgrading: _upgrading != null && _upgrading == info?.id,
                 onMake: _progress == null ? _make : null,
                 onText: _text,
               ),
@@ -471,12 +492,14 @@ class _MakeCard extends StatelessWidget {
     required this.script,
     required this.progress,
     required this.noVoice,
+    this.upgrading = false,
     this.onMake,
     required this.onText,
   });
   final PodcastScript script;
   final double? progress;
   final bool noVoice;
+  final bool upgrading;
   final VoidCallback? onMake;
   final VoidCallback onText;
 
@@ -539,6 +562,22 @@ class _MakeCard extends StatelessWidget {
                   "(Google), or read the recap as text.",
                 ),
               ),
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (upgrading && progress == null) ...[
+            Row(
+              key: const Key('podcast-upgrading'),
+              children: [
+                const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    tr('Adding deeper explanations. This takes a minute or two, or make the audio now.'),
+                    style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
           ],

@@ -47,6 +47,19 @@ class PodcastApi {
     }
   }
 
+  /// Contributor: the deeper version of a script. Takes about 80 s; the same script comes back if it can't be made now.
+  Future<PodcastInfo> upgrade(String id) async {
+    try {
+      final r = await api.dio.post<Map<String, dynamic>>(
+        '/me/podcasts/$id/upgrade',
+        options: Options(receiveTimeout: const Duration(minutes: 3)),
+      );
+      return PodcastInfo.fromJson(r.data ?? const {});
+    } catch (e) {
+      throw ApiException.from(e);
+    }
+  }
+
   Future<void> delete(String id) => api.delete<dynamic>('/me/podcasts/$id');
 
   /// Custom podcasts from the last week that the phone has no audio for yet (no script bodies).
