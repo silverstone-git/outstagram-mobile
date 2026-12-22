@@ -32,6 +32,11 @@ const _trackNames = <String, String>{
   'cuet_ug': 'CUET UG',
   'cbse_board_exam_12': 'CBSE Class 12',
   'cbse_board_exam_10': 'CBSE Class 10',
+  'school_class_9': 'Class 9',
+  'school_class_8': 'Class 8',
+  'school_class_7': 'Class 7',
+  'school_class_6': 'Class 6',
+  'upsc_cse': 'UPSC CSE',
   'pg_physics': 'PG Physics',
 };
 String _trackLabel(String? id) => id == null ? '' : (_trackNames[id] ?? id.replaceAll('_', ' '));
@@ -1021,7 +1026,7 @@ class _CreateGroupSheetState extends ConsumerState<_CreateGroupSheet> {
             DropdownButtonFormField<String>(
               initialValue: _track,
               decoration: InputDecoration(labelText: tr('Track'), border: const OutlineInputBorder()),
-              items: [for (final t in examTracks.where((t) => !t.soon || t.id == _track)) DropdownMenuItem(value: t.id, child: Text(_trackLabel(t.id)))],
+              items: [for (final t in examTracks.where((t) => (!t.soon && !t.hidden) || t.id == _track)) DropdownMenuItem(value: t.id, child: Text(_trackLabel(t.id)))],
               onChanged: (v) => setState(() => _track = v),
             ),
             if (_error != null) ...[

@@ -442,7 +442,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
           key: const Key('exam-tracks'),
           scrollDirection: Axis.horizontal,
           children: [
-            for (final t in examTracks)
+            for (final t in listedTracks)
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: ChoiceChip(
@@ -892,7 +892,7 @@ class _TrackPicker extends StatelessWidget {
               style: TextStyle(color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: 8),
-            for (final t in [...examTracks.where((t) => t.school), ...examTracks.where((t) => !t.school)])
+            for (final t in [...listedTracks.where((t) => t.school), ...listedTracks.where((t) => !t.school)])
               ListTile(
                 key: Key('pick-${t.id}'),
                 contentPadding: EdgeInsets.zero,
