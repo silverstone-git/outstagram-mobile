@@ -49,6 +49,16 @@ class PodcastApi {
 
   Future<void> delete(String id) => api.delete<dynamic>('/me/podcasts/$id');
 
+  /// Custom podcasts from the last week that the phone has no audio for yet (no script bodies).
+  Future<List<PodcastDraft>> drafts({Set<String> saved = const {}}) async {
+    final j = await api.get<Map<String, dynamic>>('/me/podcasts');
+    return customDrafts(j['podcasts'] as List? ?? const [], DateTime.now(), saved: saved);
+  }
+
+  /// One stored podcast with its script.
+  Future<PodcastInfo> get(String id) async =>
+      PodcastInfo.fromJson(await api.get<Map<String, dynamic>>('/me/podcasts/$id'));
+
   /// A custom podcast (Pro / Contributor). 402/429 come back as paywall [ApiException]s; 409 as [RecapNotReady].
   Future<PodcastInfo> custom({
     required String source,
@@ -96,3 +106,29 @@ class MissedTopic {
 }
 
 final podcastApiProvider = Provider<PodcastApi>((ref) => PodcastApi(ref.watch(apiProvider)));
+
+/// A custom podcast script on the server that has not been turned into audio on this phone.
+class PodcastDraft {
+  const PodcastDraft({required this.id, required this.title, required this.seconds});
+  final String id;
+  final String title;
+  final double seconds;
+}
+
+/// Ready custom scripts from the last 7 days, newest first, minus the ones already saved as audio.
+List<PodcastDraft> customDrafts(List<dynamic> rows, DateTime now, {Set<String> saved = const {}}) {
+  final cutoff = now.subtract(const Duration(days: 7));
+  return [
+    for (final r in rows)
+      if (r is Map &&
+          r['kind'] == 'custom' &&
+          r['status'] == 'ready' &&
+          !saved.contains('${r['id']}') &&
+          (DateTime.tryParse('${r['created_at']}')?.isAfter(cutoff) ?? false))
+        PodcastDraft(
+          id: '${r['id']}',
+          title: '${r['title'] ?? ''}',
+          seconds: (r['est_seconds'] as num?)?.toDouble() ?? 0,
+        ),
+  ];
+}

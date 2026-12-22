@@ -39,6 +39,7 @@ class _PodcastScreenState extends ConsumerState<PodcastScreen> {
   double? _progress; // building
   bool _noVoice = false;
   List<Episode> _library = const [];
+  List<PodcastDraft> _drafts = const [];
   PodcastBuilder? _builder;
 
   @override
@@ -60,6 +61,7 @@ class _PodcastScreenState extends ConsumerState<PodcastScreen> {
       _notReady = null;
     });
     final lib = await EpisodeStore.list();
+    _loadDrafts(lib);
     try {
       final info = await ref.read(podcastApiProvider).weekly(refresh: refresh);
       final ep = await EpisodeStore.get(info.id);
@@ -117,6 +119,32 @@ class _PodcastScreenState extends ConsumerState<PodcastScreen> {
       if (mounted) showError(context, e);
     } finally {
       if (mounted) setState(() => _progress = null);
+    }
+  }
+
+  Future<void> _loadDrafts(List<Episode> lib) async {
+    try {
+      final d = await ref.read(podcastApiProvider).drafts(saved: {for (final e in lib) e.id});
+      if (mounted) setState(() => _drafts = d);
+    } catch (_) {
+      // offline: no drafts list, the saved episodes still play
+    }
+  }
+
+  Future<void> _openDraft(PodcastDraft d) async {
+    try {
+      final info = await ref.read(podcastApiProvider).get(d.id);
+      if (!mounted) return;
+      setState(() {
+        if (_episode != null && !_library.any((e) => e.id == _episode!.id)) _library = [_episode!, ..._library];
+        _info = info;
+        _episode = null;
+        _notReady = null;
+        _error = null;
+        _drafts = _drafts.where((x) => x.id != d.id).toList();
+      });
+    } catch (e) {
+      if (mounted) showError(context, e);
     }
   }
 
@@ -235,6 +263,26 @@ class _PodcastScreenState extends ConsumerState<PodcastScreen> {
                 onMake: _progress == null ? _make : null,
                 onText: _text,
               ),
+            if (_drafts.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              Text(
+                tr('Not made into audio yet'),
+                style: TextStyle(fontWeight: FontWeight.w700, color: cs.onSurfaceVariant),
+              ),
+              const SizedBox(height: 8),
+              for (final d in _drafts)
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    key: Key('podcast-draft-${d.id}'),
+                    leading: const Icon(Icons.graphic_eq_rounded),
+                    title: Text(d.title),
+                    subtitle: Text(tr('About {m}', {'m': _mins(d.seconds)})),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _openDraft(d),
+                  ),
+                ),
+            ],
             if (_library.isNotEmpty) ...[
               const SizedBox(height: 24),
               Text(
