@@ -81,6 +81,7 @@ void main() {
     await h.settle(t);
     await t.tap(find.byKey(const Key('study-only-add')));
     await t.pumpAndSettle();
+    expect(find.byKey(const Key('birth-date-note')), findsOneWidget);
     FilledButton save() => t.widget<FilledButton>(find.byKey(const Key('birth-date-save')));
     expect(save().onPressed, isNull);
     await t.tap(find.byKey(const Key('birth-date-pick')));

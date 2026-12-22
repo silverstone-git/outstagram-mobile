@@ -129,6 +129,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 child: InputDecorator(
                   decoration: InputDecoration(
                     labelText: tr('Date of birth'),
+                    helperText: tr(
+                      'Under 18? Posts, groups, following and other social features will be off for now. Everything for studying works: practice, notes, the AI tutor and streaks.',
+                    ),
+                    helperMaxLines: 4,
                     errorText: field.errorText,
                     suffixIcon: const Icon(Icons.cake_outlined),
                   ),

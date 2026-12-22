@@ -69,6 +69,20 @@ class _BirthDateSheetState extends ConsumerState<_BirthDateSheet> {
               ),
               style: TextStyle(color: cs.onSurfaceVariant),
             ),
+            const SizedBox(height: 12),
+            Container(
+              key: const Key('birth-date-note'),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                tr(
+                  'Under 18? Posts, groups, following and other social features will be off for now. Everything for studying works: practice, notes, the AI tutor and streaks.',
+                ),
+              ),
+            ),
             const SizedBox(height: 16),
             OutlinedButton.icon(
               key: const Key('birth-date-pick'),
