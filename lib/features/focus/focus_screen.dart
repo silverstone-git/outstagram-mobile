@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../account/account_api.dart' show socialProvider;
 import '../../core/ui/avatar.dart';
 import '../../core/ui/feedback.dart';
 import '../exams/exams_home_screen.dart' show compactButton;
@@ -144,12 +145,13 @@ class _FocusScreenState extends ConsumerState<FocusScreen> with WidgetsBindingOb
       appBar: AppBar(
         title: Text(tr('Study timer')),
         actions: [
-          IconButton(
-            key: const Key('focus-leaderboard'),
-            tooltip: tr('Leaderboard'),
-            icon: const Icon(Icons.leaderboard_outlined),
-            onPressed: () => context.push('/focus/leaderboard'),
-          ),
+          if (ref.watch(socialProvider))
+            IconButton(
+              key: const Key('focus-leaderboard'),
+              tooltip: tr('Leaderboard'),
+              icon: const Icon(Icons.leaderboard_outlined),
+              onPressed: () => context.push('/focus/leaderboard'),
+            ),
           IconButton(
             key: const Key('focus-settings'),
             tooltip: tr('Timer settings'),

@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/net/api_client.dart';
 import '../../core/offline/offline_extras.dart';
 import '../account/account_api.dart';
+import '../account/birth_date.dart';
 import '../activity/follow_requests.dart';
 import '../exams/engine/engine.dart' show subjects;
 import '../exams/exam_api.dart';
@@ -37,6 +38,9 @@ class AppShell extends ConsumerStatefulWidget {
     (Icons.person_outline_rounded, Icons.person_rounded, tr('Profile')),
   ];
   static const _activity = 3;
+
+  /// Under-18 accounts (or age unknown): Exams, Activity (tutor answers) and Profile. Same branch numbers.
+  static const _studyOnly = [1, 3, 4];
 
   @override
   ConsumerState<AppShell> createState() => _AppShellState();
@@ -94,7 +98,17 @@ class _AppShellState extends ConsumerState<AppShell> {
     // First sign-in steps (language, exam) until the synced `onboarded` preference is set, here or on the web.
     ref.listenManual(meProvider, (_, next) {
       final me = next.value;
-      if (me == null || _welcomeShown || me.prefs['onboarded'] == true) return;
+      if (me == null) return;
+      if (!me.social && !AppShell._studyOnly.contains(widget.shell.currentIndex)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) widget.shell.goBranch(1);
+        });
+      }
+      if (me.prefs['onboarded'] == true) {
+        _askBirthDate(me);
+        return;
+      }
+      if (_welcomeShown) return;
       _welcomeShown = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) context.push('/welcome');
@@ -105,6 +119,16 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   bool _uploading = false;
   bool _welcomeShown = false;
+  bool _birthDateAsked = false;
+
+  /// Once per launch, after the first sign-in steps.
+  void _askBirthDate(Me me) {
+    if (!me.needsBirthDate || _birthDateAsked) return;
+    _birthDateAsked = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) showBirthDateSheet(context);
+    });
+  }
 
   Future<void> _uploadPending() async {
     if (_uploading || await PendingAttempts.instance.count == 0) return;
@@ -183,6 +207,9 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     ref.watch(uiLangProvider); // nav labels follow the app language
     final shell = widget.shell;
+    final tabs = ref.watch(socialProvider)
+        ? [for (var i = 0; i < AppShell._tabs.length; i++) i]
+        : AppShell._studyOnly;
     final pending = ref.watch(pendingFollowRequestsProvider) + (ref.watch(tutorAnswersProvider).value?.length ?? 0);
     return Scaffold(
       body: shell,
@@ -191,8 +218,9 @@ class _AppShellState extends ConsumerState<AppShell> {
         labelTextStyle: latinUi
             ? null
             : const WidgetStatePropertyAll(TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600)),
-        selectedIndex: shell.currentIndex,
-        onDestinationSelected: (i) {
+        selectedIndex: tabs.contains(shell.currentIndex) ? tabs.indexOf(shell.currentIndex) : 0,
+        onDestinationSelected: (at) {
+          final i = tabs[at];
           HapticFeedback.selectionClick();
           if (i == AppShell._activity) {
             ref.read(followRequestsProvider.notifier).reload();
@@ -205,6 +233,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         },
         destinations: [
           for (final (i, (icon, selected, label)) in AppShell._tabs.indexed)
+            if (tabs.contains(i))
             NavigationDestination(
               icon: i == AppShell._activity && pending > 0
                   ? Badge(label: Text(pending > 9 ? '9+' : '$pending'), child: Icon(icon))

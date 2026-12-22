@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../account/account_api.dart' show socialProvider;
 import '../../core/net/api_error.dart';
 import '../../core/ui/avatar.dart';
 import '../../core/ui/feedback.dart';
@@ -71,7 +72,9 @@ class ActivityScreen extends ConsumerWidget {
                         Text(tr('All quiet here'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 6),
                         Text(
-                          tr('Follow requests, study group nudges and appeals, and AI tutor answers show up here.'),
+                          ref.watch(socialProvider)
+                              ? tr('Follow requests, study group nudges and appeals, and AI tutor answers show up here.')
+                              : tr('AI tutor answers show up here.'),
                           textAlign: TextAlign.center,
                           style: TextStyle(color: cs.onSurfaceVariant),
                         ),

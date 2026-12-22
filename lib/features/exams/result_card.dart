@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../account/account_api.dart' show socialProvider;
 import '../../app/theme.dart';
 import '../../core/config/env.dart';
 import '../../core/net/api_error.dart';
@@ -29,10 +30,10 @@ class ResultSummary {
         return !(a?.isAttempted ?? false);
       }).length,
       // only topics worth showing off: some correct answers
-      bestTopics = (r.accuracyPerTopic.entries.where((e) => e.value > 0).toList()
-            ..sort((a, b) => b.value.compareTo(a.value)))
-          .take(3)
-          .toList();
+      bestTopics =
+          (r.accuracyPerTopic.entries.where((e) => e.value > 0).toList()..sort((a, b) => b.value.compareTo(a.value)))
+              .take(3)
+              .toList();
 
   final ExamResult r;
   final double maxScore;
@@ -49,7 +50,13 @@ class ResultSummary {
     final correct = fmtScore(r.score) == '${r.correctAnswers}' && fmtScore(maxScore) == '$total'
         ? ''
         : ', ${r.correctAnswers}/$total correct';
-    return tr('Scored {p0}/{p1} ({percent}%) on {p2}{correct}. #outstagram #practice', {'p0': fmtScore(r.score), 'p1': fmtScore(maxScore), 'percent': percent, 'p2': r.examName, 'correct': correct});
+    return tr('Scored {p0}/{p1} ({percent}%) on {p2}{correct}. #outstagram #practice', {
+      'p0': fmtScore(r.score),
+      'p1': fmtScore(maxScore),
+      'percent': percent,
+      'p2': r.examName,
+      'correct': correct,
+    });
   }
 }
 
@@ -62,7 +69,8 @@ class ResultCard extends StatelessWidget {
 
   final ResultSummary s;
 
-  static TextStyle get _dim => TextStyle(color: Brand.lavender, fontSize: 11, letterSpacing: spacing(1.4), fontWeight: FontWeight.w600);
+  static TextStyle get _dim =>
+      TextStyle(color: Brand.lavender, fontSize: 11, letterSpacing: spacing(1.4), fontWeight: FontWeight.w600);
 
   @override
   Widget build(BuildContext context) {
@@ -114,7 +122,12 @@ class ResultCard extends StatelessWidget {
                       r.examName,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700, height: 1.2),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                        height: 1.2,
+                      ),
                     ),
                     const Spacer(),
                     Row(
@@ -236,7 +249,10 @@ class _Ring extends StatelessWidget {
     child: CustomPaint(
       painter: _RingPainter(pct),
       child: Center(
-        child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+        child: Text(
+          label,
+          style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800),
+        ),
       ),
     ),
   );
@@ -303,7 +319,10 @@ class _Pill extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Text(value, style: TextStyle(color: color, fontSize: 18, fontWeight: FontWeight.w800)),
+          Text(
+            value,
+            style: TextStyle(color: color, fontSize: 18, fontWeight: FontWeight.w800),
+          ),
           Text(label, style: const TextStyle(color: Brand.lavender, fontSize: 10.5)),
         ],
       ),
@@ -347,7 +366,9 @@ class _ResultCardSheetState extends ConsumerState<ResultCardSheet> {
     try {
       await job();
     } catch (e) {
-      if (mounted) showError(context, e is ApiException ? e : ApiException(tr('Could not make the card: {e}', {'e': e})));
+      if (mounted) {
+        showError(context, e is ApiException ? e : ApiException(tr('Could not make the card: {e}', {'e': e})));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -360,7 +381,10 @@ class _ResultCardSheetState extends ConsumerState<ResultCardSheet> {
     await file.writeAsBytes(png, flush: true);
     HapticFeedback.mediumImpact();
     await SharePlus.instance.share(
-      ShareParams(files: [XFile(file.path, mimeType: 'image/png')], text: '${widget.s.caption}\n${Env.webBase}/'),
+      ShareParams(
+        files: [XFile(file.path, mimeType: 'image/png')],
+        text: '${widget.s.caption}\n${Env.webBase}/',
+      ),
     );
   });
 
@@ -385,7 +409,10 @@ class _ResultCardSheetState extends ConsumerState<ResultCardSheet> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(18),
             child: FittedBox(
-              child: RepaintBoundary(key: _key, child: ResultCard(s: widget.s)),
+              child: RepaintBoundary(
+                key: _key,
+                child: ResultCard(s: widget.s),
+              ),
             ),
           ),
         ),
@@ -395,12 +422,14 @@ class _ResultCardSheetState extends ConsumerState<ResultCardSheet> {
           icon: const Icon(Icons.ios_share_rounded),
           label: Text(tr('Share image')),
         ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: _busy ? null : _post,
-          icon: const Icon(Icons.dynamic_feed_rounded),
-          label: Text(tr('Post to your feed')),
-        ),
+        if (ref.watch(socialProvider)) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _post,
+            icon: const Icon(Icons.dynamic_feed_rounded),
+            label: Text(tr('Post to your feed')),
+          ),
+        ],
       ],
     ),
   );

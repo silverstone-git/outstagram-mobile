@@ -23,7 +23,7 @@ import 'exam_session.dart';
 import 'learning_path.dart';
 import 'tracks.dart';
 import '../i18n/languages.dart' show prefsProvider;
-import '../account/account_api.dart' show meProvider;
+import '../account/account_api.dart' show meProvider, socialProvider;
 import '../../app/theme.dart';
 import '../schedule/schedule_api.dart';
 import '../schedule/schedule_screen.dart' show PurpleStreakCard;
@@ -441,7 +441,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: ChoiceChip(
-                  label: Text(t.title),
+                  label: Text(t.soon ? '${t.title} · ${tr('Coming soon')}' : t.title),
                   selected: t.id == track.id,
                   // The selected chip has no onSelected (it's already picked), which Flutter draws as disabled.
                   // Give it the primary colour explicitly so it reads as "chosen", not greyed out.
@@ -449,7 +449,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
                   disabledColor: t.id == track.id ? cs.primary : null,
                   checkmarkColor: cs.onPrimary,
                   labelStyle: t.id == track.id ? TextStyle(color: cs.onPrimary, fontWeight: FontWeight.w700) : null,
-                  onSelected: _busy != null || t.id == track.id ? null : (_) => _pickTrack(t),
+                  onSelected: _busy != null || t.soon || t.id == track.id ? null : (_) => _pickTrack(t),
                 ),
               ),
           ],
@@ -628,17 +628,18 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
             if (_tab == LearnTab.practice) ...[
               const _PlanHomeCard(),
               const SizedBox(height: 12),
-              Card(
-                margin: EdgeInsets.zero,
-                child: ListTile(
-                  key: const Key('open-groups'),
-                  leading: const Icon(Icons.diversity_3_rounded),
-                  title: Text(tr('Study groups'), style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(tr('Up to 20 friends keeping their purple streak together')),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => context.push('/groups'),
+              if (ref.watch(socialProvider))
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: ListTile(
+                    key: const Key('open-groups'),
+                    leading: const Icon(Icons.diversity_3_rounded),
+                    title: Text(tr('Study groups'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(tr('Up to 20 friends keeping their purple streak together')),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push('/groups'),
+                  ),
                 ),
-              ),
 
               const SizedBox(height: 16),
               SegmentedButton<ExamsMode>(
@@ -892,8 +893,8 @@ class _TrackPicker extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 title: Text(t.title, style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text(t.blurb),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                enabled: !busy,
+                trailing: t.soon ? Text(tr('Coming soon')) : const Icon(Icons.chevron_right_rounded),
+                enabled: !busy && !t.soon,
                 onTap: () => onPick(t),
               ),
           ],

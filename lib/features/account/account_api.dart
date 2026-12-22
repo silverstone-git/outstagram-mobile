@@ -14,6 +14,9 @@ class Me {
     this.verificationRequired = true,
     this.avatar,
     this.prefs = const {},
+    this.social = true,
+    this.socialOffReason,
+    this.needsBirthDate = false,
   });
 
   factory Me.fromJson(Map<String, dynamic> j) => Me(
@@ -24,6 +27,9 @@ class Me {
     verificationRequired: j['verification_required'] != false,
     avatar: j['avatar_url'] as String?,
     prefs: j['prefs'] is Map ? Map<String, dynamic>.from(j['prefs'] as Map) : const {},
+    social: (j['social'] as Map?)?['enabled'] != false,
+    socialOffReason: (j['social'] as Map?)?['reason'] as String?,
+    needsBirthDate: j['needs_birth_date'] == true,
   );
 
   final int userId;
@@ -34,6 +40,14 @@ class Me {
 
   /// Synced preferences (`lang`, `explain_lang`, `tutor_lang`, `theme`, ...): see features/i18n/prefs.dart.
   final Map<String, dynamic> prefs;
+
+  /// Posts, follows, groups and leaderboards. Off for under-18 accounts (studying only) and, for school exams and
+  /// new accounts, until the birth date is known ([socialOffReason]: `under_18` | `age_needed`).
+  final bool social;
+  final String? socialOffReason;
+
+  /// Ask "When were you born?" (Google sign-ups, or the date the website used to pre-fill).
+  final bool needsBirthDate;
 
   /// The server refuses posting / uploads / the tutor until the email is confirmed.
   final bool verificationRequired;
@@ -53,6 +67,9 @@ final meProvider = FutureProvider<Me?>((ref) async {
   return Me.fromJson(Map<String, dynamic>.from(raw as Map));
 });
 
+/// Whether to show anything social. True until `GET /me` says otherwise (the server enforces it anyway).
+final socialProvider = Provider<bool>((ref) => ref.watch(meProvider).value?.social ?? true);
+
 final accountApiProvider = Provider<AccountApi>((ref) => AccountApi(ref));
 
 class AccountApi {
@@ -68,6 +85,12 @@ class AccountApi {
     final me = Me.fromJson(await _api.post<Map<String, dynamic>>('/me/email/verify', data: {'code': code}));
     _ref.invalidate(meProvider);
     return me;
+  }
+
+  /// Answers [Me.needsBirthDate]. Once only: later changes go through support.
+  Future<void> setBirthDate(DateTime date) async {
+    await _api.put<dynamic>('/me/birth-date', data: {'date_of_birth': date.toIso8601String().substring(0, 10)});
+    _ref.invalidate(meProvider);
   }
 
   /// Emails a code to the new address (409 if another account has it).

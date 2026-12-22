@@ -12,6 +12,7 @@ import 'profile_photo.dart';
 import '../streak/streak_visuals.dart' show StreakBadge;
 import '../streak/streak_api.dart' show streakProvider;
 import '../account/account_screen.dart';
+import '../account/birth_date.dart';
 import '../../core/net/api_error.dart';
 import '../../core/ui/avatar.dart';
 import '../../core/ui/feedback.dart';
@@ -33,8 +34,11 @@ final myStatsProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) a
   // when attempts made offline upload later)
   ref.watch(postsVersionProvider);
   ref.watch(streakProvider);
-  final raw = await JsonCache.fetchOrCached('/me/stats', () => ref.read(apiProvider).get<Map<String, dynamic>>('/me/stats'),
-      onLate: ref.invalidateSelf);
+  final raw = await JsonCache.fetchOrCached(
+    '/me/stats',
+    () => ref.read(apiProvider).get<Map<String, dynamic>>('/me/stats'),
+    onLate: ref.invalidateSelf,
+  );
   return Map<String, dynamic>.from(raw as Map);
 });
 
@@ -63,7 +67,9 @@ class ProfileView extends ConsumerWidget {
       },
       empty: Padding(
         padding: const EdgeInsets.all(40),
-        child: Center(child: Text(isMe ? tr('Share your first post from the + tab') : tr('No posts yet'))),
+        child: ref.watch(socialProvider)
+            ? Center(child: Text(isMe ? tr('Share your first post from the + tab') : tr('No posts yet')))
+            : const SizedBox.shrink(),
       ),
     );
   }
@@ -79,6 +85,7 @@ class _Header extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
     final profile = ref.watch(profileProvider(username));
+    final social = ref.watch(socialProvider);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
       child: profile.when(
@@ -89,26 +96,33 @@ class _Header extends ConsumerWidget {
           children: [
             Row(
               children: [
-                isMe
+                isMe && social
                     ? ProfilePhotoButton(name: p.username, url: p.avatar)
                     : Avatar(name: p.username, url: p.avatar, radius: 38),
                 const SizedBox(width: 18),
-                Expanded(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      Flexible(child: _Count('${p.posts}', tr('posts'))),
-                      Flexible(
-                        child: _Count('${p.followers}', tr('followers'),
-                            onTap: () => context.push('/u/${p.username}/followers')),
-                      ),
-                      Flexible(
-                        child: _Count('${p.following}', tr('following'),
-                            onTap: () => context.push('/u/${p.username}/following')),
-                      ),
-                    ],
+                if (social)
+                  Expanded(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        Flexible(child: _Count('${p.posts}', tr('posts'))),
+                        Flexible(
+                          child: _Count(
+                            '${p.followers}',
+                            tr('followers'),
+                            onTap: () => context.push('/u/${p.username}/followers'),
+                          ),
+                        ),
+                        Flexible(
+                          child: _Count(
+                            '${p.following}',
+                            tr('following'),
+                            onTap: () => context.push('/u/${p.username}/following'),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -119,7 +133,10 @@ class _Header extends ConsumerWidget {
                 ),
                 if (p.streak > 0) ...[
                   const SizedBox(width: 8),
-                  Tooltip(message: tr('{p0}-day exam streak', {'p0': p.streak}), child: StreakBadge(days: p.streak)),
+                  Tooltip(
+                    message: tr('{p0}-day exam streak', {'p0': p.streak}),
+                    child: StreakBadge(days: p.streak),
+                  ),
                 ],
                 if (isMe && (ref.watch(meProvider).value?.needsVerification ?? false)) ...[
                   const SizedBox(width: 8),
@@ -130,8 +147,10 @@ class _Header extends ConsumerWidget {
             if ((p.bio ?? '').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(p.bio!)),
             if (!isMe && p.blockedByYou) ...[
               const SizedBox(height: 14),
-              Text(tr('You blocked @{p0}. You do not see each other\'s posts.', {'p0': p.username}),
-                  style: TextStyle(color: cs.onSurfaceVariant)),
+              Text(
+                tr('You blocked @{p0}. You do not see each other\'s posts.', {'p0': p.username}),
+                style: TextStyle(color: cs.onSurfaceVariant),
+              ),
               const SizedBox(height: 8),
               OutlinedButton(
                 key: const Key('profile-unblock'),
@@ -162,6 +181,7 @@ class _Header extends ConsumerWidget {
               const SizedBox(height: 14),
               const VerifyEmailBanner(),
             ],
+            if (isMe && !social) ...[const SizedBox(height: 14), const StudyOnlyCard()],
             if (isMe) ...[const SizedBox(height: 16), const _MyStats()],
             const SizedBox(height: 12),
             const Divider(height: 1),
@@ -226,7 +246,11 @@ class _Count extends StatelessWidget {
           Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(label, maxLines: 1, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            child: Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ),
           ),
         ],
       ),

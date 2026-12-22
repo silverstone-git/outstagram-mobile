@@ -110,6 +110,8 @@ class PrefsController extends Notifier<Map<String, dynamic>> {
     try {
       final r = await ref.read(apiProvider).patch<Map<String, dynamic>>('/me/preferences', data: patch);
       state = Map<String, dynamic>.from(r['prefs'] as Map? ?? state);
+      // The exam can open or close social features while the age is unknown; onboarding ends with the age question.
+      if (patch.containsKey('exam_track') || patch.containsKey('onboarded')) ref.invalidate(meProvider);
     } catch (_) {
       state = before;
       rethrow;

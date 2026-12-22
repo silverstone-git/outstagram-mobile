@@ -7,6 +7,7 @@ import 'rooted.dart';
 import '../core/auth/auth_controller.dart';
 import '../core/auth/session.dart';
 import '../features/onboarding/welcome_screen.dart';
+import '../features/account/account_api.dart' show socialProvider;
 import '../features/account/account_screen.dart';
 import '../features/account/verify_email_screen.dart';
 import '../features/activity/activity_screen.dart';
@@ -72,6 +73,12 @@ String? emailLinkTarget(Uri uri) {
   return Uri(path: '/email-link', queryParameters: {'h': uri.queryParameters['h']?.trim() ?? ''}).toString();
 }
 
+/// Screens that need social features ([socialProvider]); without them these links open Exams.
+bool isSocialPath(String loc) {
+  final first = loc.split('/').elementAtOrNull(1);
+  return const {'feed', 'create', 'search', 'u', 'p', 'groups', 'group', 'g'}.contains(first) || loc == '/focus/leaderboard';
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
   final auth = ValueNotifier<AsyncValue<Session?>>(const AsyncLoading());
   ref.listen(authControllerProvider, (_, next) => auth.value = next, fireImmediately: true);
@@ -112,6 +119,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         pending = null;
         return to;
       }
+      if (isSocialPath(loc) && !ref.read(socialProvider)) return '/exams';
       return null;
     },
     routes: [
