@@ -28,7 +28,6 @@ List<String> get _suggestions => [
   tr('Why is my answer wrong?'),
   tr('Walk me through the solution'),
   tr('What concept is this testing?'),
-  tr('Give me a similar practice question'),
 ];
 
 /// What the chat header shows; passed as the route's `extra` when the caller already has it.
@@ -136,7 +135,10 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
 
   /// Answers on screen are read: they leave Activity and won't raise a notification.
   void _read(List<ChatMessage> m) {
-    final ids = [for (final x in m) if (!x.isUser && x.id != null) x.id!];
+    final ids = [
+      for (final x in m)
+        if (!x.isUser && x.id != null) x.id!,
+    ];
     if (ids.isNotEmpty) unawaited(ref.read(tutorAnswersProvider.notifier).markRead(ids));
   }
 
@@ -245,11 +247,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
     setState(() => _showJump = false);
     if (!_scroll.hasClients) return;
     _auto = true;
-    await _scroll.animateTo(
-      _contentEnd,
-      duration: const Duration(milliseconds: 320),
-      curve: Curves.easeOutCubic,
-    );
+    await _scroll.animateTo(_contentEnd, duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic);
     _auto = false;
     if (mounted && _follow && !_atBottom) _toBottom(jump: true); // it grew while we scrolled
   }
@@ -288,16 +286,31 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
     });
   }
 
+  /// "Check my working" is on: the next message is the student's steps (tutor mode check, M4).
+  bool _checking = false;
+
+  void _twist() => _send(tr('Twist this question: give me a new version to try.'), mode: 'twist');
+
   Future<void> _send(String text, {String? mode}) async {
     final msg = text.trim();
     if (msg.isEmpty || _busy) return;
+    if (_checking && mode == null) mode = 'check';
     _waiting?.cancel();
     final quota = ref.read(tutorQuotaProvider);
     if (quota != null && quota.isOut) {
-      setState(() => _error = tr('You\'ve used all {p0} AI prompts for this hour.{p1}', {'p0': quota.limit, 'p1': quota.resetHint}));
+      setState(
+        () => _error = tr('You\'ve used all {p0} AI prompts for this hour.{p1}', {
+          'p0': quota.limit,
+          'p1': quota.resetHint,
+        }),
+      );
       if (quota.upgradeTo != null) {
-        showPaywall(context, code: 'ai_quota', message: tr('You\'ve used all your AI prompts for this hour.'),
-            needs: quota.upgradeTo);
+        showPaywall(
+          context,
+          code: 'ai_quota',
+          message: tr('You\'ve used all your AI prompts for this hour.'),
+          needs: quota.upgradeTo,
+        );
       } else {
         HapticFeedback.heavyImpact();
       }
@@ -313,6 +326,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
       _busy = true;
       _error = null;
       _status = null;
+      _checking = false;
       _draft.clear();
       _messages.addAll([user, bot]);
       _follow = false;
@@ -337,8 +351,13 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
         if (!mounted) {
           // the student left: keep reading so the answer finishes, then tell them it's ready
           if (ev is TutorDone && ev.message.id != null) {
-            unawaited(TutorAnswerMarks.notifyReady(
-                id: ev.message.id!, route: tutorPath(widget.attemptId, widget.questionId), question: msg));
+            unawaited(
+              TutorAnswerMarks.notifyReady(
+                id: ev.message.id!,
+                route: tutorPath(widget.attemptId, widget.questionId),
+                question: msg,
+              ),
+            );
           }
           continue;
         }
@@ -353,9 +372,9 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
             _status = null;
             _schedulePaint();
           case TutorNotice():
-            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-              SnackBar(content: Text(tr("Couldn't draw that figure. The answer explains it in words."))),
-            );
+            ScaffoldMessenger.maybeOf(
+              context,
+            )?.showSnackBar(SnackBar(content: Text(tr("Couldn't draw that figure. The answer explains it in words."))));
           case TutorDelta(:final text):
             bot.content += text;
             _status = null;
@@ -589,74 +608,76 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
                 ? const Center(child: CircularProgressIndicator())
                 : LayoutBuilder(
                     builder: (context, constraints) => Stack(
-                    children: [
-                      NotificationListener<ScrollNotification>(
-                        onNotification: _onScroll,
-                        child: ListView(
-                          controller: _scroll,
-                          // jumping to a saved equation: build every reply so it can scroll itself into view
-                          // scrollCacheExtent replaces this; switch with the material_ui migration (docs/TODO.md §9)
-                          // ignore: deprecated_member_use
-                          cacheExtent: widget.focusLatex != null ? 100000 : null,
-                          // ChatGPT-style trailing space: a just-sent question can scroll to the top of the view
-                          // instead of sitting low in a short chat.
-                          padding: EdgeInsets.fromLTRB(12, 12, 12, _padBottom(constraints.maxHeight)),
-                          children: [
-                            if (_messages.isEmpty) _Intro(chosen: _chosen, busy: _busy, onPick: _send),
-                            for (final m in _messages)
-                              if (!(m == last && !m.isUser && m.content.isEmpty && _busy))
-                                _Bubble(
-                                  key: m.isUser && identical(m, lastUser) ? _lastUserKey : null,
-                                  message: m,
-                                  streaming: _busy && m == last && !m.isUser,
-                                  onPickEquation: (eq) => _equation(eq, m, question),
-                                  onTapLink: _openLink,
-                                  highlight: widget.focusLatex != null &&
-                                          (widget.focusMessageId == null || widget.focusMessageId == m.id)
-                                      ? widget.focusLatex
-                                      : null,
+                      children: [
+                        NotificationListener<ScrollNotification>(
+                          onNotification: _onScroll,
+                          child: ListView(
+                            controller: _scroll,
+                            // jumping to a saved equation: build every reply so it can scroll itself into view
+                            // scrollCacheExtent replaces this; switch with the material_ui migration (docs/TODO.md §9)
+                            // ignore: deprecated_member_use
+                            cacheExtent: widget.focusLatex != null ? 100000 : null,
+                            // ChatGPT-style trailing space: a just-sent question can scroll to the top of the view
+                            // instead of sitting low in a short chat.
+                            padding: EdgeInsets.fromLTRB(12, 12, 12, _padBottom(constraints.maxHeight)),
+                            children: [
+                              if (_messages.isEmpty) _Intro(chosen: _chosen, busy: _busy, onPick: _send),
+                              for (final m in _messages)
+                                if (!(m == last && !m.isUser && m.content.isEmpty && _busy))
+                                  _Bubble(
+                                    key: m.isUser && identical(m, lastUser) ? _lastUserKey : null,
+                                    message: m,
+                                    streaming: _busy && m == last && !m.isUser,
+                                    onPickEquation: (eq) => _equation(eq, m, question),
+                                    onTapLink: _openLink,
+                                    highlight:
+                                        widget.focusLatex != null &&
+                                            (widget.focusMessageId == null || widget.focusMessageId == m.id)
+                                        ? widget.focusLatex
+                                        : null,
+                                  ),
+                              if ((_busy && (last?.content.isEmpty ?? true)) || _pendingShown)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                                  child: Row(
+                                    children: [
+                                      const StreamDot(),
+                                      const SizedBox(width: 10),
+                                      Text(_status ?? tr('Thinking…'), style: TextStyle(color: cs.onSurfaceVariant)),
+                                    ],
+                                  ),
                                 ),
-                            if ((_busy && (last?.content.isEmpty ?? true)) || _pendingShown)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                                child: Row(
-                                  children: [
-                                    const StreamDot(),
-                                    const SizedBox(width: 10),
-                                    Text(_status ?? tr('Thinking…'), style: TextStyle(color: cs.onSurfaceVariant)),
-                                  ],
-                                ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 12,
-                        child: Center(
-                          child: AnimatedScale(
-                            scale: _showJump ? 1 : 0.6,
-                            duration: const Duration(milliseconds: 180),
-                            curve: Curves.easeOutBack,
-                            child: AnimatedOpacity(
-                              opacity: _showJump ? 1 : 0,
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 12,
+                          child: Center(
+                            child: AnimatedScale(
+                              scale: _showJump ? 1 : 0.6,
                               duration: const Duration(milliseconds: 180),
-                              child: IgnorePointer(
-                                ignoring: !_showJump,
-                                child: Material(
-                                  color: cs.surfaceContainerHighest.withValues(alpha: 0.92),
-                                  shape: CircleBorder(side: BorderSide(color: cs.outlineVariant)),
-                                  elevation: 3,
-                                  child: InkWell(
-                                    customBorder: const CircleBorder(),
-                                    onTap: _jumpToBottom,
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(8),
-                                      child: Icon(
-                                        Icons.arrow_downward_rounded,
-                                        size: 20,
-                                        semanticLabel: tr('Scroll to the bottom'),
+                              curve: Curves.easeOutBack,
+                              child: AnimatedOpacity(
+                                opacity: _showJump ? 1 : 0,
+                                duration: const Duration(milliseconds: 180),
+                                child: IgnorePointer(
+                                  ignoring: !_showJump,
+                                  child: Material(
+                                    color: cs.surfaceContainerHighest.withValues(alpha: 0.92),
+                                    shape: CircleBorder(side: BorderSide(color: cs.outlineVariant)),
+                                    elevation: 3,
+                                    child: InkWell(
+                                      customBorder: const CircleBorder(),
+                                      onTap: _jumpToBottom,
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(8),
+                                        child: Icon(
+                                          Icons.arrow_downward_rounded,
+                                          size: 20,
+                                          semanticLabel: tr('Scroll to the bottom'),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -665,9 +686,8 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
                   ),
           ),
           _Composer(
@@ -679,6 +699,9 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
             quota: quota,
             onSend: () => _send(_draft.text),
             onVoice: _busy ? null : _toggleVoice,
+            checking: _checking,
+            onTwist: _busy || out ? null : _twist,
+            onCheck: (on) => setState(() => _checking = on),
           ),
         ],
       ),
@@ -770,7 +793,10 @@ class _Intro extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  tr('Ask anything about this question. Answers are grounded in the {books} books. Long-press an equation to save it.', {'books': books}),
+                  tr(
+                    'Ask anything about this question. Answers are grounded in the {books} books. Long-press an equation to save it.',
+                    {'books': books},
+                  ),
                   style: TextStyle(color: cs.onSurfaceVariant, height: 1.4),
                 ),
               ),
@@ -867,10 +893,7 @@ class _Bubble extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     Expanded(
-                      child: MathText(
-                        '[$nums] $title',
-                        style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-                      ),
+                      child: MathText('[$nums] $title', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
                     ),
                   ],
                 ),
@@ -907,8 +930,14 @@ class _Composer extends StatelessWidget {
     required this.quota,
     required this.onSend,
     required this.onVoice,
+    required this.checking,
+    required this.onTwist,
+    required this.onCheck,
   });
 
+  final bool checking;
+  final VoidCallback? onTwist;
+  final ValueChanged<bool> onCheck;
   final TextEditingController controller;
   final bool busy;
   final bool out;
@@ -940,6 +969,7 @@ class _Composer extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
                   child: Text(error!, style: TextStyle(color: cs.error, fontSize: 13)),
                 ),
+              TutorModeChips(checking: checking, busy: busy, onTwist: onTwist, onCheck: onCheck),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -953,11 +983,15 @@ class _Composer extends StatelessWidget {
                     child: TextField(
                       controller: controller,
                       minLines: 1,
-                      maxLines: 5,
+                      maxLines: checking ? 8 : 5,
                       maxLength: 2000,
                       textCapitalization: TextCapitalization.sentences,
                       decoration: InputDecoration(
-                        hintText: listening ? tr('Listening…') : (out ? tr('Hourly AI limit reached') : tr('Ask the tutor…')),
+                        hintText: listening
+                            ? tr('Listening…')
+                            : (out
+                                  ? tr('Hourly AI limit reached')
+                                  : (checking ? tr('Type your steps, one per line') : tr('Ask the tutor…'))),
                         counterText: '',
                         isDense: true,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1031,4 +1065,50 @@ class _StreamDotState extends State<StreamDot> with SingleTickerProviderStateMix
       decoration: BoxDecoration(color: c, shape: BoxShape.circle),
     ),
   );
+}
+
+/// "Twist this question" (M6) and "Check my working" (M4) above the composer.
+class TutorModeChips extends StatelessWidget {
+  const TutorModeChips({required this.checking, required this.busy, required this.onTwist, required this.onCheck});
+
+  final bool checking;
+  final bool busy;
+  final VoidCallback? onTwist;
+  final ValueChanged<bool> onCheck;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            if (checking)
+              InputChip(
+                key: const Key('tutor-checking'),
+                avatar: const Icon(Icons.fact_check_rounded, size: 18),
+                label: Text(tr('Checking your working')),
+                onDeleted: () => onCheck(false),
+              )
+            else ...[
+              ActionChip(
+                key: const Key('tutor-twist'),
+                avatar: const Icon(Icons.shuffle_rounded, size: 18),
+                label: Text(tr('Twist this question')),
+                onPressed: onTwist,
+              ),
+              const SizedBox(width: 8),
+              ActionChip(
+                key: const Key('tutor-check'),
+                avatar: const Icon(Icons.fact_check_outlined, size: 18),
+                label: Text(tr('Check my working')),
+                onPressed: busy ? null : () => onCheck(true),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }
