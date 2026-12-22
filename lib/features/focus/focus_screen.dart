@@ -20,8 +20,11 @@ String mmss(Duration d) {
 }
 
 /// "1 h 05 min" / "45 min".
-String fmtMinutes(int m) =>
-    m >= 60 ? tr('{h} h {m} min', {'h': m ~/ 60, 'm': (m % 60).toString().padLeft(2, '0')}) : tr('{m} min', {'m': m});
+String fmtMinutes(int m) => m < 60
+    ? tr('{m} min', {'m': m})
+    : m % 60 == 0
+    ? tr('{h} h', {'h': m ~/ 60})
+    : tr('{h} h {m} min', {'h': m ~/ 60, 'm': (m % 60).toString().padLeft(2, '0')});
 
 /// `/focus`: the study timer (OUTSTAGRAM_TODO S1-S3) with today's stats and the way to the leaderboards.
 class FocusScreen extends ConsumerStatefulWidget {
@@ -248,7 +251,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> with WidgetsBindingOb
                     child: FilledButton.icon(
                       key: const Key('focus-pause'),
                       icon: Icon(st.paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
-                      label: Text(st.paused ? tr('Resume') : tr('Pause')),
+                      label: FittedBox(child: Text(st.paused ? tr('Resume') : tr('Pause'), maxLines: 1)),
                       onPressed: st.paused ? timer.resume : timer.pause,
                     ),
                   ),
@@ -258,7 +261,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> with WidgetsBindingOb
                       key: const Key('focus-stop'),
                       style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
                       icon: const Icon(Icons.stop_rounded),
-                      label: Text(tr('Stop')),
+                      label: FittedBox(child: Text(tr('Stop'), maxLines: 1)),
                       onPressed: timer.stop,
                     ),
                   ),
@@ -570,19 +573,21 @@ class _FocusLeaderboardScreenState extends ConsumerState<FocusLeaderboardScreen>
                 children: [
                   _BoardList(
                     key: ValueKey('focus-$_scope'),
+                    everyone: _scope == 'everyone',
                     value: ref.watch(focusBoardProvider(_scope)),
                     onRefresh: () async => ref.invalidate(focusBoardProvider(_scope)),
                     header: tr('Focus time in the last 7 days'),
                     valueText: (r) => fmtMinutes(r.value),
-                    detailText: (r) => tr('{n} blocks', {'n': r.detail}),
+                    detailText: (r) => r.detail == 1 ? tr('1 block') : tr('{n} blocks', {'n': r.detail}),
                   ),
                   _BoardList(
                     key: ValueKey('path-$_scope'),
+                    everyone: _scope == 'everyone',
                     value: ref.watch(pathBoardProvider(_scope)),
                     onRefresh: () async => ref.invalidate(pathBoardProvider(_scope)),
                     header: tr('Students on your exam track, by stars on the learning path'),
                     valueText: (r) => tr('{n} ★', {'n': r.value}),
-                    detailText: (r) => tr('{n} chapters done', {'n': r.detail}),
+                    detailText: (r) => r.detail == 1 ? tr('1 chapter done') : tr('{n} chapters done', {'n': r.detail}),
                   ),
                 ],
               ),
@@ -602,6 +607,7 @@ class _BoardList extends StatelessWidget {
     required this.header,
     required this.valueText,
     required this.detailText,
+    this.everyone = false,
   });
 
   final AsyncValue<Board> value;
@@ -609,6 +615,7 @@ class _BoardList extends StatelessWidget {
   final String header;
   final String Function(BoardRow) valueText;
   final String Function(BoardRow) detailText;
+  final bool everyone;
 
   @override
   Widget build(BuildContext context) {
@@ -642,7 +649,9 @@ class _BoardList extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Text(
-                  tr('Nobody else here yet. Follow friends or switch to Everyone.'),
+                  everyone
+                      ? tr('Nobody else on this board yet.')
+                      : tr('Nobody else here yet. Follow friends to compare.'),
                   textAlign: TextAlign.center,
                 ),
               ),
