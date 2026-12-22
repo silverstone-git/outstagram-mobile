@@ -222,3 +222,21 @@ prod and staging.
 - `GET /me/podcasts/topics?days=90` → `{days, topics: [{topic, missed}]}` (most missed first, max 50).
 - Tutor `POST /exam-attempts/{id}/chat[/stream]` takes `mode: "coach"` ("Why not my answer?"): the tutor breaks the
   picked option with a counterexample, limiting case or unit check. Same quota and tools as a normal question.
+
+## Tutor modes, study timer, AI recap extras (2026-12-22, outstagram#126-#129)
+- Tutor `mode` also takes `"twist"` (a sibling question to try; the answer is held back until the student replies)
+  and `"check"` (the message is the student's own working, one step per line; the tutor names the first wrong
+  step). App: chips above the composer (`TutorModeChips`).
+- `POST /me/focus {sessions: [{kind: focus|break, minutes (focus ≤ 180, break ≤ 600), started_at (UTC ISO, ≤ 30
+  days back, not future), client_id (8-64 hex), label? ≤ 60}]}` → `{saved, skipped, stats}`; repeated
+  client_ids are skipped; 422 on a bad block. `GET /me/focus?days=1..90` → `{days: [{day, focus_minutes,
+  break_minutes, sessions}], today, week, streak_days, recent: [≤ 20 blocks with id], private}` (days in the
+  user's streak time zone). `DELETE /me/focus/{id}`.
+- `GET /leaderboard/focus?scope=following|everyone` → `{scope, days: 7, rows: [{rank, username, fullname,
+  avatar_url, is_you, focus_minutes, sessions}], you, private}`; a day counts at most 16 h; top 50.
+  `GET /leaderboard/path?scope=&track=` → same shape with `stars, done` and `track` (default: the viewer's
+  exam_track, none = pg_physics). Pref `stats_private: true` (PATCH /me/preferences) hides you from both
+  boards; blocked users never appear.
+- `POST /me/podcasts/weekly` on Pro/Contributor: topic segments may end with a part `{kind: "insight", text}`
+  (insight + shortcut + what-if, light model, numbers checked against the sources); the row's `model` is then
+  `"light"`. Free stays `"template"`.

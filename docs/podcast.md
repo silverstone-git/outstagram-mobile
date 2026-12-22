@@ -365,8 +365,8 @@ monthly schedule later):
     answers -> 12 questions, 1,737 words, ~10.2 min, no markup left. Templates exist for en, hi-Latn, hi; other
     languages fall back to all-English for now.
     **Server open:** template catalog for bn/ml/ta/te (light model, like UI strings); Devanagari speech text for
-    hi-Latn (today `speech_script: "Latn"`, the phone reads it with hi-IN); the light/heavy builders (§2b) with
-    the number-grounding validator; by-ear check of speakmath psi/phi/single "a".
+    hi-Latn (today `speech_script: "Latn"`, the phone reads it with hi-IN); the heavy builder (§2b; the light one is DONE 2026-12-22, outstagram#129: one call per recap adds an
+    `insight` part per topic, numbers not in the sources are dropped, Pro + Contributor, custom podcasts not yet); by-ear check of speakmath psi/phi/single "a".
   - mobile: synthesis with chunking + timeouts, two-voice alternation, music interludes, chapters with lock-screen
     previous/next, library, player, read-along, the .txt fallback, and the Dart speak_math port.
   - Phone QA (one action per screenshot) on prod, using the QA account with a seeded week of answers.
