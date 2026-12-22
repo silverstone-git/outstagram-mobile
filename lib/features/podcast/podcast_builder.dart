@@ -16,6 +16,31 @@ import 'podcast_models.dart';
 import 'wav.dart';
 
 const _platform = MethodChannel('outstagram/platform');
+const _audio = MethodChannel('outstagram/audio');
+
+/// AAC bitrate for chapters (speech + music, mono): ~0.47 MB per minute instead of ~2.8 MB of WAV.
+const aacBitrate = 64000;
+
+/// WAV -> .m4a next to it (android AudioEncoder.kt, podcast.md P3). Returns the file to keep: the .m4a when it
+/// encoded and is non-empty (the WAV is then deleted), else the WAV itself. Never throws.
+Future<String> compressChapter(String wav, {MethodChannel channel = _audio}) async {
+  final out = wav.replaceFirst(RegExp(r'\.wav$'), '.m4a');
+  if (out == wav) return wav;
+  try {
+    await channel
+        .invokeMethod<String>('toAac', {'path': wav, 'out': out, 'bitrate': aacBitrate})
+        .timeout(const Duration(seconds: 90));
+    final f = File(out);
+    if (f.existsSync() && f.lengthSync() > 1024) {
+      File(wav).deleteSync();
+      return out;
+    }
+  } catch (_) {}
+  try {
+    File(out).deleteSync();
+  } catch (_) {}
+  return wav;
+}
 
 /// The phone has no usable offline voice for the language (→ the .txt, podcast.md §5b).
 class NoVoiceException implements Exception {
@@ -311,8 +336,9 @@ class PodcastBuilder {
           music,
           speechAt,
         );
-        final file = '${dir.path}/ch_${i.toString().padLeft(2, '0')}.wav';
-        await File(file).writeAsBytes(writeWav(samples), flush: true);
+        final wav = '${dir.path}/ch_${i.toString().padLeft(2, '0')}.wav';
+        await File(wav).writeAsBytes(writeWav(samples), flush: true);
+        final file = Platform.isAndroid ? await compressChapter(wav) : wav;
         chapters.add(
           EpisodeChapter(
             title: plan.title,
