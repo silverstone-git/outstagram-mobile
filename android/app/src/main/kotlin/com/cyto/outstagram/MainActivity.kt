@@ -1,6 +1,10 @@
 package com.cyto.outstagram
 
 import android.content.ContentValues
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.os.Parcelable
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -19,6 +23,56 @@ import io.flutter.plugin.common.MethodChannel
 // AudioServiceActivity (a FlutterActivity with a cached engine) is what just_audio_background needs for the
 // podcast player's media session (docs/podcast-p0.md "Manifest").
 class MainActivity : AudioServiceActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        dropUnreadableShares(intent)
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        dropUnreadableShares(intent)
+        super.onNewIntent(intent)
+    }
+
+    /**
+     * receive_sharing_intent reads shared files (MediaMetadataRetriever, file paths) without a try/catch, so a
+     * share we can't open (revoked permission, deleted file, bad URI) crashed the app at launch (phone QA
+     * 2026-12-22). Keep only the streams we can actually open; the rest of the share (text) still goes through.
+     */
+    private fun dropUnreadableShares(intent: Intent?) {
+        if (intent == null || !intent.hasExtra(Intent.EXTRA_STREAM)) return
+        when (intent.action) {
+            Intent.ACTION_SEND -> if (!canOpen(stream(intent))) intent.removeExtra(Intent.EXTRA_STREAM)
+            Intent.ACTION_SEND_MULTIPLE -> {
+                val all = streams(intent)
+                val good = ArrayList<Uri>(all.filter { canOpen(it) })
+                if (good.size != all.size) {
+                    if (good.isEmpty()) intent.removeExtra(Intent.EXTRA_STREAM)
+                    else intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, good)
+                }
+            }
+        }
+    }
+
+    private fun canOpen(uri: Uri?): Boolean = uri != null && try {
+        contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
+    } catch (e: Exception) {
+        false
+    }
+
+    @Suppress("DEPRECATION")
+    private fun stream(intent: Intent): Uri? = try {
+        intent.getParcelableExtra<Parcelable>(Intent.EXTRA_STREAM) as? Uri
+    } catch (e: Exception) {
+        null
+    }
+
+    @Suppress("DEPRECATION")
+    private fun streams(intent: Intent): List<Uri> = try {
+        intent.getParcelableArrayListExtra<Parcelable>(Intent.EXTRA_STREAM)?.filterIsInstance<Uri>() ?: emptyList()
+    } catch (e: Exception) {
+        emptyList()
+    }
+
     @UnstableApi
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
