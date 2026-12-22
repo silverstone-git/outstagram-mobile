@@ -1069,7 +1069,7 @@ class _StreamDotState extends State<StreamDot> with SingleTickerProviderStateMix
 
 /// "Twist this question" (M6) and "Check my working" (M4) above the composer.
 class TutorModeChips extends StatelessWidget {
-  const TutorModeChips({required this.checking, required this.busy, required this.onTwist, required this.onCheck});
+  const TutorModeChips({super.key, required this.checking, required this.busy, required this.onTwist, required this.onCheck});
 
   final bool checking;
   final bool busy;
