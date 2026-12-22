@@ -3,12 +3,15 @@ import 'package:outstagram/core/l10n/tr.dart';
 /// The exam a student prepares for. Topic groups on the server are named `<track id>_<subject>`
 /// (e.g. `neet_ug_biology`); the choice is synced as the `exam_track` preference.
 class ExamTrack {
-  const ExamTrack(this.id, {this.subjects = const [], this.school = true, this.kidCopy, this.soon = false});
+  const ExamTrack(this.id, {this.subjects = const [], this.school = true, this.kidCopy, this.soon = false, this.hidden = false});
 
   final String id;
 
   /// Listed but can't be picked yet (UPSC until its past papers are live; user decision 2026-12-22).
   final bool soon;
+
+  /// Not listed at all (Classes 6-9 until opening to under-14s is decided).
+  final bool hidden;
 
   /// Topic groups for quick practice, one per subject. Empty for PG physics, which has its own lists.
   final List<String> subjects;
@@ -29,6 +32,10 @@ class ExamTrack {
     'cbse_board_exam_12' => tr('CBSE Class 12'),
     'cbse_board_exam_10' => tr('CBSE Class 10'),
     'upsc_cse' => tr('UPSC CSE'),
+    'school_class_9' => tr('Class 9'),
+    'school_class_8' => tr('Class 8'),
+    'school_class_7' => tr('Class 7'),
+    'school_class_6' => tr('Class 6'),
     _ => tr('PG Physics'),
   };
 
@@ -38,6 +45,7 @@ class ExamTrack {
     'cuet_ug' => tr('Class 12 · science, maths, humanities and commerce'),
     'cbse_board_exam_12' || 'cbse_board_exam_10' => tr('Board exam practice'),
     'upsc_cse' => tr('Civil Services Prelims · GS Paper I'),
+    'school_class_9' || 'school_class_8' || 'school_class_7' || 'school_class_6' => tr('Science, Maths and Social Science'),
     _ => tr('GATE · CSIR NET · TIFR · JEST'),
   };
 
@@ -111,6 +119,20 @@ final examTracks = <ExamTrack>[
         'upsc_cse_$s',
     ],
   ),
+  for (final c in const [9, 8, 7, 6])
+    ExamTrack(
+      'school_class_$c',
+      hidden: true,
+      subjects: [
+        for (final s in const ['science', 'maths', 'social_science']) 'school_class_${c}_$s',
+      ],
+    ),
+];
+
+/// The tracks a student can see in a picker.
+final listedTracks = [
+  for (final t in examTracks)
+    if (!t.hidden) t,
 ];
 
 /// Past-paper exam codes (`pyqpaper.exam`) of each track; PG physics shows every exam no other track claims.

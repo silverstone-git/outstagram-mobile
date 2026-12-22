@@ -153,7 +153,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
             child: ListView(
               key: const Key('welcome-tracks'),
               children: [
-                for (final t in [...examTracks.where((t) => t.school), ...examTracks.where((t) => !t.school)])
+                for (final t in [...listedTracks.where((t) => t.school), ...listedTracks.where((t) => !t.school)])
                   RadioListTile<String>(
                     key: Key('welcome-track-${t.id}'),
                     value: t.id,
