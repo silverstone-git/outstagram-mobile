@@ -25,6 +25,12 @@ class AuthRepository {
     }
   }
 
+  /// `date_of_birth`: only for a new account (the server refuses to create one for under-18s or without it).
+  static Map<String, dynamic> _withDob(DateTime? dob, Map<String, dynamic> body) => {
+    ...body,
+    'date_of_birth': ?dob?.toIso8601String().substring(0, 10),
+  };
+
   Future<Session> _session(Future<Response<dynamic>> req) =>
       _call(() async => Session.fromAuthResponse((await req).data as Map<String, dynamic>));
 
@@ -58,14 +64,14 @@ class AuthRepository {
   );
 
   /// Native: Google ID token -> POST /auth/google.
-  Future<Session> googleNative() async {
+  Future<Session> googleNative([DateTime? dob]) async {
     final idToken = await GoogleAuth.idToken();
-    return _session(_dio.post('/auth/google', data: {'id_token': idToken, 'nonce': GoogleAuth.rawNonce}));
+    return _session(_dio.post('/auth/google', data: _withDob(dob, {'id_token': idToken, 'nonce': GoogleAuth.rawNonce})));
   }
 
   /// Fallback: the web's Supabase PKCE flow in a Custom Tab, back via `<scheme>://auth-callback`.
   /// Needs that callback URL in the Supabase project's Auth redirect allow-list.
-  Future<Session> googleBrowser() async {
+  Future<Session> googleBrowser([DateTime? dob]) async {
     final providers = await _call(() => _dio.get('/auth/providers'));
     final supabaseUrl = (providers.data as Map)['supabase_url'] as String?;
     if (supabaseUrl == null) throw ApiException(tr('Google sign-in is not available right now'));
@@ -95,7 +101,7 @@ class AuthRepository {
     if (error != null) throw ApiException(error);
     final code = params['code'];
     if (code == null) throw ApiException(tr('Sign-in did not complete, please try again'));
-    return _session(_dio.post('/auth/supabase', data: {'auth_code': code, 'code_verifier': verifier}));
+    return _session(_dio.post('/auth/supabase', data: _withDob(dob, {'auth_code': code, 'code_verifier': verifier})));
   }
 
   // --- emailed 6-digit codes (outsie asks Supabase to send and check them) ---
@@ -113,15 +119,18 @@ class AuthRepository {
   Future<void> emailStart(String email) => _call(() => _dio.post('/auth/email/start', data: {'email': email}));
 
   /// Signs in (or creates an account for a new address). `created` is true for a new account.
-  Future<(Session, bool)> emailVerify(String email, String code) => _call(() async {
+  Future<(Session, bool)> emailVerify(String email, String code, [DateTime? dob]) => _call(() async {
     final d =
-        (await _dio.post('/auth/email/verify', data: {'email': email, 'code': code})).data as Map<String, dynamic>;
+        (await _dio.post('/auth/email/verify', data: _withDob(dob, {'email': email, 'code': code}))).data
+            as Map<String, dynamic>;
     return (Session.fromAuthResponse(d), d['created'] == true);
   });
 
   /// Magic link from the code email (`…/signin/?h=<token hash>`, opened here via App Links).
-  Future<EmailLinkResult> emailLink(String tokenHash) => _call(() async {
-    final d = (await _dio.post('/auth/email/link', data: {'token_hash': tokenHash})).data as Map<String, dynamic>;
+  Future<EmailLinkResult> emailLink(String tokenHash, [DateTime? dob]) => _call(() async {
+    final d =
+        (await _dio.post('/auth/email/link', data: _withDob(dob, {'token_hash': tokenHash}))).data
+            as Map<String, dynamic>;
     return EmailLinkResult(
       session: d['access_token'] != null ? Session.fromAuthResponse(d) : null,
       resetToken: d['next'] == 'password' ? d['reset_token'] as String? : null,

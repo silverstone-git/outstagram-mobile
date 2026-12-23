@@ -79,11 +79,11 @@ void offerMakeDefault(BuildContext context, WidgetRef ref, LangSurface surface, 
 /// The amber "AI-translated" pill on translations of official papers. Tap → what "lost in translation" means,
 /// in the reader's language, with "Show original" and "Report translation".
 class AiTranslatedBadge extends ConsumerWidget {
-  const AiTranslatedBadge({super.key, required this.lang, required this.onShowOriginal, required this.onReport});
+  const AiTranslatedBadge({super.key, required this.lang, required this.onShowOriginal, this.onReport});
 
   final String lang;
   final VoidCallback onShowOriginal;
-  final VoidCallback onReport;
+  final VoidCallback? onReport;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -122,14 +122,16 @@ class AiTranslatedBadge extends ConsumerWidget {
                   },
                   child: Text(d['show_original']!),
                 ),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    onReport();
-                  },
-                  child: Text(d['report']!),
-                ),
+                if (onReport != null) ...[
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      onReport!();
+                    },
+                    child: Text(d['report']!),
+                  ),
+                ],
               ],
             ),
           ),

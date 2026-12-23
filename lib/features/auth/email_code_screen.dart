@@ -6,6 +6,7 @@ import '../../core/auth/auth_controller.dart';
 import '../../core/net/api_error.dart';
 import '../../core/ui/code_field.dart';
 import '../../core/ui/feedback.dart';
+import '../account/birth_date.dart';
 import 'package:outstagram/core/l10n/tr.dart';
 
 final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]{2,}$');
@@ -75,6 +76,17 @@ class _EmailCodeScreenState extends ConsumerState<EmailCodeScreen> {
     } catch (e) {
       if (!mounted) return;
       _code.clear();
+      if (e is ApiException && e.code == 'age_needed') {
+        // New here on a phone where we didn't ask: ask, then send a new code (this one is used up).
+        final dob = await askAge(context);
+        if (!mounted) return;
+        setState(() => _sent = false);
+        if (dob != null) {
+          setState(() => _busy = false);
+          await _send();
+        }
+        return;
+      }
       setState(() => _wrong = true);
       HapticFeedback.heavyImpact();
       showError(context, e);

@@ -2,20 +2,84 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/auth/auth_controller.dart';
+import '../../core/auth/study_only.dart';
 import '../../core/l10n/tr.dart';
+import '../../core/net/api_client.dart';
+import '../../core/net/api_error.dart';
 import '../../core/ui/feedback.dart';
 import 'account_api.dart';
 
 /// "When were you born?" for accounts whose age the server doesn't know. Can be put off; asked again next launch.
-Future<void> showBirthDateSheet(BuildContext context) => showModalBottomSheet<void>(
+/// Under 18, the account is deleted (after a warning) and they keep studying without one.
+Future<void> showBirthDateSheet(BuildContext context) => _open(context, account: true);
+
+/// Signed out, before anything that can create an account. Returns an adult's birth date; null when put off, or
+/// under 18 (then the app has already switched to studying without an account).
+Future<DateTime?> askAge(BuildContext context) => _open(context, account: false);
+
+/// Runs a sign-in that may create an account: asks the age first when this phone hasn't been signed in before, and
+/// again if the server says the account is new. False when the age wasn't given.
+Future<bool> withAge(BuildContext context, WidgetRef ref, Future<void> Function() signIn) async {
+  if (await ref.read(studyOnlyProvider.notifier).mustAskAge()) {
+    if (!context.mounted || await askAge(context) == null) return false;
+  }
+  try {
+    await signIn();
+    return true;
+  } on ApiException catch (e) {
+    if (e.code != 'age_needed' || !context.mounted || await askAge(context) == null) rethrow;
+    await signIn();
+    return true;
+  }
+}
+
+Future<DateTime?> _open(BuildContext context, {required bool account}) => showModalBottomSheet<DateTime>(
   context: context,
   isScrollControlled: true,
   showDragHandle: true,
-  builder: (_) => const _BirthDateSheet(),
+  builder: (_) => _BirthDateSheet(account: account),
 );
 
+/// What under-18s get and why, in short.
+class UnderAgeNote extends StatelessWidget {
+  const UnderAgeNote({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      key: const Key('birth-date-note'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(12)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('Under 18?'), style: const TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text(
+            tr(
+              "You can study here without an account: practice, mock tests, past papers and notes, also offline. We don't ask for your name or save your answers, so the AI tutor, streaks, posts and groups are off.",
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            tr(
+              "Why: Section 9 of India's Digital Personal Data Protection (DPDP) Act, 2023 protects the data of under-18s.",
+            ),
+            style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _BirthDateSheet extends ConsumerStatefulWidget {
-  const _BirthDateSheet();
+  const _BirthDateSheet({required this.account});
+
+  /// Asking a signed-in account (saves the date, or deletes the account) rather than someone signed out.
+  final bool account;
 
   @override
   ConsumerState<_BirthDateSheet> createState() => _BirthDateSheetState();
@@ -24,6 +88,7 @@ class _BirthDateSheet extends ConsumerStatefulWidget {
 class _BirthDateSheetState extends ConsumerState<_BirthDateSheet> {
   DateTime? _date;
   bool _busy = false;
+  bool _under = false; // the second step, before anything is saved or deleted
 
   Future<void> _pick() async {
     final now = DateTime.now();
@@ -38,11 +103,10 @@ class _BirthDateSheetState extends ConsumerState<_BirthDateSheet> {
     if (d != null && mounted) setState(() => _date = d);
   }
 
-  Future<void> _save() async {
+  Future<void> _run(Future<void> Function() f) async {
     setState(() => _busy = true);
     try {
-      await ref.read(accountApiProvider).setBirthDate(_date!);
-      if (mounted) Navigator.pop(context);
+      await f();
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -50,144 +114,125 @@ class _BirthDateSheetState extends ConsumerState<_BirthDateSheet> {
     }
   }
 
+  void _next() {
+    final date = _date!;
+    if (!isAdult(date)) return setState(() => _under = true); // the date stays on this phone
+    _run(() async {
+      if (widget.account) {
+        await ref.read(accountApiProvider).setBirthDate(date);
+      } else {
+        ref.read(studyOnlyProvider.notifier).adultDob = date;
+      }
+      if (mounted) Navigator.pop(context, date);
+    });
+  }
+
+  Future<void> _study() => _run(() async {
+    final study = ref.read(studyOnlyProvider.notifier);
+    if (widget.account) {
+      final auth = ref.read(authControllerProvider.notifier);
+      final name = auth.current?.user.username;
+      if (name != null) await ref.read(apiProvider).post<dynamic>('/me/delete', data: {'confirm_username': name});
+      if (mounted) Navigator.pop(context); // before the router leaves this screen
+      await auth.signOut();
+      await study.enter(_date!);
+    } else {
+      Navigator.pop(context);
+      await study.enter(_date!);
+    }
+  });
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final name = widget.account ? ref.watch(authControllerProvider).value?.user.username : null;
+    const title = TextStyle(fontSize: 20, fontWeight: FontWeight.w800);
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(
           key: const Key('birth-date-sheet'),
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(tr('When were you born?'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 6),
-            Text(
-              tr(
-                'We use it to show you the right features. Check it before you save: you can only set it once. Other people never see it.',
-              ),
-              style: TextStyle(color: cs.onSurfaceVariant),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              key: const Key('birth-date-note'),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: cs.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                tr(
-                  'Under 18? Posts, groups, following and other social features will be off for now. Everything for studying works: practice, notes, the AI tutor and streaks.',
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              key: const Key('birth-date-pick'),
-              onPressed: _busy ? null : _pick,
-              icon: const Icon(Icons.cake_outlined),
-              label: Text(_date == null ? tr('Pick your date of birth') : DateFormat.yMMMd().format(_date!)),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: Text(tr('Not now'))),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton(
-                    key: const Key('birth-date-save'),
-                    onPressed: _busy || _date == null ? null : _save,
-                    child: Text(tr('Save')),
+          children: _under
+              ? [
+                  Text(tr('You can study without an account'), style: title),
+                  const SizedBox(height: 6),
+                  Text(
+                    tr("Your birth date and your results stay on this phone. We don't save them."),
+                    style: TextStyle(color: cs.onSurfaceVariant),
                   ),
-                ),
-              ],
-            ),
-          ],
+                  if (widget.account) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      key: const Key('under-18-delete'),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: cs.error.withValues(alpha: 0.08),
+                        border: Border.all(color: cs.error.withValues(alpha: 0.5)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        tr(
+                          "Accounts are for people aged 18 or over, so @{name} will be deleted with everything in it: exam attempts, tutor chats, streaks and posts. This can't be undone.",
+                          {'name': name ?? ''},
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    key: const Key('under-18-go'),
+                    style: widget.account
+                        ? FilledButton.styleFrom(backgroundColor: cs.error, foregroundColor: cs.onError)
+                        : null,
+                    onPressed: _busy ? null : _study,
+                    child: Text(widget.account ? tr('Delete my account and keep studying') : tr('Start studying')),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: _busy ? null : () => setState(() => _under = false),
+                    child: Text(tr('Change the date')),
+                  ),
+                ]
+              : [
+                  Text(tr('When were you born?'), style: title),
+                  const SizedBox(height: 6),
+                  Text(
+                    tr('You need to be 18 or over to have an account. Other people never see your birth date.'),
+                    style: TextStyle(color: cs.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 12),
+                  const UnderAgeNote(),
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    key: const Key('birth-date-pick'),
+                    onPressed: _busy ? null : _pick,
+                    icon: const Icon(Icons.cake_outlined),
+                    label: Text(_date == null ? tr('Pick your date of birth') : DateFormat.yMMMd().format(_date!)),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: Text(tr('Not now'))),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton(
+                          key: const Key('birth-date-save'),
+                          onPressed: _busy || _date == null ? null : _next,
+                          child: Text(tr('Continue')),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
         ),
       ),
     );
   }
 }
 
-/// Under 18: email a parent the page that says what we store, and show their answer.
-class _AskParent extends ConsumerStatefulWidget {
-  const _AskParent();
-
-  @override
-  ConsumerState<_AskParent> createState() => _AskParentState();
-}
-
-class _AskParentState extends ConsumerState<_AskParent> {
-  final _email = TextEditingController();
-  bool _open = false, _busy = false;
-
-  @override
-  void dispose() {
-    _email.dispose();
-    super.dispose();
-  }
-
-  Future<void> _send() async {
-    if (_email.text.trim().isEmpty) return;
-    setState(() => _busy = true);
-    try {
-      await ref.read(accountApiProvider).askParent(_email.text);
-      if (!mounted) return;
-      _email.clear();
-      setState(() => _open = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Sent! Ask them to check their email.'))));
-    } catch (e) {
-      if (mounted) showError(context, e);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final state = ref.watch(parentConsentProvider).value;
-    if (state == null) return const SizedBox.shrink();
-    final muted = TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant);
-    final approved = state.status == 'approved', waiting = state.status == 'pending';
-    return Column(
-      key: const Key('ask-parent'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Divider(height: 24),
-        Text(
-          approved
-              ? tr('Your parent or guardian said yes.')
-              : waiting
-              ? tr('We sent an email to {email}. Waiting for their answer.', {'email': state.email ?? ''})
-              : tr("Let a parent or guardian know that you study here. We'll email them a page that explains what we store."),
-          style: muted,
-        ),
-        if (!approved) const SizedBox(height: 8),
-        if (!approved && _open) ...[
-          TextField(
-            key: const Key('parent-email'),
-            controller: _email,
-            keyboardType: TextInputType.emailAddress,
-            autocorrect: false,
-            decoration: InputDecoration(labelText: tr("Parent's or guardian's email")),
-            onSubmitted: (_) => _busy ? null : _send(),
-          ),
-          const SizedBox(height: 8),
-          FilledButton(key: const Key('parent-send'), onPressed: _busy ? null : _send, child: Text(tr('Send'))),
-        ] else if (!approved)
-          OutlinedButton(
-            key: const Key('parent-open'),
-            onPressed: () => setState(() => _open = true),
-            child: Text(waiting ? tr('Send again') : tr('Tell a parent')),
-          ),
-      ],
-    );
-  }
-}
-
-/// On your profile while social features are off: why, and what still works.
+/// On your profile, in place of posts and groups, while we don't know the age.
 class StudyOnlyCard extends ConsumerWidget {
   const StudyOnlyCard({super.key});
 
@@ -195,7 +240,6 @@ class StudyOnlyCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(meProvider).value;
     if (me == null || me.social) return const SizedBox.shrink();
-    final ask = me.socialOffReason == 'age_needed';
     final cs = Theme.of(context).colorScheme;
     return Card(
       key: const Key('study-only'),
@@ -211,31 +255,75 @@ class StudyOnlyCard extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    ask ? tr('Tell us your date of birth') : tr('Your account is all about studying'),
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
+                  Text(tr('Tell us your date of birth'), style: const TextStyle(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 4),
                   Text(
-                    ask
-                        ? tr('Then we can show you the right features. Practice, notes and the AI tutor already work.')
-                        : tr(
-                            'Practice, notes, the AI tutor and streaks are all yours. Posts, groups and following open when you turn 18.',
-                          ),
+                    tr('Then we can show you the right features. Practice, notes and the AI tutor already work.'),
                     style: TextStyle(color: cs.onSurfaceVariant),
                   ),
-                  if (!ask) const _AskParent(),
-                  if (ask) ...[
-                    const SizedBox(height: 8),
-                    FilledButton(
-                      key: const Key('study-only-add'),
-                      onPressed: () => showBirthDateSheet(context),
-                      child: Text(tr('Add date of birth')),
-                    ),
-                  ],
+                  const SizedBox(height: 8),
+                  FilledButton(
+                    key: const Key('study-only-add'),
+                    onPressed: () => showBirthDateSheet(context),
+                    child: Text(tr('Add date of birth')),
+                  ),
                 ],
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// On `/study`: what this mode is, why, and the way out for an adult using the same phone.
+class NoAccountCard extends ConsumerStatefulWidget {
+  const NoAccountCard({super.key});
+
+  @override
+  ConsumerState<NoAccountCard> createState() => _NoAccountCardState();
+}
+
+class _NoAccountCardState extends ConsumerState<NoAccountCard> {
+  bool _why = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Card(
+      key: const Key('no-account'),
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.verified_user_outlined, size: 20, color: cs.primary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    tr("You're studying without an account. Your results stay on this phone."),
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ),
+                TextButton(
+                  key: const Key('no-account-why'),
+                  onPressed: () => setState(() => _why = !_why),
+                  child: Text(_why ? tr('Hide') : tr('Why?')),
+                ),
+              ],
+            ),
+            if (_why) ...[
+              const Padding(padding: EdgeInsets.fromLTRB(0, 4, 8, 0), child: UnderAgeNote()),
+              TextButton(
+                key: const Key('no-account-sign-in'),
+                onPressed: () => ref.read(studyOnlyProvider.notifier).leave(), // the router goes to sign-in
+                child: Text(tr('Someone aged 18 or over? Sign in')),
+              ),
+            ],
           ],
         ),
       ),

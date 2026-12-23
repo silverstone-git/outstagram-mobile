@@ -7,6 +7,7 @@ import 'auth_repository.dart';
 import 'google_auth.dart';
 import 'session.dart';
 import 'session_store.dart';
+import 'study_only.dart';
 
 final sessionStoreProvider = Provider<SessionStore>((ref) => SessionStore());
 
@@ -44,10 +45,20 @@ class AuthController extends AsyncNotifier<Session?> {
   }
 
   @override
-  Future<Session?> build() => ref.read(sessionStoreProvider).read();
+  Future<Session?> build() async {
+    final study = ref.read(studyOnlyProvider.notifier);
+    final s = await ref.read(sessionStoreProvider).read();
+    await study.load(); // before the router's first decision
+    if (s != null && StudyOnly.active) await study.leave();
+    return s;
+  }
+
+  /// The birth date an adult gave before this sign-in, sent along in case it creates their account.
+  DateTime? get _dob => ref.read(studyOnlyProvider.notifier).adultDob;
 
   Future<void> _set(Session s) async {
     await _store.write(s);
+    await ref.read(studyOnlyProvider.notifier).signedIn();
     state = AsyncData(s);
   }
 
@@ -77,13 +88,13 @@ class AuthController extends AsyncNotifier<Session?> {
   Future<void> sendEmailCode(String email) => _repo.emailStart(email.trim().toLowerCase());
 
   Future<void> signInWithEmailCode(String email, String code) async {
-    final (s, _) = await _repo.emailVerify(email.trim().toLowerCase(), code);
+    final (s, _) = await _repo.emailVerify(email.trim().toLowerCase(), code, _dob);
     await _set(s);
   }
 
   /// Magic link: signs in when the link does (whoever was signed in before), returns what happened.
   Future<EmailLinkResult> signInWithEmailLink(String tokenHash) async {
-    final r = await _repo.emailLink(tokenHash);
+    final r = await _repo.emailLink(tokenHash, _dob);
     if (r.session != null) await _set(r.session!);
     return r;
   }
@@ -101,14 +112,14 @@ class AuthController extends AsyncNotifier<Session?> {
   Future<void> signInWithGoogle() async {
     Session s;
     try {
-      s = await _repo.googleNative();
+      s = await _repo.googleNative(_dob);
     } on UnsupportedError {
-      s = await _repo.googleBrowser();
+      s = await _repo.googleBrowser(_dob);
     }
     await _set(s);
   }
 
-  Future<void> signInWithGoogleInBrowser() async => _set(await _repo.googleBrowser());
+  Future<void> signInWithGoogleInBrowser() async => _set(await _repo.googleBrowser(_dob));
 
   /// Single-flight refresh shared by every request that finds the token stale.
   /// Returns the new session, or null when the user must sign in again.

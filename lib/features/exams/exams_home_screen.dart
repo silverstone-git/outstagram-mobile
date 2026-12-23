@@ -7,7 +7,10 @@ import 'package:intl/intl.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/auth/study_only.dart';
+import '../../core/net/api_client.dart';
 import '../../core/net/api_error.dart';
+import '../../core/offline/offline_extras.dart';
 import '../../core/ui/feedback.dart';
 import 'attempt_menu.dart';
 import 'engine/engine.dart';
@@ -22,7 +25,10 @@ export 'exam_launcher.dart' show compactButton;
 import 'exam_session.dart';
 import 'learning_path.dart';
 import 'tracks.dart';
-import '../i18n/languages.dart' show prefsProvider;
+import '../account/birth_date.dart' show NoAccountCard;
+import '../i18n/language_widgets.dart' show LanguageButton;
+import '../i18n/languages.dart';
+import '../i18n/question_texts.dart' show QuestionTextStore;
 import '../account/account_api.dart' show meProvider, socialProvider;
 import '../../app/theme.dart';
 import '../schedule/schedule_api.dart';
@@ -33,6 +39,7 @@ import '../focus/focus_timer.dart' show focusTimerProvider, focusTitle;
 /// Attempts finished offline (waiting to upload) first, then the server's first page (the saved copy offline).
 /// The newest reviews are saved on the phone in the background.
 final attemptsProvider = FutureProvider.autoDispose<List<AttemptSummary>>((ref) async {
+  if (ref.watch(studyOnlyProvider)) return PendingAttempts.instance.summaries(); // no account: only on this phone
   final api = ref.watch(examApiProvider);
   final server = await api.attempts();
   unawaited(api.keepRecentOffline(server));
@@ -102,6 +109,14 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
   final _moreAttempts = _More<AttemptSummary>();
   final _moreCommunity = _More<CommunityExam>();
   final _deleted = <String>{}; // hidden right away, before the list reloads
+
+  bool _clearTranslate = false;
+
+  @override
+  void dispose() {
+    if (_clearTranslate) OfflineExtras.translate = null;
+    super.dispose();
+  }
 
   Future<void> _deleteAttempt(ExamApi api, AttemptSummary a) async {
     setState(() => _deleted.add(a.id));
@@ -213,6 +228,16 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
   @override
   void initState() {
     super.initState();
+    if (StudyOnly.active) {
+      // The signed-in shell does this otherwise: questions saved for offline use keep their translations too.
+      OfflineExtras.translate = (ids) async {
+        final prefs = ref.read(prefsProvider.notifier);
+        for (final lang in {prefs.langFor(LangSurface.exam), prefs.langFor(LangSurface.explain)}) {
+          await QuestionTextStore.instance.prefetch(ref.read(apiProvider), ids, lang);
+        }
+      };
+      _clearTranslate = true;
+    }
     SharedPreferences.getInstance().then((p) {
       if (!mounted) return;
       setState(() {
@@ -264,6 +289,11 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
     ref.invalidate(misconceptionsProvider);
     ref.invalidate(reviewStatusProvider);
     ref.invalidate(serverPresetsProvider);
+    if (StudyOnly.active) {
+      ref.invalidate(attemptsProvider);
+      ref.invalidate(pyqPapersProvider);
+      return;
+    }
     ref.read(streakProvider.notifier).reload();
     try {
       await Future.wait([ref.refresh(attemptsProvider.future), ref.refresh(communityExamsProvider.future)]);
@@ -413,7 +443,8 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
   /// (NEET, JEE, CUET, CBSE) practise whole subjects and take the admin-made full and mini mocks.
   List<Widget> _aiPractice(ExamApi api, ColorScheme cs) {
     final track = ref.watch(examTrackProvider);
-    final signedIn = ref.watch(meProvider).value != null;
+    final guest = ref.watch(studyOnlyProvider);
+    final signedIn = guest || ref.watch(meProvider).value != null;
     if (signedIn && ref.watch(prefsProvider)['exam_track'] == null) {
       return [const SizedBox(height: 16), _TrackPicker(busy: _busy != null, onPick: _pickTrack)];
     }
@@ -496,7 +527,11 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
           hint: tr('10 questions · 15 min · no minus marks'),
         ),
         Text(
-          tr('Every question comes with a step-by-step explanation, and the AI tutor can help with any you get wrong.'),
+          guest
+              ? tr('Every question comes with a step-by-step explanation.')
+              : tr(
+                  'Every question comes with a step-by-step explanation, and the AI tutor can help with any you get wrong.',
+                ),
           style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
         ),
         const SizedBox(height: 8),
@@ -569,11 +604,102 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
     ),
   ];
 
+  /// `/study`: studying without an account (under 18). Practice, past papers, notes, offline packs and the timer.
+  Widget _noAccount(BuildContext context, ExamApi api, ColorScheme cs, ExamSession? saved) {
+    final results = (ref.watch(attemptsProvider).value ?? const <AttemptSummary>[])
+        .where((a) => !_deleted.contains(a.id))
+        .toList();
+    final lang = '${ref.watch(prefsProvider)['lang'] ?? currentUiLang}';
+    return Scaffold(
+      key: const Key('no-account-home'),
+      appBar: AppBar(
+        title: Text(tr('Study')),
+        actions: [
+          LanguageButton(
+            current: lang,
+            tooltip: tr('Language'),
+            onSelected: (code) async {
+              await ref.read(uiLangProvider.notifier).set(code);
+              await ref.read(prefsProvider.notifier).save({
+                'lang': code,
+                for (final s in LangSurface.values) s.key: null,
+              });
+            },
+          ),
+          IconButton(
+            tooltip: tr('Theme'),
+            icon: Icon(
+              Theme.of(context).brightness == Brightness.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+            ),
+            onPressed: () => ref
+                .read(themeModeProvider.notifier)
+                .set(Theme.of(context).brightness == Brightness.dark ? ThemeMode.light : ThemeMode.dark),
+          ),
+          IconButton(
+            key: const Key('no-account-offline'),
+            tooltip: tr('Offline packs'),
+            icon: const Icon(Icons.download_for_offline_outlined),
+            onPressed: () => context.push('/exams/offline'),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+          children: [
+            const NoAccountCard(),
+            const SizedBox(height: 16),
+            if (saved != null) ...[_ResumeCard(session: saved), const SizedBox(height: 16)],
+            _modePicker(),
+            if (_mode == ExamsMode.pyq) ..._pastPapers(api, cs),
+            if (_mode == ExamsMode.ai) ..._aiPractice(api, cs),
+            const SizedBox(height: 20),
+            const _StudyTimerCard(),
+            if (results.isNotEmpty) ...[
+              _Section(icon: Icons.history_rounded, title: tr('Your results'), hint: tr('only on this phone')),
+              for (final a in results)
+                ListTile(
+                  key: ValueKey('result-${a.id}'),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                  title: Text(a.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(DateFormat.yMMMd().format(a.takenAt)),
+                  trailing: Text('${fmtScore(a.score)}/${fmtScore(a.maxScore)}'),
+                  onTap: () => context.push('/exam/attempt/${a.id}'),
+                  onLongPress: () => _deleteAttempt(api, a),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _modePicker() => SegmentedButton<ExamsMode>(
+    key: const Key('exams-mode'),
+    segments: [
+      ButtonSegment(
+        value: ExamsMode.ai,
+        icon: const Icon(Icons.auto_awesome_outlined),
+        label: Text(tr('AI practice')),
+      ),
+      ButtonSegment(
+        value: ExamsMode.pyq,
+        icon: const Icon(Icons.description_outlined),
+        label: Text(tr('Past papers')),
+      ),
+    ],
+    selected: {_mode},
+    showSelectedIcon: false,
+    onSelectionChanged: (s) => _setMode(s.first),
+  );
+
   @override
   Widget build(BuildContext context) {
     final api = ref.watch(examApiProvider);
     final cs = Theme.of(context).colorScheme;
     final saved = ref.watch(savedSessionProvider).value;
+    if (ref.watch(studyOnlyProvider)) return _noAccount(context, api, cs, saved);
     return Scaffold(
       appBar: AppBar(
         title: Text(tr('Exams')),
@@ -646,24 +772,7 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
                 ),
 
               const SizedBox(height: 16),
-              SegmentedButton<ExamsMode>(
-                key: const Key('exams-mode'),
-                segments: [
-                  ButtonSegment(
-                    value: ExamsMode.ai,
-                    icon: Icon(Icons.auto_awesome_outlined),
-                    label: Text(tr('AI practice')),
-                  ),
-                  ButtonSegment(
-                    value: ExamsMode.pyq,
-                    icon: Icon(Icons.description_outlined),
-                    label: Text(tr('Past papers')),
-                  ),
-                ],
-                selected: {_mode},
-                showSelectedIcon: false,
-                onSelectionChanged: (s) => _setMode(s.first),
-              ),
+              _modePicker(),
               if (_mode == ExamsMode.pyq) ..._pastPapers(api, cs),
               if (_mode == ExamsMode.ai) ..._aiPractice(api, cs),
               ..._community(api),

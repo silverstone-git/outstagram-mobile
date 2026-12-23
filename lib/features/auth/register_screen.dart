@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/auth/auth_controller.dart';
+import '../../core/auth/study_only.dart';
 import '../../core/ui/feedback.dart';
+import '../account/birth_date.dart';
 import 'package:outstagram/core/l10n/tr.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -21,7 +23,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _bio = TextEditingController();
-  DateTime? _dob;
+  late DateTime? _dob = ref.read(studyOnlyProvider.notifier).adultDob;
   var _busy = false;
 
   @override
@@ -32,17 +34,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     super.dispose();
   }
 
+  /// Asked before this screen opens; tapping the date asks again (under 18: no account, the app switches over).
   Future<void> _pickDob() async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _dob ?? DateTime(now.year - 18),
-      firstDate: DateTime(1920),
-      lastDate: now,
-      initialEntryMode: DatePickerEntryMode.calendarOnly,
-      helpText: tr('Date of birth'),
-    );
-    if (picked != null) setState(() => _dob = picked);
+    final picked = await askAge(context);
+    if (picked != null && mounted) setState(() => _dob = picked);
   }
 
   Future<void> _submit() async {
@@ -129,10 +124,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 child: InputDecorator(
                   decoration: InputDecoration(
                     labelText: tr('Date of birth'),
-                    helperText: tr(
-                      'Under 18? Posts, groups, following and other social features will be off for now. Everything for studying works: practice, notes, the AI tutor and streaks.',
-                    ),
-                    helperMaxLines: 4,
                     errorText: field.errorText,
                     suffixIcon: const Icon(Icons.cake_outlined),
                   ),

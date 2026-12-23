@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/tutor/models.dart';
 import '../../features/tutor/tutor_api.dart';
+import '../auth/study_only.dart';
 import '../net/api_error.dart';
 import '../platform.dart';
 import 'package:outstagram/core/l10n/tr.dart';
@@ -133,7 +134,8 @@ class _EquationMenuState extends ConsumerState<_EquationMenu> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final favs = ref.watch(favoriteEquationsProvider);
+    final guest = StudyOnly.active; // no account to save it in: copy only
+    final favs = guest ? const AsyncData(<FavoriteEquation>[]) : ref.watch(favoriteEquationsProvider);
     final saved = _saved(favs.value);
     final loading = favs.isLoading && !favs.hasValue;
     return SafeArea(
@@ -177,7 +179,7 @@ class _EquationMenuState extends ConsumerState<_EquationMenu> {
                     clipBehavior: Clip.antiAlias,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      ListTile(
+                      if (!guest) ListTile(
                         enabled: !_busy && !loading,
                         leading: _busy
                             ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
@@ -185,7 +187,7 @@ class _EquationMenuState extends ConsumerState<_EquationMenu> {
                         title: Text(loading ? tr('Checking…') : saved != null ? tr('Saved · tap to remove') : tr('Save equation')),
                         onTap: () => _toggle(saved),
                       ),
-                      const Divider(height: 1),
+                      if (!guest) const Divider(height: 1),
                       ListTile(
                         leading: const Icon(Icons.copy_rounded),
                         title: Text(tr('Copy LaTeX')),

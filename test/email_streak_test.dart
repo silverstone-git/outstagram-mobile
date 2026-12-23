@@ -12,6 +12,7 @@ import 'package:outstagram/features/exams/exam_api.dart';
 import 'package:outstagram/features/streak/streak_api.dart';
 import 'package:outstagram/features/streak/streak_reminders.dart';
 import 'package:outstagram/features/streak/streak_visuals.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_test.dart' show authBody, setUpApp, session;
 
@@ -50,6 +51,8 @@ Map<String, dynamic> streakJson({
 };
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({'signed_in_before': true}));
+
   group('email codes', () {
     test('email code sign-in stores the session; reset password too', () async {
       final seen = <String, Object?>{};

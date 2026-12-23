@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/auth/study_only.dart';
 import '../../core/ui/feedback.dart';
 import '../billing/billing_api.dart' show fmtBytes;
 import 'engine/engine.dart';
@@ -101,14 +102,17 @@ class _OfflinePacksScreenState extends ConsumerState<OfflinePacksScreen> {
     final cs = Theme.of(context).colorScheme;
     final packs = ref.watch(offlinePacksProvider);
     final saved = {for (final p in packs.value ?? const <PackInfo>[]) p.subject: p};
-    final pending = ref.watch(_pendingCountProvider).value ?? 0;
+    final guest = ref.watch(studyOnlyProvider); // no account: nothing uploads, no exams made by other people
+    final pending = guest ? 0 : ref.watch(_pendingCountProvider).value ?? 0;
     final track = ref.watch(examTrackProvider);
     final lib = {for (final i in ref.watch(offlineLibraryProvider).value ?? const <SavedItem>[]) i.key: i};
     final presets = (ref.watch(serverPresetsProvider).value ?? const <ServerPreset>[])
         .where((p) => trackOfGroup(p.group)?.id == track.id)
         .toList();
     final papers = ref.watch(pyqPapersProvider).value ?? const <PyqPaper>[];
-    final community = ref.watch(communityExamsProvider).value ?? const <CommunityExam>[];
+    final community = guest
+        ? const <CommunityExam>[]
+        : ref.watch(communityExamsProvider).value ?? const <CommunityExam>[];
     final api = ref.read(examApiProvider);
     Widget item(String kind, String ref_, String title, String hint, Future<void> Function() save) {
       final key = '${kind}__$ref_';

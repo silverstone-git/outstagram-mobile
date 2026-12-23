@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
+import '../../core/auth/study_only.dart';
 import '../../core/net/json_cache.dart';
 import '../../core/net/api_client.dart';
 import '../account/account_api.dart';
@@ -89,7 +90,10 @@ class PrefsController extends Notifier<Map<String, dynamic>> {
   @override
   Map<String, dynamic> build() {
     final me = ref.watch(meProvider).value;
-    final p = Map<String, dynamic>.from(me?.prefs ?? const {});
+    final guest = ref.watch(studyOnlyProvider); // no account: kept on this phone
+    final p = Map<String, dynamic>.from(
+      me?.prefs ?? (guest ? ref.read(studyOnlyProvider.notifier).prefs : const {}),
+    );
     final theme = p['theme'];
     if (theme is String && ThemeMode.values.any((m) => m.name == theme)) {
       // the server's theme wins on sign-in / on another device's change
@@ -106,7 +110,11 @@ class PrefsController extends Notifier<Map<String, dynamic>> {
   Future<void> save(Map<String, dynamic> patch) async {
     final before = state;
     state = {...state, ...patch}..removeWhere((_, v) => v == null);
-    if (ref.read(meProvider).value == null) return; // signed out: local only
+    if (ref.read(meProvider).value == null) {
+      // signed out: local only
+      if (StudyOnly.active) await ref.read(studyOnlyProvider.notifier).savePrefs(state);
+      return;
+    }
     try {
       final r = await ref.read(apiProvider).patch<Map<String, dynamic>>('/me/preferences', data: patch);
       state = Map<String, dynamic>.from(r['prefs'] as Map? ?? state);

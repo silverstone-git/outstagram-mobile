@@ -5,8 +5,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/auth/auth_controller.dart';
 import '../../core/auth/google_auth.dart';
+import '../../core/auth/study_only.dart';
 import '../../core/config/env.dart';
 import '../../core/ui/feedback.dart';
+import '../account/birth_date.dart';
 import 'brand_mark.dart';
 import 'package:outstagram/core/l10n/tr.dart';
 
@@ -46,10 +48,23 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     }
   }
 
-  void _google() => _run(_Busy.google, () => ref.read(authControllerProvider.notifier).signInWithGoogle());
+  void _google() => _run(
+    _Busy.google,
+    () => withAge(context, ref, () => ref.read(authControllerProvider.notifier).signInWithGoogle()),
+  );
 
-  void _googleBrowser() =>
-      _run(_Busy.google, () => ref.read(authControllerProvider.notifier).signInWithGoogleInBrowser());
+  void _googleBrowser() => _run(
+    _Busy.google,
+    () => withAge(context, ref, () => ref.read(authControllerProvider.notifier).signInWithGoogleInBrowser()),
+  );
+
+  /// Emailed code: asked only on a phone nobody has signed in on. Registering: always.
+  Future<void> _askThen(String route, {bool always = false}) async {
+    final study = ref.read(studyOnlyProvider.notifier);
+    final ask = always ? study.adultDob == null : await study.mustAskAge();
+    if (!mounted || (ask && await askAge(context) == null)) return;
+    if (mounted) await context.push(route);
+  }
 
   void _passwordSignIn() {
     if (!_form.currentState!.validate()) return;
@@ -107,7 +122,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       ),
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
-                        onPressed: busy ? null : () => context.push('/sign-in/email'),
+                        onPressed: busy ? null : () => _askThen('/sign-in/email'),
                         icon: const Icon(Icons.mail_outline_rounded),
                         label: Text(tr('Continue with email')),
                       ),
@@ -183,10 +198,16 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       children: [
                         Text(tr('New here?'), style: TextStyle(color: cs.onSurfaceVariant)),
                         TextButton(
-                          onPressed: busy ? null : () => context.push('/register'),
+                          onPressed: busy ? null : () => _askThen('/register', always: true),
                           child: Text(tr('Create an account')),
                         ),
                       ],
+                    ),
+                    TextButton.icon(
+                      key: const Key('under-18'),
+                      onPressed: busy ? null : () => askAge(context),
+                      icon: const Icon(Icons.menu_book_rounded, size: 18),
+                      label: Text(tr('Under 18? Study without an account')),
                     ),
                   ],
                 ),

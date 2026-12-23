@@ -6,6 +6,7 @@ import 'rooted.dart';
 
 import '../core/auth/auth_controller.dart';
 import '../core/auth/session.dart';
+import '../core/auth/study_only.dart';
 import '../features/onboarding/welcome_screen.dart';
 import '../features/account/account_api.dart' show socialProvider;
 import '../features/account/account_screen.dart';
@@ -79,22 +80,31 @@ bool isSocialPath(String loc) {
   return const {'feed', 'create', 'search', 'u', 'p', 'groups', 'group', 'g'}.contains(first) || loc == '/focus/leaderboard';
 }
 
+/// Where studying without an account ([studyOnlyProvider]) can go; everything else opens `/study`.
+bool isStudyOnlyPath(String loc) =>
+    const {'/study', '/exam/run', '/exam/result', '/exams/offline', '/focus'}.contains(loc) ||
+    loc.startsWith('/notes/') ||
+    loc.startsWith('/exam/attempt/pending:');
+
 final routerProvider = Provider<GoRouter>((ref) {
   final auth = ValueNotifier<AsyncValue<Session?>>(const AsyncLoading());
   ref.listen(authControllerProvider, (_, next) => auth.value = next, fireImmediately: true);
   ref.onDispose(auth.dispose);
+  final study = ValueNotifier<bool>(ref.read(studyOnlyProvider));
+  ref.listen(studyOnlyProvider, (_, next) => study.value = next);
+  ref.onDispose(study.dispose);
 
   // Where a launch was heading (a launcher shortcut / deep link such as /tutor) while the session was
   // still loading or nobody was signed in; we go there once signed in instead of the feed.
   String? pending;
   void remember(GoRouterState s) {
     final loc = s.matchedLocation;
-    if (loc != '/splash' && loc != '/feed' && !_authRoutes.contains(loc)) pending = s.uri.toString();
+    if (loc != '/splash' && loc != '/feed' && loc != '/study' && !_authRoutes.contains(loc)) pending = s.uri.toString();
   }
 
   return GoRouter(
     initialLocation: '/feed',
-    refreshListenable: auth,
+    refreshListenable: Listenable.merge([auth, study]),
     redirect: (context, state) {
       // Email sign-in links work signed in or out and while the session loads; the screen signs in itself
       // (the one screen that navigates after a sign-in: it may also have to ask for a new password).
@@ -109,12 +119,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         return '/splash';
       }
       final signedIn = auth.value.value != null;
+      if (!signedIn && StudyOnly.active) return isStudyOnlyPath(Uri.decodeComponent(loc)) ? null : '/study';
       if (!signedIn) {
         if (_authRoutes.contains(loc)) return null;
         remember(state);
         return '/sign-in';
       }
-      if (_authRoutes.contains(loc) || loc == '/splash') {
+      if (_authRoutes.contains(loc) || loc == '/splash' || loc == '/study') {
         final to = ref.read(authControllerProvider.notifier).takeLanding() ?? pending ?? '/feed';
         pending = null;
         return to;
@@ -123,6 +134,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
+      GoRoute(path: '/study', builder: (_, _) => const ExamsHomeScreen()), // no account, no tabs
       GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
       GoRoute(
         path: '/sign-in',

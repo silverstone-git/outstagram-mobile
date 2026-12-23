@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth_controller.dart';
+import '../auth/study_only.dart';
 import '../config/device_tz.dart';
 import '../config/env.dart';
 import 'api_error.dart';
@@ -19,6 +20,14 @@ class AuthInterceptor extends Interceptor {
   Future<void> onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
     var s = _auth.current;
     if (s != null && s.needsRefresh) s = await _auth.refresh();
+    if (s == null && StudyOnly.active) {
+      // Under 18, no account: content comes in, nothing about them goes out (translations are looked up by question
+      // id). The screens don't try; this is the second lock.
+      options.headers.remove('X-Timezone');
+      if (options.method != 'GET' && options.path != '/i18n/questions') {
+        return handler.reject(DioException(requestOptions: options, type: DioExceptionType.cancel));
+      }
+    }
     if (s != null) options.headers['Authorization'] = 'Bearer ${s.accessToken}';
     handler.next(options);
   }
