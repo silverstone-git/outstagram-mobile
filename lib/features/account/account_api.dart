@@ -70,6 +70,17 @@ final meProvider = FutureProvider<Me?>((ref) async {
 /// Whether to show anything social. True until `GET /me` says otherwise (the server enforces it anyway).
 final socialProvider = Provider<bool>((ref) => ref.watch(meProvider).value?.social ?? true);
 
+/// Under 18: whether a parent was asked, and what they said (`none`, `pending`, `approved`, `expired`, ...).
+typedef ParentConsent = ({String status, String? email});
+
+/// Null when it isn't needed (18 or older) or can't be loaded.
+final parentConsentProvider = FutureProvider.autoDispose<ParentConsent?>((ref) async {
+  if (ref.watch(meProvider).value?.socialOffReason != 'under_18') return null;
+  final r = await ref.read(apiProvider).get<Map<String, dynamic>>('/me/parent-consent');
+  if (r['needed'] != true) return null;
+  return (status: r['status'] as String? ?? 'none', email: r['parent_email'] as String?);
+});
+
 final accountApiProvider = Provider<AccountApi>((ref) => AccountApi(ref));
 
 class AccountApi {
@@ -91,6 +102,12 @@ class AccountApi {
   Future<void> setBirthDate(DateTime date) async {
     await _api.put<dynamic>('/me/birth-date', data: {'date_of_birth': date.toIso8601String().substring(0, 10)});
     _ref.invalidate(meProvider);
+  }
+
+  /// Under 18: emails a parent the link to their page (outstagram-web /parent/).
+  Future<void> askParent(String email) async {
+    await _api.post<dynamic>('/me/parent-consent', data: {'parent_email': email.trim()});
+    _ref.invalidate(parentConsentProvider);
   }
 
   /// Emails a code to the new address (409 if another account has it).
