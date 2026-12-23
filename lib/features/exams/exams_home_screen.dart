@@ -14,7 +14,9 @@ import '../../core/offline/offline_extras.dart';
 import '../../core/ui/feedback.dart';
 import 'attempt_menu.dart';
 import 'engine/engine.dart';
+import 'equation_cards.dart';
 import 'exam_api.dart';
+import 'flashcards.dart';
 import 'offline_packs.dart' show PendingAttempts;
 import 'exam_launcher.dart';
 import '../streak/streak_api.dart';
@@ -651,6 +653,8 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
             const NoAccountCard(),
             const SizedBox(height: 16),
             if (saved != null) ...[_ResumeCard(session: saved), const SizedBox(height: 16)],
+            _ReviseCard(key: ValueKey('${results.length} ${results.firstOrNull?.id}')),
+            const SizedBox(height: 16),
             _modePicker(),
             if (_mode == ExamsMode.pyq) ..._pastPapers(api, cs),
             if (_mode == ExamsMode.ai) ..._aiPractice(api, cs),
@@ -1306,4 +1310,72 @@ class _Spinner extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2));
+}
+
+/// Studying without an account: the streak, mistake flashcards and saved equations, all from this phone.
+class _ReviseCard extends StatefulWidget {
+  const _ReviseCard({super.key});
+
+  @override
+  State<_ReviseCard> createState() => _ReviseCardState();
+}
+
+class _ReviseCardState extends State<_ReviseCard> {
+  late var _data = _load();
+
+  static Future<({int days, bool today, FlashDeck cards, EquationDeck eqs})> _load() async {
+    final s = await StudyOnly.streak();
+    return (days: s.days, today: s.today, cards: await Flashcards.instance.deck(), eqs: await EquationCards.instance.deck());
+  }
+
+  Future<void> _open(int tab) async {
+    await context.push('/exams/flashcards${tab == 1 ? '?tab=equations' : ''}');
+    if (mounted) setState(() => _data = _load());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return FutureBuilder(
+      future: _data,
+      builder: (context, snap) {
+        final d = snap.data;
+        if (d == null) return const SizedBox.shrink();
+        String hint(int total, int due, String none) =>
+            total == 0 ? none : due > 0 ? tr('{n} to revise now', {'n': due}) : tr('Nothing to revise right now');
+        return Card(
+          key: const Key('no-account-revise'),
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              ListTile(
+                leading: Icon(Icons.local_fire_department_rounded, color: d.days > 0 ? cs.primary : cs.onSurfaceVariant),
+                title: Text(tr('Study streak: {n}', {'n': d.days})),
+                subtitle: Text(d.today ? tr('Done for today. Well done!') : tr('Finish a test or revise a card today.')),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                key: const Key('no-account-flashcards'),
+                leading: Icon(Icons.style_outlined, color: cs.primary),
+                title: Text(tr('Mistake flashcards')),
+                subtitle: Text(hint(d.cards.total, d.cards.due, tr('Questions you get wrong turn into cards here.'))),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => _open(0),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                key: const Key('no-account-equations'),
+                leading: Icon(Icons.functions_rounded, color: cs.primary),
+                title: Text(tr('Saved equations')),
+                subtitle: Text(hint(d.eqs.total, d.eqs.due, tr('Press and hold an equation to save it.'))),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => _open(1),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }

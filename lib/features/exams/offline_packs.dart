@@ -13,6 +13,7 @@ import '../../core/offline/offline_extras.dart';
 import '../streak/streak_api.dart';
 import 'engine/engine.dart';
 import 'exam_api.dart';
+import 'flashcards.dart';
 import 'package:outstagram/core/l10n/tr.dart';
 
 /// Offline exam packs: a subject's question-bank topics saved on the phone, so quick practice, pop
@@ -216,6 +217,9 @@ class PendingAttempts {
 
   static String _idOf(_Pending p) => 'pending:${p.takenAt.microsecondsSinceEpoch}';
 
+  /// Their results, newest first (the flashcards of studying without an account).
+  Future<List<ExamResult>> results() async => [for (final p in (await _read()).reversed) p.result];
+
   /// Waiting attempts as history rows (newest first); their ids start with `pending:`.
   Future<List<AttemptSummary>> summaries() async => [
         for (final p in (await _read()).reversed)
@@ -248,6 +252,10 @@ class PendingAttempts {
   /// [clientId]: the id the first (failed) save used, so a save that did reach the server isn't stored twice.
   Future<void> add(String? examId, ExamResult result, double maxScore, DateTime takenAt, {String? clientId}) async {
     final all = [...await _read(), _Pending(examId, result, maxScore, takenAt, clientId ?? newAttemptClientId())];
+    if (StudyOnly.active) {
+      await StudyOnly.markStudied();
+      await Flashcards.instance.missedAgain(result);
+    }
     await _write(StudyOnly.active && all.length > _guestKeep ? all.sublist(all.length - _guestKeep) : all);
   }
 

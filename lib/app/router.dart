@@ -82,7 +82,7 @@ bool isSocialPath(String loc) {
 
 /// Where studying without an account ([studyOnlyProvider]) can go; everything else opens `/study`.
 bool isStudyOnlyPath(String loc) =>
-    const {'/study', '/exam/run', '/exam/result', '/exams/offline', '/focus'}.contains(loc) ||
+    const {'/study', '/exam/run', '/exam/result', '/exams/offline', '/exams/flashcards', '/focus'}.contains(loc) ||
     loc.startsWith('/notes/') ||
     loc.startsWith('/exam/attempt/pending:');
 
