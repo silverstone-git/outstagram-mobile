@@ -15,6 +15,7 @@ import java.io.FileOutputStream
 import java.nio.ByteOrder
 import android.os.Build
 import android.provider.MediaStore
+import android.widget.Toast
 import androidx.media3.common.util.UnstableApi
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -84,6 +85,10 @@ class MainActivity : AudioServiceActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "outstagram/platform").setMethodCallHandler { call, result ->
             when (call.method) {
                 "sdkInt" -> result.success(Build.VERSION.SDK_INT)
+                "toast" -> {
+                    Toast.makeText(applicationContext, call.arguments as String, Toast.LENGTH_LONG).show()
+                    result.success(null)
+                }
                 // Writes a file to the public Downloads folder (MediaStore, Android 10+; no permission needed).
                 "saveToDownloads" -> {
                     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {

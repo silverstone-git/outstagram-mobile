@@ -18,6 +18,14 @@ Future<void> loadAndroidSdkInt() async {
 /// Android 13 (API 33)+ confirms clipboard copies itself, so the app shouldn't add a snackbar too.
 bool get systemConfirmsCopy => Platform.isAndroid && (androidSdkInt ?? 0) >= 33;
 
+/// Android's own short message, which stays visible over the next app (a snackbar stays behind in ours).
+Future<void> showToast(String text) async {
+  if (!Platform.isAndroid) return;
+  try {
+    await _platform.invokeMethod<void>('toast', text);
+  } catch (_) {}
+}
+
 /// Writes [bytes] to the public Downloads folder (MediaStore). False where that would need a storage
 /// permission (Android 9 and older) or off Android; throws if the save fails.
 Future<bool> saveToDownloads(String name, List<int> bytes, String mime) async {

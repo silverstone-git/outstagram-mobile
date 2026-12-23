@@ -301,6 +301,7 @@ void main() {
     expect(otherAiPrompt(asked(), null), contains('I skipped it'));
     final u = otherAiUrl(OtherAi.chatgpt, asked(), wrong);
     expect(u.queryParameters['q'], otherAiPrompt(asked(), wrong));
+    expect(otherAiUrl(OtherAi.claude, asked(), wrong).toString(), startsWith('https://claude.ai/new?q='));
     expect(otherAiUrl(OtherAi.gemini, asked(), wrong).hasQuery, isFalse);
     final long = otherAiUrl(OtherAi.grok, asked(explanation: 'समझाना ' * 2000), wrong);
     expect(long.toString().length, lessThanOrEqualTo(6000));

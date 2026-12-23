@@ -59,7 +59,7 @@ class UnderAgeNote extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             tr(
-              "You can study here without an account: practice, mock tests, past papers and notes, also offline. We don't ask for your name or save your answers, so the AI tutor, streaks, posts and groups are off.",
+              "You can study here without an account: practice, mock tests, past papers and notes, also offline. We don't ask for your name or save your answers, so the AI tutor, posts and groups are off.",
             ),
           ),
           const SizedBox(height: 8),

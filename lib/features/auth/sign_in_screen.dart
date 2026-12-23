@@ -83,7 +83,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Form(
@@ -91,7 +91,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Center(child: BrandSymbol(size: 88)),
+                    const Center(child: BrandSymbol(size: 64)),
                     const SizedBox(height: 14),
                     const Center(child: BrandMark(size: 40, showMark: false)),
                     const SizedBox(height: 10),
@@ -110,7 +110,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 40),
+                    const SizedBox(height: 24),
                     if (GoogleAuth.configured) ...[
                       FilledButton.icon(
                         onPressed: busy ? null : _google,
@@ -126,7 +126,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         icon: const Icon(Icons.mail_outline_rounded),
                         label: Text(tr('Continue with email')),
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 16),
                       Row(
                         children: [
                           const Expanded(child: Divider()),
@@ -137,7 +137,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                           const Expanded(child: Divider()),
                         ],
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 16),
                     ],
                     TextFormField(
                       controller: _username,
@@ -192,7 +192,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                           ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.4))
                           : Text(tr('Sign in')),
                     ),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 16),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
