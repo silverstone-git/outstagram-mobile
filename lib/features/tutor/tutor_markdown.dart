@@ -39,9 +39,10 @@ String normalizeMath(String src) {
   return out.toString();
 }
 
-final _env = RegExp(r'\\begin\{([a-zA-Z*]+)\}[\s\S]*?\\end\{\1\}');
+// A bare environment gets its own block; one already inside `$…$` stays where it is.
+final _env = RegExp(r'\$[^$]+?\$|\\begin\{([a-zA-Z*]+)\}[\s\S]*?\\end\{\1\}');
 
-String _bareEnvs(String s) => s.replaceAllMapped(_env, (m) => '\n\n\$\$\n${m[0]}\n\$\$\n\n');
+String _bareEnvs(String s) => s.replaceAllMapped(_env, (m) => m[0]!.startsWith(r'$') ? m[0]! : '\n\n\$\$\n${m[0]}\n\$\$\n\n');
 
 /// `$$` on its own line … `$$` → `<mathblock tex="…">`.
 class _MathBlockSyntax extends md.BlockSyntax {
@@ -148,7 +149,7 @@ class _MathBuilder extends MarkdownElementBuilder {
 
 /// Tutor answer: GitHub-flavoured Markdown + LaTeX. Long-press an equation to call [onPickEquation].
 class TutorMarkdown extends StatelessWidget {
-  const TutorMarkdown(this.text, {super.key, this.onPickEquation, this.onTapLink, this.highlight});
+  const TutorMarkdown(this.text, {super.key, this.onPickEquation, this.onTapLink, this.highlight, this.style});
 
   final String text;
   final ValueChanged<PickedEquation>? onPickEquation;
@@ -157,11 +158,14 @@ class TutorMarkdown extends StatelessWidget {
   final String? highlight;
   final void Function(String href)? onTapLink;
 
+  /// Text style of the surrounding card (question text); the chat's own by default.
+  final TextStyle? style;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final base = theme.textTheme.bodyMedium!.copyWith(fontSize: 15, height: 1.45, color: cs.onSurface);
+    final base = theme.textTheme.bodyMedium!.copyWith(fontSize: 15, height: 1.45, color: cs.onSurface).merge(style);
     return MarkdownBody(
       data: normalizeMath(text),
       fitContent: true,
@@ -179,9 +183,9 @@ class TutorMarkdown extends StatelessWidget {
       styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
         p: base,
         listBullet: base,
-        h1: base.copyWith(fontSize: 19, fontWeight: FontWeight.w800),
-        h2: base.copyWith(fontSize: 17, fontWeight: FontWeight.w800),
-        h3: base.copyWith(fontSize: 16, fontWeight: FontWeight.w700),
+        h1: base.copyWith(fontSize: (base.fontSize ?? 15) + 4, fontWeight: FontWeight.w800),
+        h2: base.copyWith(fontSize: (base.fontSize ?? 15) + 2, fontWeight: FontWeight.w800),
+        h3: base.copyWith(fontSize: (base.fontSize ?? 15) + 1, fontWeight: FontWeight.w700),
         code: base.copyWith(fontFamily: 'monospace', fontSize: 13.5, backgroundColor: cs.surfaceContainerHighest),
         codeblockDecoration: BoxDecoration(
           color: cs.surfaceContainerHighest,

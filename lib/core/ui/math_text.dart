@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 
+import '../../features/tutor/tutor_markdown.dart';
 import 'equation_menu.dart';
+import 'question_markdown.dart';
 
-/// Text with LaTeX: `$…$` / `\(…\)` inline, `$$…$$` / `\[…\]` display. Mirrors outstagram-web's
+/// Question text: Markdown (when it has any, see [hasMarkdown]) and LaTeX: `$…$` / `\(…\)` inline, `$$…$$` / `\[…\]` display. Mirrors outstagram-web's
 /// `Latex.tsx` clean-up: question-bank text often has doubled backslashes (`\\theta`), and some
 /// LLM-written items have bare `\begin{…}` or `\alpha` without delimiters.
 ///
@@ -29,6 +31,19 @@ class MathText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final base = DefaultTextStyle.of(context).style.merge(style);
+    var source = this.source;
+    if (!strictDollars && hasMarkdown(source)) {
+      if (maxLines == null) {
+        final pick = onPickEquation;
+        return TutorMarkdown(
+          prepareMarkdown(cleanLatex(source)),
+          style: base,
+          highlight: highlight,
+          onPickEquation: pick == null ? null : (e) => pick(e.latex, e.display),
+        );
+      }
+      source = stripMarkdown(source);
+    }
     final want = highlight == null ? null : eqKey(highlight!);
     Widget wrap(Widget w, MathSegment seg, {bool pulse = true}) {
       if (pulse && want != null && eqKey(seg.text) == want) w = EquationPulse(child: w);
