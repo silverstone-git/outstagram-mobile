@@ -104,7 +104,6 @@ final examTracks = <ExamTrack>[
   ExamTrack(
     'upsc_cse',
     kidCopy: false,
-    soon: true,
     subjects: [
       for (final s in const [
         'polity',

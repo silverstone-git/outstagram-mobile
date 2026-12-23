@@ -34,7 +34,13 @@ jobs:
           echo 'kotlin.daemon.jvmargs=-Xmx2g' >> ~/.gradle/gradle.properties
           echo 'org.gradle.workers.max=2' >> ~/.gradle/gradle.properties
       - name: Build staging APK (debug-signed, arm64 only; a build check and test artifact)
-        run: flutter build apk --release --flavor staging --dart-define-from-file=config/staging.json --target-platform android-arm64
+        # Razorpay's Maven repository drops requests now and then, and one drop fails the whole build: try 3 times.
+        run: |
+          for n in 1 2 3; do
+            flutter build apk --release --flavor staging --dart-define-from-file=config/staging.json --target-platform android-arm64 && exit 0
+            sleep 45
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: outstagram-staging-apk
@@ -96,8 +102,12 @@ jobs:
         # build number grows with every run so each download is an update, never a "downgrade"
         run: |
           flutter pub get
-          flutter build apk --release --flavor prod --dart-define-from-file=config/prod.json \
-            --build-number=$((1000 + ${{ github.run_number }})) --target-platform android-arm,android-arm64
+          for n in 1 2 3; do
+            flutter build apk --release --flavor prod --dart-define-from-file=config/prod.json \
+              --build-number=$((1000 + ${{ github.run_number }})) --target-platform android-arm,android-arm64 && exit 0
+            sleep 45
+          done
+          exit 1
       # Never publish an APK that can't update the installed app (or breaks Google sign-in / App Links).
       - name: Check the APK's signing certificate
         if: env.HAS_SECRETS == 'true'
