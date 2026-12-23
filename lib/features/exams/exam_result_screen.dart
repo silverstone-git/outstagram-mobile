@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/auth/study_only.dart';
+import 'ask_other_ai.dart';
 import '../../core/net/api_error.dart';
 import '../../core/ui/equation_menu.dart';
 import '../../core/ui/math_text.dart';
@@ -85,8 +87,15 @@ class _FreshResultScreenState extends ConsumerState<FreshResultScreen> {
   }
 
   Future<void> _persist() async {
-    setState(() => _save = _Save.saving);
     final f = widget.finished;
+    if (StudyOnly.active) {
+      // no account: the result stays on this phone
+      _save = _Save.local;
+      await PendingAttempts.instance.add(f.examId, f.result, f.maxScore, DateTime.now(), clientId: _clientId);
+      if (mounted) ref.invalidate(attemptsProvider);
+      return;
+    }
+    setState(() => _save = _Save.saving);
     try {
       final saved = await ref.read(examApiProvider).saveAttempt(f.examId, f.result, f.maxScore, clientId: _clientId);
       if (mounted) {
@@ -141,6 +150,7 @@ class _FreshResultScreenState extends ConsumerState<FreshResultScreen> {
       banner: switch (_save) {
         _Save.saving => _Banner(icon: Icons.cloud_upload_outlined, text: tr('Saving to your attempts…')),
         _Save.saved => null,
+        _Save.local => _Banner(icon: Icons.phone_android_rounded, text: tr('Saved on this phone only.')),
         _Save.queued => _Banner(
           icon: Icons.cloud_off_rounded,
           text: tr(
@@ -177,7 +187,7 @@ Future<ExamConfig> retakeConfig(ExamApi api, Attempt a) async {
   );
 }
 
-enum _Save { saving, saved, failed, queued }
+enum _Save { saving, saved, failed, queued, local }
 
 enum _Filter { all, wrong, skipped, flagged }
 
@@ -564,9 +574,12 @@ class _ResultViewState extends ConsumerState<ResultView> {
               onToggle: () => _toggle(q.id),
               onPick: (source, latex, display) => _equation(q, source, latex, display),
               highlight: q.id == widget.focusQuestionId ? widget.focusLatex : null,
+              lang: lang,
               text: _original.contains(q.id) ? null : texts[q.id],
               onShowOriginal: () => setState(() => _original.add(q.id)),
-              onReport: (field) => showReportTranslation(context, ref, entityId: q.id, lang: lang, field: field),
+              onReport: StudyOnly.active
+                  ? null
+                  : (field) => showReportTranslation(context, ref, entityId: q.id, lang: lang, field: field),
             ),
         ],
       ),
@@ -588,6 +601,7 @@ class _ReviewCard extends StatelessWidget {
     this.onCoach,
     this.onPick,
     this.highlight,
+    this.lang = 'en',
     this.text,
     this.onShowOriginal,
     this.onReport,
@@ -595,6 +609,7 @@ class _ReviewCard extends StatelessWidget {
 
   /// The question's explanation/hints in the chosen language (null: English as stored).
   final QuestionText? text;
+  final String lang;
   final VoidCallback? onShowOriginal;
   final void Function(String field)? onReport;
 
@@ -626,15 +641,17 @@ class _ReviewCard extends StatelessWidget {
         ? AiTranslatedBadge(
             lang: t.lang,
             onShowOriginal: onShowOriginal ?? () {},
-            onReport: () => onReport?.call(field),
+            onReport: onReport == null ? null : () => onReport!(field),
           )
+        : onReport == null
+        ? null
         : IconButton(
             key: Key('report-$field'),
             tooltip: tr('Report translation'),
             visualDensity: VisualDensity.compact,
             iconSize: 16,
             icon: Icon(Icons.outlined_flag_rounded, color: cs.onSurfaceVariant),
-            onPressed: () => onReport?.call(field),
+            onPressed: () => onReport!(field),
           );
     final (badgeBg, badgeFg) = !attempted
         ? (cs.surfaceContainerHighest, cs.onSurfaceVariant)
@@ -929,6 +946,7 @@ class _ReviewCard extends StatelessWidget {
                         child: Text(tr('Show original (English)')),
                       ),
                     ),
+                  if (StudyOnly.teen && !(a?.isCorrect ?? false)) AskOtherAi(question: q, answer: a, lang: lang),
                   if (onAskTutor != null || onCoach != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 10),
@@ -1013,7 +1031,9 @@ class _ReviewProgress extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   Text(
-                    all
+                    all && StudyOnly.active
+                        ? tr('Try a new set on the same subject to make them stick.')
+                        : all
                         ? tr('They will come back in your daily review, so they stick.')
                         : done == 0
                         ? tr('Each one you open is a mark you can win back.')

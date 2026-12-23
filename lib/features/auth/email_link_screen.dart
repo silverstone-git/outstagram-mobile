@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/auth/auth_controller.dart';
+import '../../core/auth/study_only.dart';
 import '../../core/net/api_error.dart';
 import '../../core/ui/feedback.dart';
+import '../account/birth_date.dart';
 import 'package:outstagram/core/l10n/tr.dart';
 
 /// The magic link in the code email (`https://outstagram.aryan.cfd/signin/?h=…`, staging:
@@ -58,6 +60,13 @@ class _EmailLinkScreenState extends ConsumerState<EmailLinkScreen> {
     }
     try {
       await ref.read(authControllerProvider.future); // the stored session must finish loading first
+      if (await ref.read(studyOnlyProvider.notifier).mustAskAge()) {
+        if (!mounted) return;
+        if (await askAge(context) == null) {
+          if (mounted) context.go('/sign-in'); // put off, or under 18 (the router opens /study)
+          return;
+        }
+      }
       final r = await _auth.signInWithEmailLink(widget.tokenHash);
       if (!mounted) return;
       if (r.changedEmail != null) {
@@ -75,6 +84,9 @@ class _EmailLinkScreenState extends ConsumerState<EmailLinkScreen> {
         context.go('/feed');
       }
     } catch (e) {
+      if (!mounted) return;
+      // New here, and we didn't ask on this phone: ask now; the used-up link needs a new email.
+      if (e is ApiException && e.code == 'age_needed') await askAge(context);
       if (!mounted) return;
       setState(() {
         _step = _Step.failed;

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/auth/study_only.dart';
 import '../account/account_api.dart' show socialProvider;
 import '../../core/ui/avatar.dart';
 import '../../core/ui/feedback.dart';
@@ -140,7 +141,8 @@ class _FocusScreenState extends ConsumerState<FocusScreen> with WidgetsBindingOb
     final total = Duration(minutes: st.idle ? settings.minutesFor(kind) : st.minutes);
     final left = st.idle ? total : st.remaining(now);
     final progress = total.inSeconds == 0 ? 0.0 : 1 - left.inSeconds / total.inSeconds;
-    final stats = ref.watch(focusStatsProvider);
+    final guest = ref.watch(studyOnlyProvider); // no account: the timer just runs on the phone
+    final stats = guest ? null : ref.watch(focusStatsProvider);
     return Scaffold(
       appBar: AppBar(
         title: Text(tr('Study timer')),
@@ -163,7 +165,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> with WidgetsBindingOb
       body: RefreshIndicator(
         onRefresh: () async {
           await timer.sync();
-          ref.invalidate(focusStatsProvider);
+          if (!guest) ref.invalidate(focusStatsProvider);
         },
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -278,7 +280,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> with WidgetsBindingOb
               onPressed: _longerBreak,
             ),
             const SizedBox(height: 20),
-            stats.when(
+            ?stats?.when(
               data: (s) => _StatsCard(stats: s),
               loading: () => const Padding(
                 padding: EdgeInsets.all(24),
@@ -293,7 +295,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> with WidgetsBindingOb
               ),
             ),
             const SizedBox(height: 8),
-            const _PrivacySwitch(),
+            if (!guest) const _PrivacySwitch(),
           ],
         ),
       ),

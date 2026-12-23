@@ -3,10 +3,13 @@ import 'package:outstagram/app/router.dart' show emailLinkTarget;
 import 'package:outstagram/core/auth/auth_controller.dart';
 import 'package:outstagram/core/net/api_error.dart';
 import 'package:outstagram/features/compose/share_intent.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_test.dart' show authBody, setUpApp, session;
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({'signed_in_before': true}));
+
   group('email sign-in links', () {
     test('App Link paths map to /email-link (prod host and staging path, with or without the slash)', () {
       expect(emailLinkTarget(Uri.parse('https://outstagram.aryan.cfd/signin/?h=abc123')), '/email-link?h=abc123');

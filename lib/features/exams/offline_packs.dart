@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/auth/study_only.dart';
 import '../../core/net/api_error.dart';
 import '../../core/offline/offline_extras.dart';
 import '../streak/streak_api.dart';
@@ -186,7 +187,10 @@ class _Pending {
 class PendingAttempts {
   PendingAttempts._();
   static final instance = PendingAttempts._();
-  static const _key = 'pending_attempts_v1';
+
+  /// Studying without an account keeps its results apart: they never upload and go when that mode ends.
+  static String get _key => StudyOnly.active ? StudyOnly.attemptsKey : 'pending_attempts_v1';
+  static const _guestKeep = 20;
 
   /// Bumped by every flush that uploaded something, whoever started it (launch, resume, the streak, a fresh save):
   /// the shell refreshes the history and says so.
@@ -242,13 +246,16 @@ class PendingAttempts {
   Future<void> remove(String id) async => _write([for (final p in await _read()) if (_idOf(p) != id) p]);
 
   /// [clientId]: the id the first (failed) save used, so a save that did reach the server isn't stored twice.
-  Future<void> add(String? examId, ExamResult result, double maxScore, DateTime takenAt, {String? clientId}) async =>
-      _write([...await _read(), _Pending(examId, result, maxScore, takenAt, clientId ?? newAttemptClientId())]);
+  Future<void> add(String? examId, ExamResult result, double maxScore, DateTime takenAt, {String? clientId}) async {
+    final all = [...await _read(), _Pending(examId, result, maxScore, takenAt, clientId ?? newAttemptClientId())];
+    await _write(StudyOnly.active && all.length > _guestKeep ? all.sublist(all.length - _guestKeep) : all);
+  }
 
   Future<void>? _flushing;
 
   /// Uploads what's waiting, oldest first; stops at the first network error. Returns how many went up.
   Future<int> flush(ExamApi api, {StreakController? streak}) async {
+    if (StudyOnly.active) return 0;
     if (_flushing != null) {
       await _flushing;
       return 0;

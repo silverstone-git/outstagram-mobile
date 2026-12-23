@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/auth/study_only.dart';
 import '../streak/streak_reminders.dart';
 import 'focus_api.dart';
 import 'package:outstagram/core/l10n/tr.dart';
@@ -287,7 +288,7 @@ class FocusTimer extends Notifier<FocusState> {
     await _save();
     if (!rang || live) await StreakReminders.instance.cancelAlert(alarmId);
     if (live) await _ring(kind);
-    if (minutes >= 1) {
+    if (minutes >= 1 && !StudyOnly.active) {
       await FocusQueue.add(blockFor(s, minutes));
       unawaited(_upload());
     }
@@ -298,6 +299,7 @@ class FocusTimer extends Notifier<FocusState> {
   }
 
   Future<void> _upload() async {
+    if (StudyOnly.active) return;
     final stats = await FocusQueue.flush(ref.read(focusApiProvider));
     if (stats != null) ref.invalidate(focusStatsProvider);
   }

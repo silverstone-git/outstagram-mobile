@@ -10,6 +10,7 @@ import 'package:outstagram/core/auth/session.dart';
 import 'package:outstagram/core/auth/session_store.dart';
 import 'package:outstagram/core/net/api_client.dart';
 import 'package:outstagram/core/net/api_error.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class MemoryStore extends SessionStore {
   Session? saved;
@@ -63,6 +64,8 @@ Future<(ProviderContainer, FakeServer, MemoryStore)> setUpApp(Session? initial, 
 }
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({'signed_in_before': true}));
+
   group('AuthInterceptor', () {
     test('401 -> one refresh -> retry with the new token; concurrent requests share the refresh', () async {
       var refreshes = 0;
