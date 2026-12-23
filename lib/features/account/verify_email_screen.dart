@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/auth/auth_controller.dart';
 import '../../core/net/api_error.dart';
+import '../../core/ui/bouncer.dart';
 import '../../core/ui/code_field.dart';
 import '../../core/ui/feedback.dart';
 import 'account_api.dart';
@@ -129,7 +130,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
         ),
         body: SafeArea(
           child: me.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => const Bouncer(),
             error: (e, _) => Center(child: Text(ApiException.from(e).message)),
             data: (_) => verified ? _success(cs) : _form(cs, email),
           ),

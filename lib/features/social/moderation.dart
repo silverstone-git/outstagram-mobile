@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/net/api_client.dart';
 import '../../core/ui/avatar.dart';
+import '../../core/ui/bouncer.dart';
 import '../../core/ui/feedback.dart';
 import '../compose/compose_screen.dart' show postsVersionProvider;
 import '../profile/profile_view.dart' show profileProvider;
@@ -229,7 +230,7 @@ class BlockedAccountsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(tr('Blocked accounts'))),
       body: list.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Bouncer(),
         error: (e, _) => Center(child: Text('$e')),
         data: (users) => users.isEmpty
             ? Center(

@@ -15,6 +15,7 @@ import '../../core/l10n/tr.dart';
 import '../../core/net/api_client.dart';
 import '../../core/net/api_error.dart';
 import '../../core/ui/avatar.dart';
+import '../../core/ui/bouncer.dart';
 import '../../core/ui/feedback.dart';
 import '../compose/compose_draft.dart';
 import '../compose/compose_screen.dart' show postsVersionProvider;
@@ -775,7 +776,7 @@ class GroupsScreen extends ConsumerWidget {
         label: Text(tr('New group')),
       ),
       body: mine.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Bouncer(),
         error: (e, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -1372,7 +1373,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
     if (_loading && d == null) {
       return Scaffold(
         appBar: AppBar(title: Text(tr('Study group'))),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Bouncer(),
       );
     }
     if (d == null) {
@@ -1698,7 +1699,7 @@ class _GroupInviteScreenState extends ConsumerState<GroupInviteScreen> {
     if (_loading) {
       return Scaffold(
         appBar: AppBar(title: Text(tr('Study group'))),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Bouncer(),
       );
     }
     if (g == null) {

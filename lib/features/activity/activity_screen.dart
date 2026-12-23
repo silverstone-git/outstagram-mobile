@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/ui/bouncer.dart';
 import '../account/account_api.dart' show socialProvider;
 import '../../core/net/api_error.dart';
 import '../../core/ui/avatar.dart';
@@ -50,7 +51,7 @@ class ActivityScreen extends ConsumerWidget {
           ref.read(tutorAnswersProvider.notifier).reload(),
         ]),
         child: loading
-            ? const Center(child: CircularProgressIndicator())
+            ? const Bouncer()
             : error != null
             ? ListView(
                 children: [

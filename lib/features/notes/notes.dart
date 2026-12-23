@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/net/api_client.dart';
 import '../../core/net/api_error.dart';
+import '../../core/ui/bouncer.dart';
 import '../../core/ui/feedback.dart';
 import '../exams/offline_library.dart' show onlineOr;
 import '../i18n/languages.dart';
@@ -214,7 +215,7 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
               ),
             )
           : items == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const Bouncer()
           : items.isEmpty
           ? Center(
               child: Padding(

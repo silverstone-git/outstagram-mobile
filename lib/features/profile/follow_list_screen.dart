@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/auth/auth_controller.dart';
 import '../../core/net/api_error.dart';
 import '../../core/ui/avatar.dart';
+import '../../core/ui/bouncer.dart';
 import '../../core/ui/feedback.dart';
 import '../feed/models.dart';
 import '../feed/social_api.dart';
@@ -118,7 +119,7 @@ class _FollowListState extends ConsumerState<_FollowList> with AutomaticKeepAliv
   Widget build(BuildContext context) {
     super.build(context);
     final cs = Theme.of(context).colorScheme;
-    if (_users.isEmpty && _loading) return const Center(child: CircularProgressIndicator());
+    if (_users.isEmpty && _loading) return const Bouncer();
     if (_users.isEmpty) {
       final msg = _error != null
           ? ApiException.from(_error!).message

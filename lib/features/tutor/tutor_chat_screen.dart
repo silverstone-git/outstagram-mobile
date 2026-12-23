@@ -10,6 +10,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/net/api_error.dart';
+import '../../core/ui/bouncer.dart';
 import '../account/verify_gate.dart';
 import '../billing/paywall_sheet.dart';
 import '../../core/ui/math_text.dart';
@@ -605,7 +606,7 @@ class _TutorChatScreenState extends ConsumerState<TutorChatScreen> {
           const Divider(height: 1),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const Bouncer()
                 : LayoutBuilder(
                     builder: (context, constraints) => Stack(
                       children: [
