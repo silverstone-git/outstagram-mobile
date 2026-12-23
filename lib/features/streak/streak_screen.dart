@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/ui/bouncer.dart';
 import '../account/account_api.dart' show socialProvider;
 import '../../app/theme.dart';
 import '../../core/net/api_error.dart';
@@ -152,7 +153,7 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(tr('Daily streak'))),
       body: streak.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Bouncer(),
         error: (e, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(32),

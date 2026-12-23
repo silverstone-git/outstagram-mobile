@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/auth/study_only.dart';
+import '../../core/ui/bouncer.dart';
 import 'ask_other_ai.dart';
 import '../../core/net/api_error.dart';
 import '../../core/ui/equation_menu.dart';
@@ -42,7 +43,7 @@ class AttemptScreen extends ConsumerWidget {
     return a.when(
       loading: () => Scaffold(
         appBar: AppBar(),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Bouncer(),
       ),
       error: (e, _) => Scaffold(
         appBar: AppBar(),

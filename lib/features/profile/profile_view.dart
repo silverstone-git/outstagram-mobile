@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/net/api_client.dart';
 import '../../core/net/json_cache.dart';
+import '../../core/ui/bouncer.dart';
 import '../account/account_api.dart';
 import 'follow_list_screen.dart' show confirmUnfollow;
 import 'profile_photo.dart';
@@ -89,7 +90,7 @@ class _Header extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
       child: profile.when(
-        loading: () => const SizedBox(height: 160, child: Center(child: CircularProgressIndicator())),
+        loading: () => const SizedBox(height: 160, child: Bouncer()),
         error: (e, _) => SizedBox(height: 160, child: Center(child: Text(ApiException.from(e).message))),
         data: (p) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,3 +1,4 @@
+import '../../core/ui/bouncer.dart';
 import '../i18n/languages.dart';
 import '../i18n/languages_card.dart';
 import 'package:flutter/material.dart';
@@ -26,7 +27,7 @@ class AccountScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(tr('Account'))),
       body: me.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Bouncer(),
         error: (e, _) => Center(child: Text(ApiException.from(e).message)),
         data: (m) => m == null
             ? const SizedBox.shrink()

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/auth/study_only.dart';
+import '../../core/ui/bouncer.dart';
 import '../account/account_api.dart' show socialProvider;
 import '../../core/ui/avatar.dart';
 import '../../core/ui/feedback.dart';
@@ -626,7 +627,7 @@ class _BoardList extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return value.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const Bouncer(),
       error: (e, _) => Center(
         child: Padding(
           padding: const EdgeInsets.all(24),

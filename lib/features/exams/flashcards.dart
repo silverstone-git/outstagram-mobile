@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/auth/study_only.dart';
 import '../../core/net/api_client.dart';
+import '../../core/ui/bouncer.dart';
 import '../../core/ui/equation_menu.dart';
 import '../../core/ui/math_text.dart';
 import '../i18n/languages.dart';
@@ -302,7 +303,7 @@ class _FlashcardsScreenState extends ConsumerState<FlashcardsScreen> {
     final cs = Theme.of(context).colorScheme;
     final deck = ref.watch(flashDeckProvider);
     return deck.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Bouncer(),
         error: (e, _) => Center(child: Text('$e')),
         data: (d) {
           _queue ??= [...d.cards];

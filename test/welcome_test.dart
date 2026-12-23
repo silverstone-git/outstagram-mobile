@@ -34,13 +34,19 @@ void main() {
     await t.tap(find.byKey(const Key('welcome-next')));
     await h.settle(t);
     expect(find.text('What are you preparing for?'), findsOneWidget);
-    await t.tap(find.byKey(const Key('welcome-track-neet_ug')));
+    final neet = find.byKey(const Key('welcome-track-neet_ug'));
+    await t.dragUntilVisible(neet, find.byKey(const Key('welcome-tracks')), const Offset(0, -80));
+    await t.pump();
+    await t.tap(neet);
     await t.pump();
     await t.tap(find.byKey(const Key('welcome-finish')));
-    await h.settle(t);
+    // the ball on the last screen never stops, so no settling
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
     final sent = r.bodies['PATCH /me/preferences']!;
     expect(sent.first, {'lang': 'en'});
     expect(sent.last, {'exam_track': 'neet_ug', 'onboarded': true});
+    expect(find.byKey(const Key('welcome-go')), findsOneWidget); // the "all set" screen waits for the button
   });
 
   testWidgets('welcome: both steps can be skipped; only onboarded is saved', (t) async {

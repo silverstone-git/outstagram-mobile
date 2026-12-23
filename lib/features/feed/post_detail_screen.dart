@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/net/api_error.dart';
+import '../../core/ui/bouncer.dart';
 import 'models.dart';
 import 'post_card.dart';
 import 'social_api.dart';
@@ -27,7 +28,7 @@ class PostDetailScreen extends ConsumerWidget {
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(postProvider(postId).future),
         child: post.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const Bouncer(),
           error: (e, _) {
             final err = ApiException.from(e);
             return ListView(children: [

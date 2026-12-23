@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/auth_controller.dart';
 import '../../core/net/api_error.dart';
+import '../../core/ui/bouncer.dart';
 import '../../core/ui/feedback.dart';
 import '../account/account_api.dart';
 import '../feed/models.dart';
@@ -25,7 +26,7 @@ class EditProfileScreen extends ConsumerWidget {
     if (username == null) return const SizedBox.shrink();
     final profile = ref.watch(profileProvider(username));
     return profile.when(
-      loading: () => Scaffold(appBar: AppBar(title: Text(tr('Edit profile'))), body: const Center(child: CircularProgressIndicator())),
+      loading: () => Scaffold(appBar: AppBar(title: Text(tr('Edit profile'))), body: const Bouncer()),
       error: (e, _) => Scaffold(
         appBar: AppBar(title: Text(tr('Edit profile'))),
         body: Center(child: Text(ApiException.from(e).message)),

@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/net/api_error.dart';
 import '../../core/platform.dart';
+import '../../core/ui/bouncer.dart';
 import '../../core/ui/feedback.dart';
 import '../../core/ui/math_text.dart';
 import '../exams/exams_home_screen.dart' show compactButton;
@@ -78,7 +79,7 @@ class _Chats extends ConsumerWidget {
     return RefreshIndicator(
       onRefresh: () => ref.refresh(tutorThreadsProvider.future).catchError((_) => const ThreadList([], ThreadUsage(threads: 0, bytes: 0, maxThreads: 0, maxBytes: 0, plan: 'free'))),
       child: data.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Bouncer(),
         error: (e, _) => ListView(
           children: [
             Padding(padding: const EdgeInsets.all(32), child: Center(child: Text(ApiException.from(e).message))),
@@ -261,7 +262,7 @@ class _Equations extends ConsumerWidget {
     return RefreshIndicator(
       onRefresh: () => ref.refresh(favoriteEquationsProvider.future).catchError((_) => <FavoriteEquation>[]),
       child: data.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Bouncer(),
         error: (e, _) => ListView(
           children: [
             Padding(padding: const EdgeInsets.all(32), child: Center(child: Text(ApiException.from(e).message))),

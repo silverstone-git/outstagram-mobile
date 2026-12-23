@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/net/api_client.dart';
 import '../../core/net/api_error.dart';
+import '../../core/ui/bouncer.dart';
 import '../billing/paywall_sheet.dart';
 import 'package:outstagram/core/l10n/tr.dart';
 
@@ -279,7 +280,7 @@ class _TutorSettingsSheetState extends ConsumerState<_TutorSettingsSheet> {
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
       child: opts.when(
-        loading: () => const SizedBox(height: 160, child: Center(child: CircularProgressIndicator())),
+        loading: () => const SizedBox(height: 160, child: Bouncer()),
         error: (_, _) => SizedBox(height: 120, child: Center(child: Text(tr('Could not load the options')))),
         data: (o) {
           if (o == null) return SizedBox(height: 120, child: Center(child: Text(tr('Could not load the options'))));
