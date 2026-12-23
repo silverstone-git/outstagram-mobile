@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/theme.dart';
 import 'streak_api.dart';
@@ -45,14 +46,19 @@ class StreakReminders {
     try {
       await _plugin.initialize(
         settings: const InitializationSettings(android: AndroidInitializationSettings('ic_stat_streak')),
-        onDidReceiveNotificationResponse: (r) => _onTap?.call(r.payload ?? route),
+        onDidReceiveNotificationResponse: (r) => _tapped(r.payload ?? route),
       );
       await _plugin
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
           ?.createNotificationChannel(_channel);
       final launch = await _plugin.getNotificationAppLaunchDetails();
       if (launch?.didNotificationLaunchApp ?? false) {
-        launchRoute = launch!.notificationResponse?.payload ?? route;
+        final to = launch!.notificationResponse?.payload ?? route;
+        if (to.startsWith('https:')) {
+          _tapped(to);
+        } else {
+          launchRoute = to;
+        }
       }
       _ready = true;
     } catch (e) {
@@ -145,6 +151,68 @@ class StreakReminders {
       );
     } catch (e) {
       debugPrint('notification $id not shown: $e');
+    }
+  }
+
+  /// A tap opens a screen of the app, or for the paste nudge the other AI app again.
+  void _tapped(String to) {
+    if (to.startsWith('https:')) {
+      launchUrl(Uri.parse(to), mode: LaunchMode.externalApplication).ignore();
+    } else {
+      _onTap?.call(to);
+    }
+  }
+
+  // --- paste nudge (lib/features/exams/ask_other_ai.dart) ------------------------------------------
+
+  static const _pasteId = 7300;
+  static const _prefPasteAsked = 'paste_nudge_asked';
+  static AndroidNotificationChannel get _paste => AndroidNotificationChannel(
+    'paste',
+    tr('Paste reminders'),
+    description: tr('Reminds you to paste your question when another AI app opens'),
+    importance: Importance.high,
+  );
+
+  /// Whether the paste nudge can be a notification. Asks for the permission the first time only.
+  Future<bool> canNudgePaste() async {
+    if (!_ready) return false;
+    try {
+      final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (await android?.areNotificationsEnabled() ?? false) return true;
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_prefPasteAsked) ?? false) return false;
+      await prefs.setBool(_prefPasteAsked, true);
+      return await android?.requestNotificationsPermission() ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Drops down over the app that just opened; goes away by itself after a minute. A tap opens [url].
+  Future<void> nudgePaste({required String title, required String body, required String url}) async {
+    if (!_ready) return;
+    try {
+      await _plugin.show(
+        id: _pasteId,
+        title: title,
+        body: body,
+        payload: url,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            _paste.id,
+            _paste.name,
+            channelDescription: _paste.description,
+            importance: Importance.high,
+            priority: Priority.high,
+            timeoutAfter: 60000,
+            color: Brand.purple,
+            styleInformation: BigTextStyleInformation(body),
+          ),
+        ),
+      );
+    } catch (e) {
+      debugPrint('paste nudge not shown: $e');
     }
   }
 

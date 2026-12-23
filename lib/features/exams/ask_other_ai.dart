@@ -3,16 +3,20 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/l10n/tr.dart';
+import '../../core/platform.dart';
+import '../streak/streak_reminders.dart';
 import 'engine/models.dart';
 
 /// Studying without an account has no AI tutor (it would store the chat). Instead a missed question opens in the
 /// student's own AI app with everything it needs: the question, their answer, the right one and our explanation
 /// (user request 2026-12-23). The prompt goes from this phone to that app; we never see it.
-/// Not Claude: its terms are 18+. ChatGPT and Grok are 13+, so this only shows from 13 ([StudyOnly.teen]).
+/// ChatGPT and Grok are 13+, so this only shows from 13 ([StudyOnly.teen]). Claude is 18+: offered with a note to
+/// open it with a parent (user decision 2026-12-23).
 /// The same prompt and rules as the website's lib/askOtherAI.ts.
 enum OtherAi {
   chatgpt('ChatGPT', 'https://chatgpt.com/', prefill: true),
   gemini('Gemini', 'https://gemini.google.com/app', prefill: false), // no prompt in the link: pasted instead
+  claude('Claude', 'https://claude.ai/new', prefill: true),
   grok('Grok', 'https://grok.com/', prefill: true);
 
   const OtherAi(this.label, this.url, {required this.prefill});
@@ -79,7 +83,9 @@ Uri otherAiUrl(OtherAi ai, Question q, UserAnswer? a, {String lang = 'en'}) {
   final base = Uri.parse(ai.url);
   if (!ai.prefill) return base;
   for (final max in [null, 1500, 600, 0]) {
-    final u = base.replace(queryParameters: {'q': otherAiPrompt(q, a, lang: lang, maxExplanation: max)});
+    final u = base.replace(
+      queryParameters: {'q': otherAiPrompt(q, a, lang: lang, maxExplanation: max)},
+    );
     if (u.toString().length <= 6000) return u;
   }
   return base;
@@ -100,9 +106,22 @@ class AskOtherAi extends StatelessWidget {
     // always copied too: Gemini takes no prompt from a link, and the others may open empty when signed out
     await Clipboard.setData(ClipboardData(text: otherAiPrompt(question, answer, lang: lang)));
     if (context.mounted) _say(context, tr('Question copied. If {app} opens empty, paste it there.', {'app': ai.label}));
+    // Gemini opens empty, so a notification drops down over it (user request 2026-12-23); if notifications are
+    // off, Android's short message instead.
+    final paste = tr('Your question is copied. Press and hold the message box, then tap Paste.');
+    final nudge = !ai.prefill && await StreakReminders.instance.canNudgePaste();
+    if (!ai.prefill && !nudge) await showToast(paste);
     try {
       final ok = await launchUrl(otherAiUrl(ai, question, answer, lang: lang), mode: LaunchMode.externalApplication);
       if (!ok) throw Exception('not opened');
+      if (nudge) {
+        await Future<void>.delayed(const Duration(milliseconds: 800)); // once the other app is on screen
+        await StreakReminders.instance.nudgePaste(
+          title: tr('Paste it in {app}', {'app': ai.label}),
+          body: paste,
+          url: ai.url,
+        );
+      }
     } catch (_) {
       if (context.mounted) _say(context, tr("Couldn't open {app}. The question is copied.", {'app': ai.label}));
     }
@@ -117,7 +136,10 @@ class AskOtherAi extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(tr('Still stuck? Ask your own AI app'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          Text(
+            tr('Still stuck? Ask your own AI app'),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+          ),
           const SizedBox(height: 6),
           Wrap(
             spacing: 8,
@@ -126,6 +148,7 @@ class AskOtherAi extends StatelessWidget {
               for (final ai in OtherAi.values)
                 OutlinedButton.icon(
                   key: Key('ask-${ai.name}'),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)), // side by side, not full width
                   onPressed: () => _open(context, ai),
                   icon: const Icon(Icons.open_in_new_rounded, size: 16),
                   label: Text(ai.label),
@@ -134,9 +157,7 @@ class AskOtherAi extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            tr(
-              "It gets this question, your answer and the explanation. These apps have their own rules: under 18, use them with a parent's permission, and don't share personal details.",
-            ),
+            '${tr("It gets this question, your answer and the explanation. These apps have their own rules: under 18, use them with a parent's permission, and don't share personal details.")} ${tr('Claude is for adults (18+), so open it with a parent.')}',
             style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
           ),
         ],
