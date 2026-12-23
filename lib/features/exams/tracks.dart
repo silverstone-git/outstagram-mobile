@@ -10,7 +10,7 @@ class ExamTrack {
   /// Listed but can't be picked yet (UPSC until its past papers are live; user decision 2026-12-22).
   final bool soon;
 
-  /// Not listed at all (Classes 6-9 until opening to under-14s is decided).
+  /// Not listed at all (Classes 6-9 were, until the user opened them on 2026-12-23).
   final bool hidden;
 
   /// Topic groups for quick practice, one per subject. Empty for PG physics, which has its own lists.
@@ -122,7 +122,6 @@ final examTracks = <ExamTrack>[
   for (final c in const [9, 8, 7, 6])
     ExamTrack(
       'school_class_$c',
-      hidden: true,
       subjects: [
         for (final s in const ['science', 'maths', 'social_science']) 'school_class_${c}_$s',
       ],
