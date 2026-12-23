@@ -1,6 +1,7 @@
 // /podcast: the Weekly Recap (docs/podcast.md §1). Fetches this week's script, turns it into audio on the phone
 // (progress bar), plays it with the screen off (chapters = topics, lock-screen previous/next), keeps a small library
 // of saved episodes, and offers the script as text for phones without a voice (§5b).
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -252,10 +253,7 @@ class _PodcastScreenState extends ConsumerState<PodcastScreen> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             if (_loading)
-              const Padding(
-                padding: EdgeInsets.all(32),
-                child: Center(child: CircularProgressIndicator()),
-              )
+              const _Waiting()
             else if (_episode != null)
               _PlayerCard(episode: _episode!)
             else if (_notReady != null)
@@ -1017,4 +1015,47 @@ class _ChapterRow extends StatelessWidget {
 String _clock(Duration d) {
   final s = d.inSeconds;
   return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+}
+
+/// The spinner; after a moment it says why: a paid plan's recap is written while this screen waits (up to a minute).
+class _Waiting extends StatefulWidget {
+  const _Waiting();
+
+  @override
+  State<_Waiting> createState() => _WaitingState();
+}
+
+class _WaitingState extends State<_Waiting> {
+  bool _slow = false;
+  late final Timer _timer = Timer(const Duration(seconds: 3), () => setState(() => _slow = true));
+
+  @override
+  void initState() {
+    super.initState();
+    _timer; // starts it
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(32),
+    child: Column(
+      children: [
+        const CircularProgressIndicator(),
+        if (_slow) ...[
+          const SizedBox(height: 20),
+          Text(
+            tr('Writing your recap from the questions you missed. This can take up to a minute.'),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ),
+        ],
+      ],
+    ),
+  );
 }
