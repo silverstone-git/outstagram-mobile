@@ -68,6 +68,23 @@ void main() {
     }
   });
 
+  testWidgets('under 18: a parent can be asked, and the wait shows', (t) async {
+    final r = h.Router({
+      'GET /me/parent-consent': (200, {'needed': true, 'status': 'none', 'parent_email': null}),
+      'POST /me/parent-consent': (200, {'needed': true, 'status': 'pending', 'parent_email': 'p***@example.com'}),
+    });
+    await t.pumpWidget(wrap(r, minor, const Scaffold(body: StudyOnlyCard())));
+    await h.settle(t);
+    await t.tap(find.byKey(const Key('parent-open')));
+    await h.settle(t);
+    await t.enterText(find.byKey(const Key('parent-email')), ' parent@example.com ');
+    await t.tap(find.byKey(const Key('parent-send')));
+    await h.settle(t);
+    expect((r.bodies['POST /me/parent-consent']!.single as Map)['parent_email'], 'parent@example.com');
+    expect(find.text('Sent! Ask them to check their email.'), findsOneWidget);
+    expect(find.byKey(const Key('parent-email')), findsNothing);
+  });
+
   testWidgets('under 18: the card explains, without asking for a date', (t) async {
     await t.pumpWidget(wrap(h.Router({}), minor, const Scaffold(body: StudyOnlyCard())));
     await h.settle(t);
