@@ -321,8 +321,8 @@ void main() {
     expect(StudyOnly.teen, isFalse);
   });
 
-  testWidgets('UPSC is listed as coming soon and cannot be picked', (t) async {
-    expect(trackById('upsc_cse').soon, isTrue);
+  testWidgets('UPSC can be picked', (t) async {
+    expect(trackById('upsc_cse').soon, isFalse);
     final r = h.Router({
       'GET /languages': (200, {'languages': []}),
       'GET /languages/suggest': (200, {'suggested': []}),
@@ -336,10 +336,10 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).last,
     );
-    expect(find.text('Coming soon'), findsOneWidget);
+    expect(find.text('Coming soon'), findsNothing);
     await t.tap(find.byKey(const Key('welcome-track-upsc_cse')));
     await t.pump();
-    expect(t.widget<FilledButton>(find.byKey(const Key('welcome-finish'))).onPressed, isNull);
+    expect(t.widget<FilledButton>(find.byKey(const Key('welcome-finish'))).onPressed, isNotNull);
   });
 
   group('on this phone only', () {
