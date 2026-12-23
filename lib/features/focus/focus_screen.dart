@@ -388,6 +388,7 @@ class _PrivacySwitch extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(socialProvider)) return const SizedBox.shrink(); // no leaderboards to hide from
     final on = ref.watch(prefsProvider)['stats_private'] == true;
     return SwitchListTile(
       key: const Key('focus-private'),
