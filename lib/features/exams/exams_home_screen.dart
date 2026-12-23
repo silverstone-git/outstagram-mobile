@@ -448,13 +448,12 @@ class _ExamsHomeScreenState extends ConsumerState<ExamsHomeScreen> {
                 child: ChoiceChip(
                   label: Text(t.soon ? '${t.title} · ${tr('Coming soon')}' : t.title),
                   selected: t.id == track.id,
-                  // The selected chip has no onSelected (it's already picked), which Flutter draws as disabled.
-                  // Give it the primary colour explicitly so it reads as "chosen", not greyed out.
-                  selectedColor: cs.primary,
-                  disabledColor: t.id == track.id ? cs.primary : null,
-                  checkmarkColor: cs.onPrimary,
-                  labelStyle: t.id == track.id ? TextStyle(color: cs.onPrimary, fontWeight: FontWeight.w700) : null,
-                  onSelected: _busy != null || t.soon || t.id == track.id ? null : (_) => _pickTrack(t),
+                  // The chosen chip keeps a no-op handler: without one Flutter draws it as disabled (greyed out).
+                  onSelected: t.id == track.id
+                      ? (_) {}
+                      : _busy != null || t.soon
+                      ? null
+                      : (_) => _pickTrack(t),
                 ),
               ),
           ],
