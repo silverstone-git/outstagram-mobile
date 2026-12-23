@@ -992,7 +992,9 @@ class _StudyTimerCard extends ConsumerWidget {
         title: Text(tr('Study timer'), style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text(
           st.idle
-              ? tr('Focus blocks with break alarms, and a leaderboard with friends')
+              ? (ref.watch(socialProvider)
+                    ? tr('Focus blocks with break alarms, and a leaderboard with friends')
+                    : tr('Focus blocks with break alarms'))
               : (st.paused
                     ? tr('{what}: paused', {'what': focusTitle(st.kind!, st.label)})
                     : tr('{what}: running', {'what': focusTitle(st.kind!, st.label)})),
