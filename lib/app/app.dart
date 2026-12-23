@@ -12,12 +12,13 @@ import '../features/compose/share_intent.dart';
 import '../features/exams/attempt_store.dart';
 import '../features/exams/flashcards.dart';
 import '../features/exams/equation_cards.dart';
+import '../features/podcast/podcast_builder.dart';
+import '../features/podcast/podcast_player.dart';
 import '../features/tutor/tutor_store.dart';
 import '../features/streak/streak_api.dart';
 import '../features/streak/streak_reminders.dart';
 import 'router.dart';
 import 'theme.dart';
-
 
 class OutstagramApp extends ConsumerStatefulWidget {
   const OutstagramApp({super.key});
@@ -71,6 +72,8 @@ class _OutstagramAppState extends ConsumerState<OutstagramApp> {
         TutorStore.instance.clear(); // and the saved tutor chats / equations
         Flashcards.instance.clear(); // and flashcard progress
         EquationCards.instance.clear();
+        ref.invalidate(podcastPlayerProvider); // stops a recap that is playing
+        EpisodeStore.clear(); // and the recaps made from their mistakes
       }
     });
     // App text language (docs/i18n.md Phase 3): a change rebuilds everything below (KeyedSubtree).

@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:path_provider/path_provider.dart';
@@ -215,8 +216,12 @@ class EpisodeStore {
 
   /// Removes every saved episode (sign-out / account change).
   static Future<void> clear() async {
-    final r = await root();
-    if (r.existsSync()) r.deleteSync(recursive: true);
+    try {
+      final r = await root();
+      if (r.existsSync()) r.deleteSync(recursive: true);
+    } catch (e) {
+      debugPrint('episodes not cleared: $e');
+    }
   }
 }
 
