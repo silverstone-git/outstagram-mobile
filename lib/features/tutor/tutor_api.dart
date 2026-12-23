@@ -5,8 +5,10 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/auth/study_only.dart';
 import '../../core/net/api_client.dart';
 import '../../core/net/api_error.dart';
+import '../exams/equation_cards.dart' show EquationCards;
 import '../exams/offline_library.dart' show onlineOr;
 import '../streak/local_alerts.dart';
 import 'models.dart';
@@ -178,7 +180,10 @@ class TutorApi {
     await TutorStore.instance.removeChat(attemptId, questionId);
   }
 
-  Future<List<FavoriteEquation>> favorites() async => [
+  /// Saved equations: on this phone only while studying without an account.
+  Future<List<FavoriteEquation>> favorites() async => StudyOnly.active ? [
+    for (final c in await EquationCards.instance.local()) FavoriteEquation(id: c.id, latex: c.latex, display: true),
+  ] : [
     for (final f in await onlineOr(() async {
       final l = await _api.get<List<dynamic>>('/favorites/equations');
       unawaited(TutorStore.instance.putFavorites(l));
@@ -197,7 +202,7 @@ class TutorApi {
     int? messageId,
     String? postId,
     String? source,
-  }) async => FavoriteEquation.fromJson(
+  }) async => StudyOnly.active ? FavoriteEquation(id: (await EquationCards.instance.addLocal(latex)).id, latex: latex, display: display) : FavoriteEquation.fromJson(
     await _api.post<Map<String, dynamic>>(
       '/favorites/equations',
       data: {
@@ -214,7 +219,9 @@ class TutorApi {
     ),
   );
 
-  Future<void> deleteFavorite(int id) => _api.delete<dynamic>('/favorites/equations/$id');
+  Future<void> deleteFavorite(int id) => StudyOnly.active
+      ? EquationCards.instance.removeLocal(id)
+      : _api.delete<dynamic>('/favorites/equations/$id');
 }
 
 /// With `ResponseType.stream` an error response's body is still a byte stream; read and decode it so

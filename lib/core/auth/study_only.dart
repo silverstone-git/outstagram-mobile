@@ -26,6 +26,9 @@ class StudyOnly extends Notifier<bool> {
   /// Finished exams of this mode; never uploaded (see PendingAttempts).
   static const attemptsKey = 'study_only_attempts_v1';
 
+  /// Flashcard schedule, saved equations and study days of this mode (flashcards.dart, equation_cards.dart).
+  static const cardsKey = 'study_only_cards_v1', equationsKey = 'study_only_equations_v1', _days = 'study_only_days_v1';
+
   /// The same as the provider, for code without a ref (stores, menus).
   static bool active = false;
 
@@ -71,11 +74,36 @@ class StudyOnly extends Notifier<bool> {
     await (await SharedPreferences.getInstance()).setString(_prefs, jsonEncode(next));
   }
 
+  static String _day(DateTime d) => d.toIso8601String().substring(0, 10);
+
+  /// Finishing a test or revising a card counts as studying that day.
+  static Future<void> markStudied([DateTime? now]) async {
+    if (!active) return;
+    final p = await SharedPreferences.getInstance();
+    final days = p.getStringList(_days) ?? const [], today = _day(now ?? DateTime.now());
+    if (days.contains(today)) return;
+    final next = [...days, today];
+    await p.setStringList(_days, next.length > 400 ? next.sublist(next.length - 400) : next);
+  }
+
+  /// Days in a row, up to today; yesterday still counts until today is over.
+  static Future<({int days, bool today})> streak([DateTime? now]) async {
+    final done = ((await SharedPreferences.getInstance()).getStringList(_days) ?? const []).toSet();
+    final n = now ?? DateTime.now();
+    bool at(int back) => done.contains(_day(DateTime(n.year, n.month, n.day - back)));
+    final today = at(0);
+    var days = 0;
+    while (at(days + (today ? 0 : 1))) {
+      days++;
+    }
+    return (days: days, today: today);
+  }
+
   /// Someone else uses this phone now, or they turned 18: forget the birth date and everything saved with it.
   Future<void> leave() async {
     final p = await SharedPreferences.getInstance();
     if (p.containsKey(_dob)) await p.remove('exam_session_v1'); // their unfinished exam
-    for (final k in [_dob, _prefs, attemptsKey]) {
+    for (final k in [_dob, _prefs, attemptsKey, cardsKey, equationsKey, _days]) {
       await p.remove(k);
     }
     prefs = {};

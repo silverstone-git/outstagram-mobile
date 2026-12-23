@@ -7,8 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:outstagram/core/l10n/tr.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/auth/study_only.dart';
 import '../../core/net/api_client.dart';
 import '../../core/net/api_error.dart';
+import '../../core/ui/equation_menu.dart';
 import '../../core/ui/math_text.dart';
 
 /// Daily Review 2.0 Phase 3 (docs/review-mix.md): equation cards. The server makes one per formula of a question
@@ -16,10 +18,11 @@ import '../../core/ui/math_text.dart';
 /// The front asks for the formula by name, the back shows the LaTeX, and you grade yourself: Again / Hard / Good
 /// (same Leitner boxes as the question cards). The last server copy is cached under [_cacheKey] so the deck works
 /// offline; grades made offline wait in [_pendingKey] ([[card id, grade], ...]) until the next sync.
+/// Without an account ([StudyOnly]) the deck is the equations saved on this phone, and nothing is sent.
 class EquationCards {
   EquationCards._();
   static final instance = EquationCards._();
-  static const _cacheKey = 'recall_eq_cache_v1';
+  static String get _cacheKey => StudyOnly.active ? StudyOnly.equationsKey : 'recall_eq_cache_v1';
   static const _pendingKey = 'recall_eq_pending_v1';
   static const gaps = [1, 3, 7, 14, 30];
   static const perSession = 20;
@@ -55,6 +58,23 @@ class EquationCards {
   Future<void> _savePending(List<List<Object>> p) async =>
       (await SharedPreferences.getInstance()).setString(_pendingKey, jsonEncode(p));
 
+  /// Saved equations without an account, newest first.
+  Future<List<EquationCard>> local() => _cached();
+
+  Future<EquationCard> addLocal(String latex) async {
+    final all = await _cached();
+    for (final c in all) {
+      if (c.latex == latex.trim()) return c;
+    }
+    final now = DateTime.now();
+    final id = all.fold(now.millisecondsSinceEpoch, (m, c) => max(m, c.id + 1));
+    final card = EquationCard(id: id, latex: latex.trim(), source: 'saved', box: 0, dueAt: now);
+    await _saveCache([card, ...all].take(300).toList());
+    return card;
+  }
+
+  Future<void> removeLocal(int id) async => _saveCache([for (final c in await _cached()) if (c.id != id) c]);
+
   /// Send waiting grades, then refresh the cache. Throws when offline.
   @visibleForTesting
   Future<void> sync(Api api) async {
@@ -79,7 +99,7 @@ class EquationCards {
 
   /// Due cards (most overdue first) plus counts for the header.
   Future<EquationDeck> deck({Api? api}) async {
-    if (api != null) {
+    if (api != null && !StudyOnly.active) {
       try {
         await sync(api).timeout(const Duration(seconds: 8));
       } catch (_) {
@@ -103,7 +123,7 @@ class EquationCards {
   /// Updates the cached schedule at once (works offline), then tells the server; a failed send is retried by [sync].
   Future<void> grade(EquationCard c, String grade, {Api? api}) async {
     var sent = false;
-    if (api != null) {
+    if (api != null && !StudyOnly.active) {
       try {
         await api
             .post<dynamic>('/me/recall/grade', data: {'card_id': c.id, 'grade': grade})
@@ -111,7 +131,9 @@ class EquationCards {
         sent = true;
       } catch (_) {}
     }
-    if (!sent) {
+    if (StudyOnly.active) {
+      await StudyOnly.markStudied();
+    } else if (!sent) {
       await _savePending([
         ...await _pending(),
         [c.id, grade],
@@ -250,7 +272,7 @@ class _EquationReviewState extends ConsumerState<EquationReview> {
             if (d.total == 0) {
               return _Note(
                 icon: Icons.functions_rounded,
-                text: tr(
+                text: StudyOnly.active ? tr('No saved equations yet. Press and hold an equation in an explanation to save it here.') : tr(
                   'No formulas yet. When you miss a question, the formulas it needed show up here. '
                   'Equations you save do too.',
                 ),
@@ -308,7 +330,11 @@ class _EquationReviewState extends ConsumerState<EquationReview> {
                         child: shown
                             ? SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
-                                child: MathText('\$\$${c.latex}\$\$', style: const TextStyle(fontSize: 18)),
+                                child: MathText(
+                                  '\$\$${c.latex}\$\$',
+                                  style: const TextStyle(fontSize: 18),
+                                  onPickEquation: (latex, display) => showEquationMenu(context, ref, latex, display, const EquationSource(source: 'question')),
+                                ),
                               )
                             : Center(
                                 child: Text(

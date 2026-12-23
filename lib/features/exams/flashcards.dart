@@ -6,7 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/auth/study_only.dart';
 import '../../core/net/api_client.dart';
+import '../../core/ui/equation_menu.dart';
 import '../../core/ui/math_text.dart';
 import '../i18n/languages.dart';
 import '../i18n/question_texts.dart';
@@ -15,6 +17,7 @@ import 'equation_cards.dart';
 import 'engine/engine.dart';
 import 'exam_figure.dart';
 import 'exams_home_screen.dart' show fmtScore;
+import 'offline_packs.dart' show PendingAttempts;
 import 'package:outstagram/core/l10n/tr.dart';
 
 /// Flashcards from the questions you got wrong in your saved attempts ([AttemptStore], so they work offline).
@@ -26,6 +29,8 @@ import 'package:outstagram/core/l10n/tr.dart';
 /// epoch ms]}) is uploaded once (POST /me/recall/import). The last server copy is cached under [_cacheKey] for offline
 /// use, and grades made offline wait in [_pendingKey] until the next sync. Card content still comes from the saved
 /// attempts on the phone.
+///
+/// Without an account ([StudyOnly]) both the results and the schedule are this phone's: nothing is sent.
 class Flashcards {
   Flashcards._();
   static final instance = Flashcards._();
@@ -54,11 +59,13 @@ class Flashcards {
 
   /// The schedule to use: the server's cached copy once there has been a sync, else the old local progress.
   Future<Map<String, List<int>>> _progress() async {
+    if (StudyOnly.active) return _read(StudyOnly.cardsKey);
     final prefs = await SharedPreferences.getInstance();
     return prefs.containsKey(_cacheKey) ? _read(_cacheKey) : _read(_key);
   }
 
   Future<void> _save(Map<String, List<int>> p) async {
+    if (StudyOnly.active) return _write(StudyOnly.cardsKey, p);
     final prefs = await SharedPreferences.getInstance();
     await _write(prefs.containsKey(_cacheKey) ? _cacheKey : _key, p);
   }
@@ -111,19 +118,33 @@ class Flashcards {
     await _write(_cacheKey, cards);
   }
 
+  Future<List<ExamResult>> _savedResults() async {
+    final out = <ExamResult>[];
+    for (final d in await AttemptStore.instance.allDetails()) {
+      final r = d['result'];
+      if (r is! Map) continue;
+      try {
+        out.add(ExamResult.fromJson(Map<String, dynamic>.from(r)));
+      } catch (_) {}
+    }
+    return out;
+  }
+
+  /// Without an account: a question missed again comes back as a card straight away (the server does this otherwise).
+  Future<void> missedAgain(ExamResult r) async {
+    final p = await _read(StudyOnly.cardsKey);
+    final before = p.length;
+    for (final a in r.answers) {
+      if (!a.isCorrect) p.remove(a.questionId);
+    }
+    if (p.length != before) await _write(StudyOnly.cardsKey, p);
+  }
+
   /// Wrong (answered, not correct) questions from the saved attempts, newest first, one card per question.
   Future<List<Flashcard>> _all() async {
     final seen = <String>{};
     final out = <Flashcard>[];
-    for (final d in await AttemptStore.instance.allDetails()) {
-      final r = d['result'];
-      if (r is! Map) continue;
-      final ExamResult result;
-      try {
-        result = ExamResult.fromJson(Map<String, dynamic>.from(r));
-      } catch (_) {
-        continue;
-      }
+    for (final result in StudyOnly.active ? await PendingAttempts.instance.results() : await _savedResults()) {
       final byId = {for (final q in result.originalQuestions) q.id: q};
       for (final a in result.answers) {
         if (!a.isAttempted || a.isCorrect) continue;
@@ -138,7 +159,7 @@ class Flashcards {
   /// Cards due now (never seen, or past their date), oldest mistakes last; plus counts for the header.
   /// [lang]: the explanation language; translations come from [QuestionTextStore] (fetched when online).
   Future<FlashDeck> deck({String lang = 'en', Api? api}) async {
-    if (api != null) {
+    if (api != null && !StudyOnly.active) {
       try {
         await sync(api).timeout(const Duration(seconds: 8));
       } catch (_) {
@@ -180,7 +201,7 @@ class Flashcards {
   Future<void> grade(Flashcard c, {required bool gotIt, Api? api}) async {
     final g = gotIt ? 'good' : 'again';
     var sent = false;
-    if (api != null) {
+    if (api != null && !StudyOnly.active) {
       try {
         await api
             .post<dynamic>('/me/recall/grade', data: {'question_id': c.question.id, 'grade': g})
@@ -188,7 +209,11 @@ class Flashcards {
         sent = true;
       } catch (_) {}
     }
-    if (!sent) await _savePending([...await _pending(), [c.question.id, g]]);
+    if (StudyOnly.active) {
+      await StudyOnly.markStudied();
+    } else if (!sent) {
+      await _savePending([...await _pending(), [c.question.id, g]]);
+    }
     final p = await _progress();
     final box = p[c.question.id]?[0] ?? 0;
     final now = DateTime.now();
@@ -312,7 +337,7 @@ class _FlashcardsScreenState extends ConsumerState<FlashcardsScreen> {
                       style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
                     ),
                     const SizedBox(height: 8),
-                    MathText(c.question.question, style: const TextStyle(fontSize: 16, height: 1.4)),
+                    MathText(c.question.question, style: const TextStyle(fontSize: 16, height: 1.4), onPickEquation: _pick(c, 'question')),
                     for (final img in c.question.stemImages)
                       Padding(padding: const EdgeInsets.only(top: 10), child: ExamFigure(img, height: 200)),
                     const SizedBox(height: 12),
@@ -361,6 +386,9 @@ class _FlashcardsScreenState extends ConsumerState<FlashcardsScreen> {
       );
   }
 
+  EquationPick _pick(Flashcard c, String source) =>
+      (latex, display) => showEquationMenu(context, ref, latex, display, EquationSource(source: source, questionId: c.question.id));
+
   List<Widget> _back(BuildContext context, Flashcard c) {
     final cs = Theme.of(context).colorScheme;
     final q = c.question;
@@ -390,7 +418,7 @@ class _FlashcardsScreenState extends ConsumerState<FlashcardsScreen> {
             children: [
               Text(tr('Explanation'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.onSurfaceVariant)),
               const SizedBox(height: 4),
-              MathText(c.explanation, style: const TextStyle(fontSize: 14, height: 1.4)),
+              MathText(c.explanation, style: const TextStyle(fontSize: 14, height: 1.4), onPickEquation: _pick(c, 'explanation')),
             ],
           ),
         ),

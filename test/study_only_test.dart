@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,12 +12,15 @@ import 'package:outstagram/core/net/api_error.dart';
 import 'package:outstagram/features/account/account_api.dart';
 import 'package:outstagram/features/account/birth_date.dart';
 import 'package:outstagram/features/exams/ask_other_ai.dart';
-import 'package:outstagram/features/exams/engine/models.dart';
+import 'package:outstagram/features/exams/engine/engine.dart';
+import 'package:outstagram/features/exams/equation_cards.dart';
 import 'package:outstagram/features/exams/exam_api.dart';
 import 'package:outstagram/features/exams/exams_home_screen.dart';
+import 'package:outstagram/features/exams/flashcards.dart';
 import 'package:outstagram/features/exams/offline_packs.dart';
 import 'package:outstagram/features/exams/tracks.dart';
 import 'package:outstagram/features/onboarding/welcome_screen.dart';
+import 'package:outstagram/features/tutor/tutor_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'i18n_test.dart' as h show Router, apiWith, languagesJson, result, settle;
@@ -214,10 +219,10 @@ void main() {
   });
 
   test('where that mode can go', () {
-    for (final p in ['/study', '/exam/run', '/exam/result', '/exams/offline', '/focus', '/notes/g/1', '/exam/attempt/pending:5']) {
+    for (final p in ['/study', '/exam/run', '/exam/result', '/exams/offline', '/focus', '/notes/g/1', '/exam/attempt/pending:5', '/exams/flashcards']) {
       expect(isStudyOnlyPath(p), isTrue, reason: p);
     }
-    for (final p in ['/feed', '/exams', '/tutor', '/profile', '/streak', '/exam/attempt/5', '/exams/flashcards', '/focus/leaderboard']) {
+    for (final p in ['/feed', '/exams', '/tutor', '/profile', '/streak', '/exam/attempt/5', '/focus/leaderboard']) {
       expect(isStudyOnlyPath(p), isFalse, reason: p);
     }
   });
@@ -241,11 +246,13 @@ void main() {
     addTearDown(c.dispose);
     await c.read(authControllerProvider.future);
     await c.read(studyOnlyProvider.notifier).load();
-    t.view.physicalSize = const Size(1080, 4000);
+    t.view.physicalSize = const Size(1080, 6000);
     addTearDown(t.view.reset);
     await t.pumpWidget(UncontrolledProviderScope(container: c, child: const MaterialApp(home: ExamsHomeScreen())));
     await h.settle(t);
     expect(find.byKey(const Key('no-account')), findsOneWidget);
+    expect(find.byKey(const Key('no-account-revise')), findsOneWidget);
+    expect(find.text('Study streak: 0'), findsOneWidget);
     expect(find.text('Biology'), findsWidgets);
     expect(find.byKey(const Key('study-timer')), findsOneWidget);
     for (final gone in ['Community exams', 'Study groups', 'Tutor library']) {
@@ -332,5 +339,63 @@ void main() {
     await t.tap(find.byKey(const Key('welcome-track-upsc_cse')));
     await t.pump();
     expect(t.widget<FilledButton>(find.byKey(const Key('welcome-finish'))).onPressed, isNull);
+  });
+
+  group('on this phone only', () {
+    final api = h.Router({});
+    setUp(() => StudyOnly.active = true);
+    tearDown(() => StudyOnly.active = false);
+    ExamResult missed() {
+      final config = normalizeExamConfig(ExamConfig.fromJson({
+        'name': 'Mock',
+        'questions': [
+          {'id': 'q1', 'question': r'What is $x^2$?', 'type': 'MCQ', 'options': [{'label': 1, 'value': 'a'}, {'label': 2, 'value': 'b'}], 'answer_label': 1},
+        ],
+      }));
+      return scoreExam(config, prepareQuestions(config, Random(1)), {'q1': const DraftAnswer(label: 2)}, {}, 0, nowMs: 1000);
+    }
+
+    test('a missed question becomes a card; grades stay here; missing it again brings it back', () async {
+      final client = h.apiWith(api);
+      await PendingAttempts.instance.add(null, missed(), 1, DateTime.now());
+      var d = await Flashcards.instance.deck(api: client);
+      expect((d.total, d.due), (1, 1));
+      await Flashcards.instance.grade(d.cards.first, gotIt: true, api: client);
+      d = await Flashcards.instance.deck(api: client);
+      expect((d.total, d.due), (1, 0));
+      await PendingAttempts.instance.add(null, missed(), 1, DateTime.now());
+      expect((await Flashcards.instance.deck(api: client)).due, 1);
+      expect(api.bodies.keys.where((k) => k.contains('/me')), isEmpty);
+    });
+
+    test('equations: save once, revise, remove, nothing sent', () async {
+      final client = h.apiWith(api), tutor = TutorApi(client);
+      final f = await tutor.addFavorite(latex: 'E = mc^2', display: true);
+      expect((await tutor.addFavorite(latex: 'E = mc^2', display: true)).id, f.id);
+      var d = await EquationCards.instance.deck(api: client);
+      expect((d.total, d.due), (1, 1));
+      await EquationCards.instance.grade(d.cards.first, 'good', api: client);
+      expect((await EquationCards.instance.deck(api: client)).due, 0);
+      await tutor.deleteFavorite(f.id);
+      expect(await tutor.favorites(), isEmpty);
+      expect(api.bodies, isEmpty);
+    });
+
+    test('streak: yesterday counts until today is over, a gap ends it, leaving clears everything', () async {
+      final now = DateTime(2026, 3, 1, 20);
+      for (final d in [25, 27, 28]) {
+        await StudyOnly.markStudied(DateTime(2026, 2, d, 9));
+      }
+      expect(await StudyOnly.streak(now), (days: 2, today: false));
+      await StudyOnly.markStudied(now);
+      expect(await StudyOnly.streak(now), (days: 3, today: true));
+      expect((await StudyOnly.streak(DateTime(2026, 3, 3))).days, 0);
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      await EquationCards.instance.addLocal('a');
+      await c.read(studyOnlyProvider.notifier).leave();
+      final p = await SharedPreferences.getInstance();
+      expect(p.getKeys().where((k) => k.startsWith('study_only')), isEmpty);
+    });
   });
 }
