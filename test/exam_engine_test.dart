@@ -10,14 +10,31 @@ import 'package:outstagram/features/exams/engine/engine.dart';
 void main() {
   test('an MCQ whose key accepts several options is right with any one of them', () {
     Question q(Map<String, dynamic> m) => Question.fromJson({'id': 'x', 'question': 'q', 'options': [], ...m});
-    final either = q({'type': 'MCQ', 'answer_label': 2, 'answer_labels': [2, 4]});
+    final either = q({
+      'type': 'MCQ',
+      'answer_label': 2,
+      'answer_labels': [2, 4],
+    });
     expect([1, 2, 3, 4].where((l) => isQuestionCorrect(either, label: l)), [2, 4]);
     expect(isQuestionCorrect(either), isFalse);
-    expect([1, 2].where((l) => isQuestionCorrect(q({'type': 'MCQ', 'answer_label': 2, 'answer_labels': null}), label: l)), [2]);
-    expect(isQuestionCorrect(q({'type': 'MSQ', 'answer_labels': [2, 4]}), labels: [2]), isFalse);
+    expect(
+      [1, 2].where((l) => isQuestionCorrect(q({'type': 'MCQ', 'answer_label': 2, 'answer_labels': null}), label: l)),
+      [2],
+    );
+    expect(
+      isQuestionCorrect(
+        q({
+          'type': 'MSQ',
+          'answer_labels': [2, 4],
+        }),
+        labels: [2],
+      ),
+      isFalse,
+    );
   });
 
-  final cases = (jsonDecode(File('test/fixtures/exam_golden.json').readAsStringSync()) as List).cast<Map<String, dynamic>>();
+  final cases = (jsonDecode(File('test/fixtures/exam_golden.json').readAsStringSync()) as List)
+      .cast<Map<String, dynamic>>();
 
   for (final c in cases) {
     test('golden: ${c['name']}', () {
@@ -27,7 +44,9 @@ void main() {
         for (final e in (c['answers'] as Map<String, dynamic>).entries)
           e.key: DraftAnswer.fromJson(e.value as Map<String, dynamic>),
       };
-      final timers = {for (final e in (c['timers'] as Map<String, dynamic>).entries) e.key: (e.value as num).toDouble()};
+      final timers = {
+        for (final e in (c['timers'] as Map<String, dynamic>).entries) e.key: (e.value as num).toDouble(),
+      };
       final r = scoreExam(config, questions, answers, timers, c['startedAt'] as int, nowMs: c['now'] as int);
       final want = c['expected'] as Map<String, dynamic>;
 
@@ -45,7 +64,11 @@ void main() {
       expect(jsonDecode(jsonEncode(r.accuracyPerTopic)), _nums(want['accuracyPerTopic']));
       expect(jsonDecode(jsonEncode(r.timePerTopic)), _nums(want['timePerTopic']));
       expect(r.swot.toJson(), want['swot']);
-      expect(r.timePerTopic.keys.toList(), (want['timePerTopic'] as Map).keys.toList(), reason: 'topic order drives SWOT order');
+      expect(
+        r.timePerTopic.keys.toList(),
+        (want['timePerTopic'] as Map).keys.toList(),
+        reason: 'topic order drives SWOT order',
+      );
 
       final wantAnswers = (want['answers'] as List).cast<Map<String, dynamic>>();
       expect(r.answers.length, wantAnswers.length);
@@ -71,10 +94,12 @@ void main() {
   });
 
   test('shuffling keeps every question and option', () {
-    final config = normalizeExamConfig(ExamConfig.fromJson({
-      ...(cases.first['config'] as Map<String, dynamic>),
-      'settings': {'shuffleQuestions': true, 'shuffleOptions': true},
-    }));
+    final config = normalizeExamConfig(
+      ExamConfig.fromJson({
+        ...(cases.first['config'] as Map<String, dynamic>),
+        'settings': {'shuffleQuestions': true, 'shuffleOptions': true},
+      }),
+    );
     final qs = prepareQuestions(config, Random(7));
     expect(qs.map((q) => q.id).toSet(), {for (final s in config.sections!) ...s.questions.map((q) => q.id)});
     for (final q in qs) {
@@ -102,7 +127,10 @@ void main() {
     }
 
     final gate = await generatePresetExam(ExamPreset.gate, sampler, Random(3));
-    expect(gate.sections!.map((s) => s.questions.length), [25, 36], reason: "the GATE pattern sums to 61, same as the web");
+    expect(gate.sections!.map((s) => s.questions.length), [
+      25,
+      36,
+    ], reason: "the GATE pattern sums to 61, same as the web");
     expect(calls, greaterThan(0));
     final net = await generatePresetExam(ExamPreset.csirNet, sampler, Random(3));
     expect(net.sections![1].maxAttempts, 20);
@@ -116,6 +144,13 @@ void main() {
     expect(formatTime(0), '00:00:00');
     expect(formatTime(3725.9), '01:02:05');
     expect(formatTime(-1), '00:00:00');
+  });
+
+  test('a numerical answer can be any of the numbers the official key accepts', () {
+    final q = Question.fromJson({'id': 'q', 'type': 'NAT', 'question': '?', 'answer_value': '38 or -38'});
+    expect(isQuestionCorrect(q, text: '38'), isTrue);
+    expect(isQuestionCorrect(q, text: '-38'), isTrue);
+    expect(isQuestionCorrect(q, text: '0'), isFalse);
   });
 }
 
