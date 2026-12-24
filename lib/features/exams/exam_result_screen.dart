@@ -768,9 +768,7 @@ class _ReviewCard extends StatelessWidget {
                     for (final o in q.displayOptions)
                       Builder(
                         builder: (_) {
-                          final right = q.type == QuestionType.msq
-                              ? (q.answerLabels ?? const []).contains(o.label)
-                              : q.answerLabel == o.label;
+                          final right = q.isRightOption(o.label);
                           final mine = q.type == QuestionType.msq
                               ? (a?.selectedOptionLabels ?? const []).contains(o.label)
                               : a?.selectedOptionLabel == o.label;
@@ -839,9 +837,7 @@ class _ReviewCard extends StatelessWidget {
                     if ((q.type == QuestionType.msq
                             ? (a?.selectedOptionLabels ?? const []).contains(o.label)
                             : a?.selectedOptionLabel == o.label) &&
-                        !(q.type == QuestionType.msq
-                            ? (q.answerLabels ?? const []).contains(o.label)
-                            : q.answerLabel == o.label) &&
+                        !q.isRightOption(o.label) &&
                         (o.feedback ?? q.feedbackFor(o.label)) != null)
                       Container(
                         key: const Key('misconception-feedback'),

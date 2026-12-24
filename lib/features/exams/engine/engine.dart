@@ -89,7 +89,7 @@ double jsParseFloat(String s) {
 bool isQuestionCorrect(Question q, {int? label, List<int>? labels, String? text}) {
   switch (q.type) {
     case QuestionType.mcq:
-      return label != null && label == q.answerLabel;
+      return q.isRightOption(label);
     case QuestionType.msq:
       final want = q.answerLabels;
       if (labels == null || want == null) return false;

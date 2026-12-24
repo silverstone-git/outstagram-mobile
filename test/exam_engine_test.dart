@@ -8,6 +8,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:outstagram/features/exams/engine/engine.dart';
 
 void main() {
+  test('an MCQ whose key accepts several options is right with any one of them', () {
+    Question q(Map<String, dynamic> m) => Question.fromJson({'id': 'x', 'question': 'q', 'options': [], ...m});
+    final either = q({'type': 'MCQ', 'answer_label': 2, 'answer_labels': [2, 4]});
+    expect([1, 2, 3, 4].where((l) => isQuestionCorrect(either, label: l)), [2, 4]);
+    expect(isQuestionCorrect(either), isFalse);
+    expect([1, 2].where((l) => isQuestionCorrect(q({'type': 'MCQ', 'answer_label': 2, 'answer_labels': null}), label: l)), [2]);
+    expect(isQuestionCorrect(q({'type': 'MSQ', 'answer_labels': [2, 4]}), labels: [2]), isFalse);
+  });
+
   final cases = (jsonDecode(File('test/fixtures/exam_golden.json').readAsStringSync()) as List).cast<Map<String, dynamic>>();
 
   for (final c in cases) {
