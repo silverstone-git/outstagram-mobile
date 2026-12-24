@@ -5,7 +5,10 @@
 enum QuestionType {
   mcq('MCQ'),
   msq('MSQ'),
-  nat('NAT');
+  nat('NAT'),
+
+  /// A written answer (CBSE papers): not machine-scored; the explanation is the official marking scheme.
+  written('SUBJECTIVE');
 
   const QuestionType(this.wire);
   final String wire;
@@ -91,6 +94,10 @@ class Question {
 
   String? get answerValue => raw['answer_value']?.toString();
   String get topic => '${raw['topic'] ?? 'General'}';
+  bool get isWritten => type == QuestionType.written;
+
+  /// Written questions: full marks, set by prepareQuestions from the section.
+  double get marks => (raw['marks'] as num?)?.toDouble() ?? 1;
   String get explanation => '${raw['explanation'] ?? ''}';
   String? get imagePath => (raw['image_path'] as String?)?.isEmpty ?? true ? null : raw['image_path'] as String;
 
@@ -119,8 +126,8 @@ class Question {
   /// Options to show in review: the shuffled order if there is one.
   List<Option> get displayOptions => shuffledOptions.isNotEmpty ? shuffledOptions : options;
 
-  Question copyWith({String? id, List<Option>? shuffledOptions}) =>
-      Question(raw, id: id ?? this.id, shuffledOptions: shuffledOptions ?? this.shuffledOptions);
+  Question copyWith({String? id, List<Option>? shuffledOptions, double? marks}) =>
+      Question(marks == null ? raw : {...raw, 'marks': marks}, id: id ?? this.id, shuffledOptions: shuffledOptions ?? this.shuffledOptions);
 
   Map<String, dynamic> toJson() => {
     ...raw,
@@ -270,7 +277,7 @@ class DraftAnswer {
 
   final int? label; // MCQ
   final List<int>? labels; // MSQ
-  final String? text; // NAT
+  final String? text; // NAT, written
   final bool isFlagged;
   final int hintsUsed; // hints revealed so far (Profile setting "Show hints during exams")
 

@@ -150,7 +150,7 @@ class Flashcards {
       for (final a in result.answers) {
         if (!a.isAttempted || a.isCorrect) continue;
         final q = byId[a.questionId];
-        if (q == null || q.id.isEmpty || q.question.trim().isEmpty || !seen.add(q.id)) continue;
+        if (q == null || q.isWritten || q.id.isEmpty || q.question.trim().isEmpty || !seen.add(q.id)) continue;
         out.add(Flashcard(q, a, result.examName));
       }
     }

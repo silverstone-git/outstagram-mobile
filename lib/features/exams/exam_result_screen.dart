@@ -21,6 +21,7 @@ import 'offline_packs.dart';
 import 'exam_figure.dart';
 import 'exams_home_screen.dart';
 import 'result_card.dart';
+import 'written_answer.dart';
 import '../streak/streak_api.dart';
 import '../streak/streak_celebration.dart';
 import '../schedule/schedule_api.dart';
@@ -190,7 +191,7 @@ Future<ExamConfig> retakeConfig(ExamApi api, Attempt a) async {
 
 enum _Save { saving, saved, failed, queued, local }
 
-enum _Filter { all, wrong, skipped, flagged }
+enum _Filter { all, wrong, skipped, written, flagged }
 
 class ResultView extends ConsumerStatefulWidget {
   const ResultView({
@@ -259,6 +260,15 @@ class _ResultViewState extends ConsumerState<ResultView> {
     });
   }
 
+  /// Marks for the written answers, given by the student or the AI examiner.
+  final _marks = <String, double>{};
+  String get _marksKey => widget.attemptId ?? widget.result.id;
+
+  void _mark(String id, double m) {
+    setState(() => _marks[id] = m);
+    WrittenMarks.save(_marksKey, _marks);
+  }
+
   /// Explanations/hints language picked on this page (null: the user's default for explanations).
   String? _lang;
 
@@ -269,6 +279,12 @@ class _ResultViewState extends ConsumerState<ResultView> {
   void initState() {
     super.initState();
     if (widget.focusQuestionId != null) _open.add(widget.focusQuestionId!);
+    if (widget.result.originalQuestions.any((q) => q.isWritten)) {
+      // under the result's own id when marked before the attempt was saved
+      Future.wait([WrittenMarks.load(widget.result.id), WrittenMarks.load(_marksKey)]).then((l) {
+        if (mounted) setState(() => l.forEach(_marks.addAll));
+      });
+    }
     SharedPreferences.getInstance().then((p) {
       final saved = p.getStringList(_seenKey);
       if (saved != null && mounted) setState(() => _seen.addAll(saved));
@@ -294,8 +310,10 @@ class _ResultViewState extends ConsumerState<ResultView> {
     final r = widget.result;
     final cs = Theme.of(context).colorScheme;
     final byId = {for (final a in r.answers) a.questionId: a};
-    final skipped = r.originalQuestions.where((q) => !(byId[q.id]?.isAttempted ?? false)).length;
-    final wrong = r.originalQuestions.length - r.correctAnswers - skipped;
+    final scored = autoScored(r.originalQuestions);
+    final written = r.originalQuestions.where((q) => q.isWritten).toList();
+    final skipped = scored.where((q) => !(byId[q.id]?.isAttempted ?? false)).length;
+    final wrong = scored.length - r.correctAnswers - skipped;
     final topics = r.accuracyPerTopic.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
     ref.watch(prefsProvider);
     final lang = _lang ?? ref.read(prefsProvider.notifier).langFor(LangSurface.explain);
@@ -304,7 +322,7 @@ class _ResultViewState extends ConsumerState<ResultView> {
         const <String, QuestionText>{};
     final pct = widget.maxScore > 0 ? (r.score / widget.maxScore).clamp(0.0, 1.0) : r.accuracy / 100;
     final mistakes = [
-      for (final q in r.originalQuestions)
+      for (final q in scored)
         if (!(byId[q.id]?.isCorrect ?? false)) q,
     ];
     final todo = mistakes.where((q) => !_seen.contains(q.id)).toList();
@@ -316,6 +334,8 @@ class _ResultViewState extends ConsumerState<ResultView> {
           final a = e.$3;
           return switch (_filter) {
             _Filter.all => true,
+            _Filter.written => e.$2.isWritten,
+            _Filter.wrong || _Filter.skipped when e.$2.isWritten => false,
             _Filter.wrong => (a?.isAttempted ?? false) && !a!.isCorrect,
             _Filter.skipped => !(a?.isAttempted ?? false),
             _Filter.flagged => a?.isFlagged ?? false,
@@ -409,6 +429,18 @@ class _ResultViewState extends ConsumerState<ResultView> {
                       ),
                     ],
                   ),
+                  if (written.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    InkWell(
+                      key: const Key('written-total'),
+                      onTap: () => setState(() => _filter = _Filter.written),
+                      child: Text(
+                        '${tr('Written answers ({n} of {total} marked)', {'n': written.where((q) => _marks[q.id] != null).length, 'total': written.length})}: '
+                        '${fmtScore(written.fold(0.0, (s, q) => s + (_marks[q.id] ?? 0)))} / ${fmtScore(written.fold(0.0, (s, q) => s + q.marks))}',
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
                   if (widget.leftApp > 0) ...[
                     const SizedBox(height: 12),
                     Text(
@@ -518,6 +550,7 @@ class _ResultViewState extends ConsumerState<ResultView> {
                   (_Filter.all, tr('All')),
                   (_Filter.wrong, tr('Wrong ({wrong})', {'wrong': wrong})),
                   (_Filter.skipped, tr('Skipped ({skipped})', {'skipped': skipped})),
+                  if (written.isNotEmpty) (_Filter.written, tr('Written ({n})', {'n': written.length})),
                   (_Filter.flagged, tr('Flagged')),
                 ])
                   Padding(
@@ -573,6 +606,8 @@ class _ResultViewState extends ConsumerState<ResultView> {
                       );
                     },
               onToggle: () => _toggle(q.id),
+              mark: _marks[q.id],
+              onMark: (m) => _mark(q.id, m),
               onPick: (source, latex, display) => _equation(q, source, latex, display),
               highlight: q.id == widget.focusQuestionId ? widget.focusLatex : null,
               lang: lang,
@@ -598,6 +633,8 @@ class _ReviewCard extends StatelessWidget {
     required this.answer,
     required this.open,
     required this.onToggle,
+    this.mark,
+    this.onMark,
     this.onAskTutor,
     this.onCoach,
     this.onPick,
@@ -624,6 +661,10 @@ class _ReviewCard extends StatelessWidget {
   final UserAnswer? answer;
   final bool open;
   final VoidCallback onToggle;
+
+  /// Written questions: the marks given so far, and how to change them.
+  final double? mark;
+  final ValueChanged<double>? onMark;
   final VoidCallback? onAskTutor;
   final VoidCallback? onCoach;
 
@@ -654,7 +695,7 @@ class _ReviewCard extends StatelessWidget {
             icon: Icon(Icons.outlined_flag_rounded, color: cs.onSurfaceVariant),
             onPressed: () => onReport!(field),
           );
-    final (badgeBg, badgeFg) = !attempted
+    final (badgeBg, badgeFg) = !attempted || q.isWritten
         ? (cs.surfaceContainerHighest, cs.onSurfaceVariant)
         : a!.isCorrect
         ? (cs.primary.withValues(alpha: 0.2), cs.primary)
@@ -741,7 +782,9 @@ class _ReviewCard extends StatelessWidget {
                 children: [
                   for (final img in q.stemImages)
                     Padding(padding: const EdgeInsets.only(bottom: 10), child: ExamFigure(img, height: 200)),
-                  if (q.type == QuestionType.nat)
+                  if (q.isWritten)
+                    WrittenAnswer(question: q, answer: a, mark: mark, onMark: onMark ?? (_) {}, lang: lang)
+                  else if (q.type == QuestionType.nat)
                     Text.rich(
                       TextSpan(
                         style: const TextStyle(fontSize: 13),
@@ -916,11 +959,12 @@ class _ReviewCard extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              Text(
-                                tr('Explanation'),
-                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.onSurfaceVariant),
+                              Expanded(
+                                child: Text(
+                                  q.isWritten ? tr('Official answer, with marks for each step') : tr('Explanation'),
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.onSurfaceVariant),
+                                ),
                               ),
-                              const Spacer(),
                               ?marker('explanation'),
                             ],
                           ),
@@ -978,7 +1022,7 @@ class _ReviewCard extends StatelessWidget {
 
 /// "Why not my answer?" (tutor coach mode) needs a wrong pick of an option (MCQ / MSQ), not a skip or a number.
 bool canCoach(Question q, UserAnswer? a) =>
-    a != null && a.isAttempted && !a.isCorrect && q.type != QuestionType.nat;
+    a != null && a.isAttempted && !a.isCorrect && q.type != QuestionType.nat && !q.isWritten;
 
 /// "3 of 7 mistakes reviewed" with a Continue button; a cheer when every mistake has been looked at.
 class _ReviewProgress extends StatelessWidget {

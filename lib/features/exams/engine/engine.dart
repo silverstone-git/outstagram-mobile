@@ -109,6 +109,8 @@ bool isQuestionCorrect(Question q, {int? label, List<int>? labels, String? text}
       final v = q.answerValue;
       if (v != null && v.isNotEmpty) return jsParseFloat(v) == n;
       return false;
+    case QuestionType.written:
+      return false;
   }
 }
 
@@ -123,6 +125,7 @@ List<Question> prepareQuestions(ExamConfig config, [Random? rng]) {
       all.add(
         q.copyWith(
           id: q.id.isNotEmpty ? q.id : '${section.id}-q-$i',
+          marks: q.isWritten && q.raw['marks'] == null ? section.marking.positive : null,
           shuffledOptions: config.settings?.shuffleOptions == true ? shuffled(q.options, rng) : q.options,
         ),
       );
@@ -140,8 +143,11 @@ ExamSection? sectionOf(ExamConfig config, String questionId) {
   return null;
 }
 
+/// Written answers have no right or wrong the app can tell: they stay out of the score, the accuracy and the mistakes.
+List<Question> autoScored(List<Question> questions) => questions.where((q) => !q.isWritten).toList();
+
 double maxScore(ExamConfig config, List<Question> questions) =>
-    questions.fold(0.0, (sum, q) => sum + (sectionOf(config, q.id)?.marking.positive ?? 1));
+    autoScored(questions).fold(0.0, (sum, q) => sum + (sectionOf(config, q.id)?.marking.positive ?? 1));
 
 int examMinutes(ExamConfig c) {
   final m = (c.settings?.timerHours ?? 0) * 60 + (c.settings?.timerMinutes ?? 0);
@@ -155,7 +161,7 @@ Swot _swot(ExamResult r) {
   final avg = r.totalQuestions > 0 ? r.totalTimeTaken / r.totalQuestions : 0.0;
   for (final topic in topics) {
     final acc = (r.accuracyPerTopic[topic] ?? 0) * 100;
-    final n = r.originalQuestions.where((q) => q.topic == topic).length;
+    final n = autoScored(r.originalQuestions).where((q) => q.topic == topic).length;
     final perQ = n > 0 ? (r.timePerTopic[topic] ?? 0) / n : 0.0;
     final high = acc >= 80, low = acc <= 50, fast = perQ < avg, slow = perQ > avg * 1.5;
     if (high && fast) {
@@ -179,15 +185,16 @@ Swot _swot(ExamResult r) {
 /// questions of a section, in the order shown, count).
 ExamResult scoreExam(
   ExamConfig config,
-  List<Question> questions,
+  List<Question> all,
   Map<String, DraftAnswer> answers,
   Map<String, double> questionTimers,
   int startedAtMs, {
   int? nowMs,
 }) {
   final now = nowMs ?? DateTime.now().millisecondsSinceEpoch;
+  final questions = autoScored(all);
   final processed = [
-    for (final q in questions)
+    for (final q in all)
       () {
         final a = answers[q.id] ?? const DraftAnswer();
         return UserAnswer(
@@ -209,7 +216,7 @@ ExamResult scoreExam(
   final sectionScores = <String, double>{};
   for (final section in config.sections ?? const <ExamSection>[]) {
     var score = 0.0, correct = 0, attempted = 0;
-    final ids = {for (final q in section.questions) q.id};
+    final ids = {for (final q in autoScored(section.questions)) q.id};
     for (final p in processed.where((p) => ids.contains(p.questionId))) {
       if (!p.isAttempted) continue;
       final cap = section.maxAttempts;
@@ -255,7 +262,7 @@ ExamResult scoreExam(
     accuracyPerTopic: accuracyPerTopic,
     swot: const Swot(),
     answers: processed,
-    originalQuestions: questions,
+    originalQuestions: all,
     sectionScores: sectionScores,
   );
   return ExamResult(
