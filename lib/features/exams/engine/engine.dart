@@ -107,7 +107,10 @@ bool isQuestionCorrect(Question q, {int? label, List<int>? labels, String? text}
       final range = q.answerRange;
       if (range != null) return n >= range.min && n <= range.max;
       final v = q.answerValue;
-      if (v != null && v.isNotEmpty) return jsParseFloat(v) == n;
+      // an official key can accept several numbers: "38 or -38"
+      if (v != null && v.isNotEmpty) {
+        return v.split(RegExp(r'\bor\b', caseSensitive: false)).any((x) => jsParseFloat(x) == n);
+      }
       return false;
     case QuestionType.written:
       return false;
