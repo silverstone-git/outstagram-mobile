@@ -18,14 +18,14 @@ import '../../core/ui/feedback.dart';
 import '../auth/brand_mark.dart';
 import '../compose/compose_draft.dart';
 import '../feed/models.dart';
-import 'engine/models.dart';
+import 'engine/engine.dart';
 import 'exams_home_screen.dart' show fmtScore;
 import 'package:outstagram/core/l10n/tr.dart';
 
 /// The numbers a result card shows, computed once from an [ExamResult].
 class ResultSummary {
   ResultSummary(this.r, this.maxScore)
-    : skipped = r.originalQuestions.where((q) {
+    : skipped = autoScored(r.originalQuestions).where((q) {
         final a = r.answers.where((a) => a.questionId == q.id).firstOrNull;
         return !(a?.isAttempted ?? false);
       }).length,
@@ -40,12 +40,12 @@ class ResultSummary {
   final int skipped;
   final List<MapEntry<String, double>> bestTopics;
 
-  int get wrong => r.originalQuestions.length - r.correctAnswers - skipped;
+  int get wrong => autoScored(r.originalQuestions).length - r.correctAnswers - skipped;
   double get pct => maxScore > 0 ? (r.score / maxScore).clamp(0.0, 1.0) : r.accuracy / 100;
   int get percent => (pct * 100).round();
 
   String get caption {
-    final total = r.originalQuestions.length;
+    final total = autoScored(r.originalQuestions).length;
     // "7/10 correct" only adds information when marks aren't one per question
     final correct = fmtScore(r.score) == '${r.correctAnswers}' && fmtScore(maxScore) == '$total'
         ? ''

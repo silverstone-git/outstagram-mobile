@@ -45,7 +45,7 @@ String otherAiPrompt(Question q, UserAnswer? a, {String lang = 'en', int? maxExp
     for (final (i, o) in opts.indexed)
       if (labels.contains(o.label)) '(${letter(i)}) ${text(o)}',
   ].join('; ');
-  final nat = q.type == QuestionType.nat;
+  final nat = q.type == QuestionType.nat || q.isWritten;
   final picked = {?a?.selectedOptionLabel, ...?a?.selectedOptionLabels};
   final mine = nat ? (a?.enteredAnswer ?? '') : named(picked);
   final r = q.answerRange;
@@ -64,6 +64,8 @@ String otherAiPrompt(Question q, UserAnswer? a, {String lang = 'en', int? maxExp
   return [
     skipped
         ? "I'm a student and I couldn't answer this practice question. Explain in simple steps how to solve it."
+        : q.isWritten
+        ? "I'm a student. Mark my written answer to this exam question step by step against the official marking scheme below, then tell me the one thing that would win me the most marks."
         : "I'm a student and I got this practice question wrong. Explain in simple steps why my answer is wrong and why the correct answer is right.",
     'Then give me one similar question to try, and wait for my answer.',
     if (_langNames[lang] != null) 'Reply in ${_langNames[lang]}.',
@@ -74,7 +76,7 @@ String otherAiPrompt(Question q, UserAnswer? a, {String lang = 'en', int? maxExp
     '\nMy answer: ${skipped ? 'I skipped it' : mine}',
     if (right.isNotEmpty) 'Correct answer: $right',
     if (why.isNotEmpty) 'Common mistake behind my answer: $why',
-    if (expl.isNotEmpty) '\nExplanation I was given: $expl',
+    if (expl.isNotEmpty) '\n${q.isWritten ? 'Official marking scheme (marks for each step in bold)' : 'Explanation I was given'}: $expl',
   ].join('\n');
 }
 

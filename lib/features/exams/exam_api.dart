@@ -331,7 +331,7 @@ class ExamApi {
       onlineOr(() => _pyqPaper(id), () => OfflineLibrary.instance.paper('pyq:$id'));
 
   Future<ExamConfig> _pyqPaper(String id) async {
-    final d = await _api.get<Map<String, dynamic>>('/pyq/papers/${Uri.encodeComponent(id)}');
+    final d = await _api.get<Map<String, dynamic>>('/pyq/papers/${Uri.encodeComponent(id)}', query: {'written': true});
     return normalizeExamConfig(ExamConfig.fromJson(Map<String, dynamic>.from(d['config'] as Map)));
   }
 

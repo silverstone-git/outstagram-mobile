@@ -374,6 +374,7 @@ class _QuestionPageState extends ConsumerState<_QuestionPage> {
             _Chip(switch (q.type) {
               QuestionType.msq => tr('Multiple select'),
               QuestionType.nat => tr('Numerical'),
+              QuestionType.written => tr('Written answer'),
               QuestionType.mcq => tr('Single choice'),
             }),
             if (section != null)
@@ -436,7 +437,24 @@ class _QuestionPageState extends ConsumerState<_QuestionPage> {
           ),
         ),
         const SizedBox(height: 16),
-        if (q.type == QuestionType.nat)
+        if (q.isWritten) ...[
+          Text(
+            tr('Your answer. You can also write it on paper; the official answer comes after you finish.'),
+            style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            key: const Key('written-input'),
+            controller: _nat,
+            minLines: 6,
+            maxLines: null,
+            maxLength: 8000,
+            keyboardType: TextInputType.multiline,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(hintText: tr('Write your steps here'), counterText: ''),
+            onChanged: (v) => guard(() => c.enterText(v)),
+          ),
+        ] else if (q.type == QuestionType.nat)
           TextField(
             controller: _nat,
             keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
