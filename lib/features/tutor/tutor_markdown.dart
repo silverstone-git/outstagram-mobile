@@ -197,6 +197,7 @@ class TutorMarkdown extends StatelessWidget {
         blockquotePadding: const EdgeInsets.only(left: 10),
         a: base.copyWith(color: cs.primary, decoration: TextDecoration.underline),
         tableBorder: TableBorder.all(color: cs.outlineVariant),
+        tableCellsPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7), // 16 broke short words on phones
         tableBody: base.copyWith(fontSize: 13.5),
         tableHead: base.copyWith(fontSize: 13.5, fontWeight: FontWeight.w700),
       ),

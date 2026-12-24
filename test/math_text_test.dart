@@ -38,6 +38,12 @@ void main() {
     expect(cleanLatex(r'$a \\; b \\! c$'), r'$a \; b \! c$');
   });
 
+  testWidgets('blank lines around a display formula are not shown on top of its padding', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: MathText('Given\n\n\$\$x=1\$\$\n\nfind y.'))));
+    final shown = tester.widgetList<RichText>(find.byType(RichText)).map((t) => t.text.toPlainText()).toList();
+    expect(shown, containsAll(['Given', 'find y.']));
+  });
+
   testWidgets('inline math that texBreak cannot split (doubled thin space) still renders', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: MathText(r'Answer: $2i\\hbar\\,\\hat{p}$'))));
     expect(tester.takeException(), isNull);
