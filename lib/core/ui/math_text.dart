@@ -66,9 +66,15 @@ class MathText extends StatelessWidget {
       spans.clear();
     }
 
-    for (final seg in parseMath(strictDollars ? source : cleanLatex(source), strict: strictDollars)) {
+    final segs = parseMath(strictDollars ? source : cleanLatex(source), strict: strictDollars);
+    bool isBlock(int i) => i >= 0 && i < segs.length && segs[i].isMath && segs[i].display && maxLines == null;
+    for (final (i, seg) in segs.indexed) {
       if (!seg.isMath) {
-        spans.add(TextSpan(text: seg.text));
+        // A display formula is its own block with its own padding: the blank lines around it would double the gap.
+        var t = seg.text;
+        if (isBlock(i - 1)) t = t.replaceFirst(RegExp(r'^\s+'), '');
+        if (isBlock(i + 1)) t = t.replaceFirst(RegExp(r'\s+$'), '');
+        if (t.isNotEmpty) spans.add(TextSpan(text: t));
       } else if (seg.display && maxLines == null) {
         flush();
         blocks.add(Padding(
