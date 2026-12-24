@@ -439,7 +439,7 @@ class _OptionRow extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final q = question, o = option;
     final msq = q.type == QuestionType.msq;
-    final right = shown && (msq ? (q.answerLabels ?? const []).contains(o.label) : q.answerLabel == o.label);
+    final right = shown && q.isRightOption(o.label);
     final mine = shown && (msq ? (answer.selectedOptionLabels ?? const []).contains(o.label) : answer.selectedOptionLabel == o.label);
     final color = right ? cs.primary : mine ? cs.error : cs.outlineVariant;
     return Container(

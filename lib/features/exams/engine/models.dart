@@ -75,6 +75,14 @@ class Question {
   List<Option> get options => _options(raw['options']);
   int? get answerLabel => (raw['answer_label'] as num?)?.toInt();
   List<int>? get answerLabels => (raw['answer_labels'] as List?)?.map((e) => (e as num).toInt()).toList();
+
+  /// The option is (part of) the right answer. An official key can accept several options of an MCQ: any one is right.
+  bool isRightOption(int? label) {
+    if (label == null) return false;
+    final many = answerLabels ?? const <int>[];
+    return type == QuestionType.msq || many.isNotEmpty ? many.contains(label) : answerLabel == label;
+  }
+
   NumRange? get answerRange {
     final r = raw['answer_range'];
     if (r is! Map || r['min'] == null || r['max'] == null) return null;
